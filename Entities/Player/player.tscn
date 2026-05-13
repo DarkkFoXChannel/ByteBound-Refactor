@@ -4,18 +4,30 @@
 [ext_resource type="Texture2D" uid="uid://bynu2plk5v45k" path="res://Entities/Player/Art/Player.png" id="1_mv1ah"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_3uyv8"]
-radius = 9.0
+radius = 8.0
+height = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_3uyv8"]
+radius = 24.0
 
 [node name="Player" type="CharacterBody2D" unique_id=974748004]
+scale = Vector2(0.5, 0.5)
 script = ExtResource("1_3uyv8")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1153358874]
 texture = ExtResource("1_mv1ah")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=946437699]
+visible = false
+position = Vector2(0, 8)
 shape = SubResource("CapsuleShape2D_3uyv8")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1567503826]
-zoom = Vector2(2, 2)
+zoom = Vector2(3.5, 3.5)
 position_smoothing_enabled = true
-position_smoothing_speed = 4.0
+
+[node name="PickupArea" type="Area2D" parent="." unique_id=571055729]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PickupArea" unique_id=1477239199]
+shape = SubResource("CircleShape2D_3uyv8")
+debug_color = Color(0.76809955, 0.42999208, 0.33705583, 0.41960785)
