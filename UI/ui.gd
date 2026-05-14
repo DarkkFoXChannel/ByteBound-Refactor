@@ -1,27 +1,20 @@
 extends CanvasLayer
 
-@onready var inventory: VBoxContainer = %ItemsList
+@onready var inventory_item_container: VBoxContainer = %ItemsList
 @onready var inventory_item = preload("res://UI/Inventory/Item/inventory_item.tscn")
+
+@onready var limits_data_icon: TextureRect = get_node("%LimitsData/Icon/TextureRect")
+@onready var limits_data_slots_label: Label = get_node("%LimitsData/Info/Slots")
+@onready var limits_data_items_label: Label = get_node("%LimitsData/Info/Items")
 
 func _ready() -> void:
 	EventBus.add_item_to_new_slot.connect(_on_add_item_to_new_slot)
 	EventBus.add_item_to_existing_slot.connect(_on_add_item_to_existing_slot)
 	EventBus.remove_item_from_existing_slot.connect(_on_remove_item_from_existing_slot)
-
-func _on_add_item_to_new_slot(item: String, amount: int) -> void:
-	var item_instance: Node = inventory_item.instantiate()
-	item_instance.name = item
-
-	inventory.add_child(item_instance)
-	item_instance.set_item(item, amount)
-
-func _on_add_item_to_existing_slot(item: String, amount: int) -> void:
-	var item_slot: HBoxContainer = inventory.get_node(item)
-	item_slot.add_item(amount)
-
-func _on_remove_item_from_existing_slot(item: String, amount: int) -> void:
-	var item_slot = inventory.get_node(item)
-	item_slot.remove_item(amount)
+	EventBus.update_inventory_fullness.connect(_on_update_inventory_fullness)
+	limits_data_icon.texture = load("res://icon.svg") # TODO: заменить на текстуру рюкзака
+	limits_data_slots_label.text = str("0/8")
+	limits_data_items_label.text = str("0/800")
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("drop_item"):
@@ -39,8 +32,27 @@ func _input(event: InputEvent) -> void:
 
 func get_hovered_inv_slot() -> HBoxContainer:
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
-	var slots: Array = inventory.get_children()
+	var slots: Array = inventory_item_container.get_children()
 	for slot in slots:
 		if slot.get_global_rect().has_point(mouse_pos):
 			return slot
 	return null
+
+func _on_add_item_to_new_slot(item: String, amount: int) -> void:
+	var item_instance: Node = inventory_item.instantiate()
+	item_instance.name = item
+
+	inventory_item_container.add_child(item_instance)
+	item_instance.set_item(item, amount)
+
+func _on_add_item_to_existing_slot(item: String, amount: int) -> void:
+	var item_slot: HBoxContainer = inventory_item_container.get_node(item)
+	item_slot.add_item(amount)
+
+func _on_remove_item_from_existing_slot(item: String, amount: int) -> void:
+	var item_slot = inventory_item_container.get_node(item)
+	item_slot.remove_item(amount)
+
+func _on_update_inventory_fullness(current_items_amount: int, current_types_amount: int, default_stacksize: int, max_item_types: int):
+	limits_data_slots_label.text = str(str(current_types_amount) + "/" + str(max_item_types))
+	limits_data_items_label.text = str(str(current_items_amount) + "/" + str(default_stacksize * max_item_types))

@@ -10,3 +10,5 @@ signal add_item_to_existing_slot(item: String, amount: int)
 
 signal remove_item_from_inventory(item: String, amount: int)
 signal remove_item_from_existing_slot(item: String, amount: int)
+
+signal update_inventory_fullness(current_items_amount: int, current_types_amount: int, default_stacksize: int, max_item_types: int)

@@ -1,5 +1,8 @@
 extends Node
 
+@export var max_item_types: int = 8
+@export var default_stacksize: int = 100
+
 var inventory_list: Dictionary[String, int] = {}
 
 func _ready() -> void:
@@ -14,7 +17,6 @@ func _on_add_item_to_inventory(item: String, amount: int):
 		inventory_list[item] = amount
 		EventBus.add_item_to_new_slot.emit(item, amount)
 	_check_limit_reaching()
-	print(inventory_list)
 
 func _on_remove_item_from_inventory(item: String, amount: int):
 	if inventory_list.has(item):
@@ -25,14 +27,13 @@ func _on_remove_item_from_inventory(item: String, amount: int):
 	else:
 		return
 	_check_limit_reaching()
-	print(inventory_list)
 	
 
 func _check_limit_reaching() -> void:
 	var total_amount: int = 0
-	var total_types: int = inventory_list.size()
-
 	for amount in inventory_list.values():
 		total_amount += amount
-
-	prints("Предметов:", total_amount, "Слотов:", total_types)
+	
+	var total_types: int = inventory_list.size()
+	EventBus.update_inventory_fullness.emit(total_amount, total_types, default_stacksize, max_item_types)
+	
