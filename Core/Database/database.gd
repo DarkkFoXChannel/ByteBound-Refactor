@@ -54,11 +54,11 @@ var objects = {
 
 var items = {
 	"Wood" = {
-		Icon_Path = null,
+		Icon_Path = "res://Entities/Objects/Resources/Items/Wood/Wood.png",
 		Is_Fuel = true,
 	},
 	"Stone" = {
-		Icon_Path = null,
+		Icon_Path = "res://Entities/Objects/Resources/Items/Stone/Stone.png",
 		Is_Fuel = false,
 	},
 	"Coal" = {

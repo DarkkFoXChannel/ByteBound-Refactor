@@ -24,11 +24,6 @@ func _on_cell_interaction(mouse_pos):
 
 		for atlas_coords in object_data["Atlas_Coords"]:
 			if atlas_coords == hovered_cell_atlas_coords:
-				prints(
-				"Объект: ", object, \
-				"Дроп: ", drop, \
-				"Кол-во дропа: ", drop_amount
-				)
 				# TODO: Сигнал на объект
 				# TODO: Сигнал на дроп
 				# TODO: Сигнал на количество дропа
