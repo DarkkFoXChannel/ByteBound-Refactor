@@ -56,29 +56,36 @@ var items = {
 	"Wood" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Wood/Wood.png",
 		Is_Fuel = true,
+		Stacksize = 100,
 	},
 	"Stone" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Stone/Stone.png",
 		Is_Fuel = false,
+		Stacksize = 100,
 	},
 	"Coal" = {
 		Icon_Path = null,
 		Is_Fuel = true,
+		Stacksize = 100,
 	},
 	"Copper Scrap" = {
 		Icon_Path = null,
 		Is_Fuel = false,
+		Stacksize = 100,
 	},
 	"Tin Scrap" = {
 		Icon_Path = null,
 		Is_Fuel = false,
+		Stacksize = 100,
 	},
 	"Iron Scrap" = {
 		Icon_Path = null,
 		Is_Fuel = false,
+		Stacksize = 100,
 	},
 	"Gold Scrap" = {
 		Icon_Path = null,
 		Is_Fuel = false,
+		Stacksize = 100,
 	},
 }

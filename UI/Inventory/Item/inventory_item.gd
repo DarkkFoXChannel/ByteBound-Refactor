@@ -1,19 +1,27 @@
 extends HBoxContainer
 
 @onready var icon: TextureRect = get_node("VBoxContainerIcon/Icon")
-@onready var amount: Label = get_node("VBoxContainerAmount/Amount")
+@onready var placeholder_icon_path: String = "res://icon.svg"
+@onready var amount_label: Label = get_node("VBoxContainerAmount/Amount")
 
-func _ready() -> void:
-	pass 
-
-func _process(_delta: float) -> void:
-	pass
+@export var amount: int:
+	get:
+		return int(amount_label.text)
 
 func set_item(item_name: String, item_amount: int) -> void:
 	var item_icon_path = Database.items[item_name]["Icon_Path"]
+	if item_icon_path:
+		icon.texture = load(item_icon_path)
+	else: icon.texture = load(placeholder_icon_path)
+	amount_label.text = str(item_amount)
 
-	icon.texture = load(item_icon_path)
-	amount.text = str(item_amount)
+func add_item(added_amount: int) -> void:
+	var current_amount = int(amount_label.text)
+	amount_label.text = str(current_amount + added_amount)
 
-	print(icon)
-	print(amount)
+func remove_item(removed_amount: int) -> void:
+	var current_amount = int(amount_label.text)
+	amount_label.text = str(current_amount - removed_amount)
+	if amount <= 0:
+		queue_free()
+		

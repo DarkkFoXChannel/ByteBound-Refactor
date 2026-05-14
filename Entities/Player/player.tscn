@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://b77wowi2021ra" path="res://Entities/Player/player.gd" id="1_3uyv8"]
 [ext_resource type="Texture2D" uid="uid://bynu2plk5v45k" path="res://Entities/Player/Art/Player.png" id="1_mv1ah"]
+[ext_resource type="Script" uid="uid://d3a8h4qanrm2l" path="res://Entities/Player/Inventory/player_inventory_list.gd" id="3_lu8i8"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_3uyv8"]
 radius = 8.0
@@ -25,9 +26,13 @@ shape = SubResource("CapsuleShape2D_3uyv8")
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1567503826]
 zoom = Vector2(3.5, 3.5)
 position_smoothing_enabled = true
+position_smoothing_speed = 4.0
 
 [node name="PickupArea" type="Area2D" parent="." unique_id=571055729]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="PickupArea" unique_id=1477239199]
 shape = SubResource("CircleShape2D_3uyv8")
 debug_color = Color(0.76809955, 0.42999208, 0.33705583, 0.41960785)
+
+[node name="Inventory" type="Node" parent="." unique_id=766800567]
+script = ExtResource("3_lu8i8")

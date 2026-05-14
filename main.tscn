@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://cwv2tgwhevfji" path="res://World/world.tscn" id="1_0xm2m"]
 [ext_resource type="PackedScene" uid="uid://cpndadq6jh0v7" path="res://Entities/Player/player.tscn" id="2_h2yge"]
-[ext_resource type="Script" uid="uid://0pek764ckeut" path="res://ui.gd" id="3_1bvp3"]
+[ext_resource type="Script" uid="uid://0pek764ckeut" path="res://UI/ui.gd" id="3_1bvp3"]
 [ext_resource type="FontFile" uid="uid://b1qojlrluu5va" path="res://Core/Fonts/Daniel Linssen m5x7.ttf" id="3_h2yge"]
 [ext_resource type="Texture2D" uid="uid://bel7shs55buv2" path="res://UI/Inventory/UI_Inv_Block.png" id="4_lquwl"]
 [ext_resource type="Texture2D" uid="uid://c8lv7dujajlhh" path="res://icon.svg" id="6_7mycd"]

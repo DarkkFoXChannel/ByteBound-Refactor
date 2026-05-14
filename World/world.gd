@@ -27,5 +27,5 @@ func _on_cell_interaction(mouse_pos):
 				# TODO: Сигнал на объект
 				# TODO: Сигнал на дроп
 				# TODO: Сигнал на количество дропа
-				EventBus.add_drop_to_inventory.emit(drop, drop_amount)
+				EventBus.add_item_to_inventory.emit(drop, drop_amount)
 				gather_layer.set_cell(map_mouse_pos, -1)
