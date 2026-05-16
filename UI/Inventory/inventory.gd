@@ -4,17 +4,19 @@ extends Control
 @onready var inventory_item: Resource = preload("res://UI/Inventory/Item/inventory_item.tscn")
 
 @onready var limits_data_icon: TextureRect = get_node("%LimitsData/Icon/TextureRect")
-@onready var limits_data_slots_label: Label = get_node("%LimitsData/Info/Slots")
+@onready var limits_data_types_label: Label = get_node("%LimitsData/Info/Slots")
 @onready var limits_data_items_label: Label = get_node("%LimitsData/Info/Items")
 
 func _ready() -> void:
 	EventBus.add_item_to_new_slot.connect(_on_add_item_to_new_slot)
 	EventBus.add_item_to_existing_slot.connect(_on_add_item_to_existing_slot)
 	EventBus.remove_item_from_existing_slot.connect(_on_remove_item_from_existing_slot)
-	EventBus.update_inventory_fullness.connect(_on_update_inventory_fullness)
+	EventBus.update_limits_data_label.connect(_on_update_limits_data_label)
+
+	GameManager.player_inventory_ui = self
+
+	EventBus.request_limits_labels_info.emit()
 	limits_data_icon.texture = load("res://Entities/Objects/Resources/Items/Equipment/Backpack/Backpack.png")
-	limits_data_slots_label.text = str("0/8")
-	limits_data_items_label.text = str("0/800")
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("drop_item"):
@@ -53,7 +55,7 @@ func _on_remove_item_from_existing_slot(item: String, amount: int) -> void:
 	var item_slot: HBoxContainer = inventory_item_container.get_node(item)
 	item_slot.remove_item(amount)
 
-func _on_update_inventory_fullness(current_items_amount: int, current_types_amount: int, default_stacksize: int, max_item_types: int):
-	limits_data_slots_label.text = str(str(current_types_amount) + "/" + str(max_item_types))
+func _on_update_limits_data_label(current_items_amount: int, current_types_amount: int, default_stacksize: int, max_item_types: int):
+	limits_data_types_label.text = str(str(current_types_amount) + "/" + str(max_item_types))
 	limits_data_items_label.text = str(str(current_items_amount) + "/" + str(default_stacksize * max_item_types))
 

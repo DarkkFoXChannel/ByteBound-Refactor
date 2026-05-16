@@ -25,9 +25,18 @@ func _on_cell_interaction(mouse_pos):
 		for atlas_coords in object_data["Atlas_Coords"]:
 			if atlas_coords == hovered_cell_atlas_coords:
 				
-				if GameManager.player.inventory.is_inventory_full:
+				# Если is_amount_full - нельзя поднимать ничего
+				if GameManager.player.inventory.is_amount_full:
 					return
+				
+				if GameManager.player.inventory.is_types_full:
+					if GameManager.player.inventory.inventory_list.has(drop):
+						pass
+					else: return
 				EventBus.add_item_to_inventory.emit(drop, drop_amount)
+
 				#TODO: 	Когда дроп будет выпадать в мир, удаление объекта переместить 
 				#		выше эмитирования сигнала, чтобы объект всё равно удалялся
 				gather_layer.set_cell(map_mouse_pos, -1)
+
+# Если is_types_full - поднимать можно только тот же предмет, что уже есть
