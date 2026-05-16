@@ -22,14 +22,18 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("drop_item"):
 		var drop_amount: int = 0
 		var hovered_slot: HBoxContainer = get_hovered_inv_slot()
+
 		if hovered_slot:
 			var hovered_slot_item_amount: int = int(hovered_slot.amount)
 			var stacksize: int = Database.items[hovered_slot.name]["Stacksize"]
 			drop_amount = 1
+
 			if Input.is_key_pressed(KEY_CTRL):
 				drop_amount = stacksize
-				if hovered_slot_item_amount < stacksize:
+
+				if Input.is_key_pressed(KEY_SHIFT) || hovered_slot_item_amount < stacksize:
 					drop_amount = hovered_slot_item_amount
+			
 			EventBus.remove_item_from_inventory.emit(hovered_slot.name, drop_amount)
 
 func get_hovered_inv_slot() -> HBoxContainer:
