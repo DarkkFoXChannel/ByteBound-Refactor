@@ -2,131 +2,16 @@
 
 [ext_resource type="PackedScene" uid="uid://cwv2tgwhevfji" path="res://World/world.tscn" id="1_0xm2m"]
 [ext_resource type="PackedScene" uid="uid://cpndadq6jh0v7" path="res://Entities/Player/player.tscn" id="2_h2yge"]
-[ext_resource type="Script" uid="uid://0pek764ckeut" path="res://UI/ui.gd" id="3_1bvp3"]
-[ext_resource type="FontFile" uid="uid://b1qojlrluu5va" path="res://Core/Fonts/Daniel Linssen m5x7.ttf" id="3_h2yge"]
-[ext_resource type="Texture2D" uid="uid://bel7shs55buv2" path="res://UI/Inventory/UI_Inv_Block.png" id="4_lquwl"]
-[ext_resource type="Texture2D" uid="uid://c8lv7dujajlhh" path="res://icon.svg" id="6_7mycd"]
-
-[sub_resource type="FontVariation" id="FontVariation_272bh"]
-base_font = ExtResource("3_h2yge")
-spacing_top = -5
-spacing_bottom = -2
-
-[sub_resource type="FontVariation" id="FontVariation_5vw27"]
-base_font = ExtResource("3_h2yge")
-spacing_top = -3
-spacing_bottom = -1
+[ext_resource type="PackedScene" uid="uid://chu3mb8t3k8xk" path="res://UI/Inventory/inventory.tscn" id="4_1bvp3"]
 
 [node name="Main" type="Node2D" unique_id=1201469331]
 
 [node name="World" parent="." unique_id=1270965559 instance=ExtResource("1_0xm2m")]
+y_sort_enabled = false
 
 [node name="Player" parent="." unique_id=974748004 instance=ExtResource("2_h2yge")]
+position = Vector2(112, 284)
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=24504128]
-script = ExtResource("3_1bvp3")
 
-[node name="Inventory" type="Control" parent="UI" unique_id=84942197]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-
-[node name="MarginContainer" type="MarginContainer" parent="UI/Inventory" unique_id=1486891749]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_top = -84.0
-offset_right = 96.0
-grow_vertical = 0
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_bottom = 20
-
-[node name="VBoxContainer" type="VBoxContainer" parent="UI/Inventory/MarginContainer" unique_id=1134188960]
-layout_mode = 2
-theme_override_constants/separation = 1
-
-[node name="Items" type="MarginContainer" parent="UI/Inventory/MarginContainer/VBoxContainer" unique_id=1445914352]
-layout_mode = 2
-
-[node name="ItemsBackground" type="NinePatchRect" parent="UI/Inventory/MarginContainer/VBoxContainer/Items" unique_id=519493454]
-layout_mode = 2
-texture = ExtResource("4_lquwl")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
-
-[node name="ItemsMargin" type="MarginContainer" parent="UI/Inventory/MarginContainer/VBoxContainer/Items" unique_id=257082737]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 12
-
-[node name="ItemsList" type="VBoxContainer" parent="UI/Inventory/MarginContainer/VBoxContainer/Items/ItemsMargin" unique_id=1678191490]
-unique_name_in_owner = true
-layout_mode = 2
-alignment = 1
-
-[node name="Limits" type="MarginContainer" parent="UI/Inventory/MarginContainer/VBoxContainer" unique_id=1946529154]
-layout_mode = 2
-
-[node name="LimitsBackground" type="NinePatchRect" parent="UI/Inventory/MarginContainer/VBoxContainer/Limits" unique_id=1009417887]
-layout_mode = 2
-texture = ExtResource("4_lquwl")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
-
-[node name="LimitsMargin" type="MarginContainer" parent="UI/Inventory/MarginContainer/VBoxContainer/Limits" unique_id=1315870162]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 12
-
-[node name="LimitsData" type="HBoxContainer" parent="UI/Inventory/MarginContainer/VBoxContainer/Limits/LimitsMargin" unique_id=113839503]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 4
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="Icon" type="VBoxContainer" parent="UI/Inventory/MarginContainer/VBoxContainer/Limits/LimitsMargin/LimitsData" unique_id=919390065]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-alignment = 1
-
-[node name="TextureRect" type="TextureRect" parent="UI/Inventory/MarginContainer/VBoxContainer/Limits/LimitsMargin/LimitsData/Icon" unique_id=20310592]
-custom_minimum_size = Vector2(32, 32)
-layout_mode = 2
-texture = ExtResource("6_7mycd")
-expand_mode = 3
-
-[node name="Info" type="VBoxContainer" parent="UI/Inventory/MarginContainer/VBoxContainer/Limits/LimitsMargin/LimitsData" unique_id=926438748]
-layout_mode = 2
-theme_override_constants/separation = 4
-alignment = 1
-
-[node name="Slots" type="Label" parent="UI/Inventory/MarginContainer/VBoxContainer/Limits/LimitsMargin/LimitsData/Info" unique_id=578226293]
-layout_mode = 2
-size_flags_horizontal = 0
-size_flags_vertical = 0
-theme_override_constants/outline_size = 3
-theme_override_fonts/font = SubResource("FontVariation_272bh")
-theme_override_font_sizes/font_size = 28
-text = "0/8"
-
-[node name="Items" type="Label" parent="UI/Inventory/MarginContainer/VBoxContainer/Limits/LimitsMargin/LimitsData/Info" unique_id=1730599528]
-layout_mode = 2
-theme_override_constants/outline_size = 3
-theme_override_fonts/font = SubResource("FontVariation_5vw27")
-theme_override_font_sizes/font_size = 20
-text = "800/800"
+[node name="Inventory" parent="UI" unique_id=791990285 instance=ExtResource("4_1bvp3")]

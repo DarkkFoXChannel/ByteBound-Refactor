@@ -1,58 +1,58 @@
 extends Node
 
-var objects = {
+var objects: Dictionary = {
 	"Tree" = {
 		Icon_Path = null,
 		Health = 5,
 		Drop = "Wood",
-		Drop_Amount = [1, 3],
-		Atlas_Coords = [Vector2i(0, 0)],
+		Drop_Amount = [1, 30],
+		Atlas_Coords = [Vector2i(0, 0), Vector2i(0, 1)],
 	},
 	"Rock" = {
 		Icon_Path = null,
 		Health = 5,
 		Drop = "Stone",
-		Drop_Amount = [1, 3],
+		Drop_Amount = [1, 30],
 		Atlas_Coords = [Vector2i(0, 2), Vector2i(0, 3)],
 	},
 	"Coal Ore" = {
 		Icon_Path = null,
 		Health = 7,
 		Drop = "Coal",
-		Drop_Amount = [1, 3],
+		Drop_Amount = [1, 30],
 		Atlas_Coords = [Vector2i(1, 2), Vector2i(1, 3)],
 	},
 	"Copper Ore" = {
 		Icon_Path = null,
 		Health = 7,
-		Drop = "Copper Scrap",
-		Drop_Amount = [1, 3],
+		Drop = "Raw Copper",
+		Drop_Amount = [1, 30],
 		Atlas_Coords = [Vector2i(2, 2), Vector2i(2, 3)],
 	},
 	"Tin Ore" = {
 		Icon_Path = null,
 		Health = 7,
-		Drop = "Tin Scrap",
-		Drop_Amount = [1, 3],
+		Drop = "Raw Tin",
+		Drop_Amount = [1, 30],
 		Atlas_Coords = [Vector2i(3, 2), Vector2i(3, 3)], 
 	},
 	"Iron Ore" = {
 		Icon_Path = null,
 		Health = 9,
-		Drop = "Iron Scrap",
-		Drop_Amount = [1, 3],
-		Atlas_Coords = [null, null],#Vector2i(4, 2),
+		Drop = "Raw Iron",
+		Drop_Amount = [1, 30],
+		Atlas_Coords = [Vector2i(4, 2), Vector2i(4, 3)],
 	},
 	"Gold Ore" = {
 		Icon_Path = null,
 		Health = 11,
-		Drop = "Gold Scrap",
-		Drop_Amount = [1, 3],
-		Atlas_Coords = [Vector2i(4, 2), Vector2i(4, 3)]#Vector2i(5, 2), 
+		Drop = "Raw Gold",
+		Drop_Amount = [1, 30],
+		Atlas_Coords = [Vector2i(5, 2), Vector2i(5, 3)],
 	},
 }
 
-var items = {
+var items: Dictionary = {
 	"Wood" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Wood/Wood.png",
 		Is_Fuel = true,
@@ -64,27 +64,27 @@ var items = {
 		Stacksize = 100,
 	},
 	"Coal" = {
-		Icon_Path = null,
+		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Coal.png",
 		Is_Fuel = true,
 		Stacksize = 100,
 	},
-	"Copper Scrap" = {
-		Icon_Path = null,
+	"Raw Copper" = {
+		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Raw/Raw Copper.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 	},
-	"Tin Scrap" = {
-		Icon_Path = null,
+	"Raw Tin" = {
+		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Raw/Raw Tin.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 	},
-	"Iron Scrap" = {
-		Icon_Path = null,
+	"Raw Iron" = {
+		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Raw/Raw Iron.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 	},
-	"Gold Scrap" = {
-		Icon_Path = null,
+	"Raw Gold" = {
+		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Raw/Raw Gold.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 	},

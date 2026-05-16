@@ -19,11 +19,17 @@ config/icon="res://icon.svg"
 
 Database="*uid://birq5uf381opk"
 EventBus="*uid://cntnkbmk25hr8"
+GameManager="*uid://d1j3g1pkau25n"
+
+[debug]
+
+gdscript/warnings/unused_signal=0
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/stretch/mode="viewport"
 
 [gui]
 
@@ -68,6 +74,7 @@ drop_item={
 
 [physics]
 
+2d/run_on_separate_thread=true
 3d/physics_engine="Jolt Physics"
 
 [rendering]

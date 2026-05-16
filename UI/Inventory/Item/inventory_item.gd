@@ -9,18 +9,18 @@ extends HBoxContainer
 		return int(amount_label.text)
 
 func set_item(item_name: String, item_amount: int) -> void:
-	var item_icon_path = Database.items[item_name]["Icon_Path"]
+	var item_icon_path: String = Database.items[item_name]["Icon_Path"]
 	if item_icon_path:
 		icon.texture = load(item_icon_path)
 	else: icon.texture = load(placeholder_icon_path)
 	amount_label.text = str(item_amount)
 
 func add_item(added_amount: int) -> void:
-	var current_amount = int(amount_label.text)
+	var current_amount: int = int(amount_label.text)
 	amount_label.text = str(current_amount + added_amount)
 
 func remove_item(removed_amount: int) -> void:
-	var current_amount = int(amount_label.text)
+	var current_amount: int = int(amount_label.text)
 	amount_label.text = str(current_amount - removed_amount)
 	if amount <= 0:
 		queue_free()

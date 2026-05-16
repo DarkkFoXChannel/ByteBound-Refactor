@@ -1,6 +1,6 @@
 extends Node2D
 
-@onready var gather_layer: TileMapLayer = $GatherableLayer
+@onready var gather_layer: TileMapLayer = get_node("GatherableLayer")
 
 func _ready() -> void:
 	EventBus.cell_interaction.connect(_on_cell_interaction)
@@ -9,23 +9,25 @@ func _process(_delta: float) -> void:
 	pass
 
 func _on_cell_interaction(mouse_pos):
-	var map_mouse_pos = gather_layer.local_to_map(mouse_pos)
-	var hovered_cell_atlas_coords = gather_layer.get_cell_atlas_coords(map_mouse_pos)
+	var map_mouse_pos: Vector2i = gather_layer.local_to_map(mouse_pos)
+	var hovered_cell_atlas_coords: Vector2i = gather_layer.get_cell_atlas_coords(map_mouse_pos)
 
-	var objects = Database.objects.keys()
+	var objects: Array = Database.objects.keys()
 	for object in objects:
-		var object_data = Database.objects[object]
-		var drop = object_data["Drop"]
-		var database_drop_amount = object_data["Drop_Amount"]
+		var object_data: Dictionary = Database.objects[object]
+		var drop: String = object_data["Drop"]
+		var database_drop_amount: Array = object_data["Drop_Amount"]
 
-		var min_drop = database_drop_amount[0]
-		var max_drop = database_drop_amount[1]
-		var drop_amount = randi_range(min_drop, max_drop)
+		var min_drop: int = database_drop_amount[0]
+		var max_drop: int = database_drop_amount[1]
+		var drop_amount: int = randi_range(min_drop, max_drop)
 
 		for atlas_coords in object_data["Atlas_Coords"]:
 			if atlas_coords == hovered_cell_atlas_coords:
-				# TODO: Сигнал на объект
-				# TODO: Сигнал на дроп
-				# TODO: Сигнал на количество дропа
+				
+				if GameManager.player.inventory.is_inventory_full:
+					return
 				EventBus.add_item_to_inventory.emit(drop, drop_amount)
+				#TODO: 	Когда дроп будет выпадать в мир, удаление объекта переместить 
+				#		выше эмитирования сигнала, чтобы объект всё равно удалялся
 				gather_layer.set_cell(map_mouse_pos, -1)
