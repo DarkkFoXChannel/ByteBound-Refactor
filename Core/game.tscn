@@ -1,0 +1,28 @@
+[gd_scene format=3 uid="uid://dgox3whtwvg5y"]
+
+[ext_resource type="PackedScene" uid="uid://cwv2tgwhevfji" path="res://World/world.tscn" id="1_htkch"]
+[ext_resource type="PackedScene" uid="uid://cpndadq6jh0v7" path="res://Entities/Player/player.tscn" id="2_52drc"]
+[ext_resource type="Shader" uid="uid://cxou6001skdm7" path="res://Core/pixel_smoothing.gdshader" id="3_52drc"]
+[ext_resource type="Script" uid="uid://briovbm8nw4j7" path="res://Entities/Player/player_camera.gd" id="4_52drc"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_52drc"]
+shader = ExtResource("3_52drc")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jcax3"]
+shader = ExtResource("3_52drc")
+
+[node name="Game" type="Node2D" unique_id=12779936]
+
+[node name="World" parent="." unique_id=1270965559 instance=ExtResource("1_htkch")]
+material = SubResource("ShaderMaterial_52drc")
+
+[node name="Player" parent="." unique_id=974748004 instance=ExtResource("2_52drc")]
+material = SubResource("ShaderMaterial_jcax3")
+position = Vector2(112, 338)
+
+[node name="PlayerCamera" type="Camera2D" parent="." unique_id=385622670 node_paths=PackedStringArray("player")]
+physics_interpolation_mode = 1
+position = Vector2(112, 338)
+zoom = Vector2(4, 4)
+script = ExtResource("4_52drc")
+player = NodePath("../Player")
