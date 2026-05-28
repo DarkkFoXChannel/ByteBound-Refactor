@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://cgv7dkoscc8i0"]
 
 [ext_resource type="PackedScene" uid="uid://dgox3whtwvg5y" path="res://Core/game.tscn" id="1_0xm2m"]
+[ext_resource type="PackedScene" uid="uid://dmi30xlip0wu7" path="res://UI/Crafting/crafting_menu.tscn" id="3_h2yge"]
 [ext_resource type="PackedScene" uid="uid://chu3mb8t3k8xk" path="res://UI/Inventory/inventory.tscn" id="4_1bvp3"]
 
 [node name="Main" type="Node2D" unique_id=1201469331]
@@ -12,7 +13,13 @@ y_sort_enabled = true
 [node name="UI" type="CanvasLayer" parent="." unique_id=24504128]
 
 [node name="Inventory" parent="UI" unique_id=791990285 instance=ExtResource("4_1bvp3")]
-offset_left = 10.0
-offset_top = 2.0
-offset_right = 10.0
-offset_bottom = 2.0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_top = 680.0
+offset_right = 36.0
+offset_bottom = 720.0
+grow_horizontal = 1
+grow_vertical = 1
+
+[node name="CraftingMenu" parent="UI" unique_id=157641948 instance=ExtResource("3_h2yge")]

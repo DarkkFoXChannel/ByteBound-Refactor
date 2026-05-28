@@ -1,0 +1,9 @@
+[gd_resource type="LabelSettings" format=3 uid="uid://v10207as806i"]
+
+[ext_resource type="FontFile" uid="uid://b1qojlrluu5va" path="res://Core/Fonts/Daniel Linssen m5x7.ttf" id="1_y2pvg"]
+
+[resource]
+font = ExtResource("1_y2pvg")
+font_size = 24
+outline_size = 5
+outline_color = Color(0, 0, 0, 1)

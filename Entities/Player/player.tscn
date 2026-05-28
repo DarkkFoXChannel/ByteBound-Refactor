@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://b77wowi2021ra" path="res://Entities/Player/player.gd" id="1_3uyv8"]
 [ext_resource type="Texture2D" uid="uid://bynu2plk5v45k" path="res://Entities/Player/Art/Player.png" id="1_mv1ah"]
 [ext_resource type="Script" uid="uid://d3a8h4qanrm2l" path="res://Entities/Player/Inventory/player_inventory_list.gd" id="3_lu8i8"]
+[ext_resource type="Script" uid="uid://jymi6jk111d6" path="res://Entities/Player/Inventory/equipment_list.gd" id="4_tekja"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_3uyv8"]
 radius = 8.0
@@ -32,3 +33,6 @@ debug_color = Color(0.76809955, 0.42999208, 0.33705583, 0.41960785)
 
 [node name="Inventory" type="Node" parent="." unique_id=766800567]
 script = ExtResource("3_lu8i8")
+
+[node name="Equipment" type="Node" parent="." unique_id=805467694]
+script = ExtResource("4_tekja")

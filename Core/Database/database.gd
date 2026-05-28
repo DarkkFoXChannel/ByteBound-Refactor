@@ -57,35 +57,57 @@ var items: Dictionary = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Wood/Wood.png",
 		Is_Fuel = true,
 		Stacksize = 100,
+		Type = "Material",
 	},
 	"Stone" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Stone/Stone.png",
 		Is_Fuel = false,
 		Stacksize = 100,
+		Type = "Material",
 	},
 	"Coal" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Coal.png",
 		Is_Fuel = true,
 		Stacksize = 100,
+		Type = "Material",
 	},
 	"Raw Copper" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Raw/Raw Copper.png",
 		Is_Fuel = false,
 		Stacksize = 100,
+		Type = "Material",
 	},
 	"Raw Tin" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Raw/Raw Tin.png",
 		Is_Fuel = false,
 		Stacksize = 100,
+		Type = "Material",
 	},
 	"Raw Iron" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Raw/Raw Iron.png",
 		Is_Fuel = false,
 		Stacksize = 100,
+		Type = "Material",
 	},
 	"Raw Gold" = {
 		Icon_Path = "res://Entities/Objects/Resources/Items/Ores/Raw/Raw Gold.png",
 		Is_Fuel = false,
 		Stacksize = 100,
+		Type = "Material",
 	},
+}
+
+var craftings: Dictionary = {
+	"Backpack" = {
+		Recipe = {
+			Ingredient_1 = {
+				Item = items["Wood"],
+				Amount = 12,
+			}
+		},
+		Type = "Equipment",
+		Stats = {
+			Add_Slots = 4,
+		},
+	}
 }

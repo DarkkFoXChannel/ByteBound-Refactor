@@ -7,7 +7,7 @@
 
 [sub_resource type="FontVariation" id="FontVariation_272bh"]
 base_font = ExtResource("3_rbtb5")
-spacing_top = -5
+spacing_top = -4
 spacing_bottom = -2
 
 [sub_resource type="FontVariation" id="FontVariation_5vw27"]
@@ -16,6 +16,7 @@ spacing_top = -3
 spacing_bottom = -1
 
 [node name="Inventory" type="Control" unique_id=791990285]
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -36,6 +37,7 @@ offset_right = 96.0
 grow_vertical = 0
 theme_override_constants/margin_left = 20
 theme_override_constants/margin_bottom = 20
+metadata/_edit_group_ = true
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer" unique_id=1967558530]
 layout_mode = 2
