@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://UI/Storage/storage_panel.gd" id="1_panel"]
+[ext_resource type="Texture2D" uid="uid://oxiuaqur5jmo" path="res://UI/Crafting/UI_Craftmenu_UI_Block.png" id="2_block"]
+[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Crafting/label_settings_White_32.tres" id="3_label32"]
+[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="4_label24"]
+
+[node name="StoragePanel" type="MarginContainer"]
+texture_filter = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 150.0
+offset_top = -20.0
+offset_right = 150.0
+offset_bottom = -20.0
+grow_vertical = 0
+script = ExtResource("1_panel")
+
+[node name="Background" type="NinePatchRect" parent="."]
+layout_mode = 2
+texture = ExtResource("2_block")
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 4
+patch_margin_bottom = 4
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Storage Crate"
+label_settings = ExtResource("3_label32")
+
+[node name="Limits" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+modulate = Color(0.75, 0.75, 0.8, 1)
+layout_mode = 2
+text = "0/8 types   0/800 items"
+label_settings = ExtResource("4_label24")
+
+[node name="Slots" type="GridContainer" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 6
+
+[node name="EmptyLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Empty"
+label_settings = ExtResource("4_label24")
+
+[node name="Hint" type="Label" parent="MarginContainer/VBoxContainer"]
+modulate = Color(0.75, 0.75, 0.8, 1)
+layout_mode = 2
+text = "LMB on inventory item - store
+LMB on crate item - take"
+label_settings = ExtResource("4_label24")

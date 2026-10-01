@@ -23,6 +23,6 @@ position = Vector2(112, 338)
 [node name="PlayerCamera" type="Camera2D" parent="." unique_id=385622670 node_paths=PackedStringArray("player")]
 physics_interpolation_mode = 1
 position = Vector2(112, 338)
-zoom = Vector2(4, 4)
+zoom = Vector2(3, 3)
 script = ExtResource("4_52drc")
 player = NodePath("../Player")

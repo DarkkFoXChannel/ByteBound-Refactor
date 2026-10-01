@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Entities/Buildings/wireless_access_point.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://Entities/Buildings/WirelessAccessPoint/Wireless Access Point.png" id="2_sprite"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(16, 8)
+
+[node name="WirelessAccessPoint" type="StaticBody2D"]
+use_parent_material = true
+script = ExtResource("1_script")
+is_data_endpoint = true
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+show_behind_parent = true
+use_parent_material = true
+texture = ExtResource("2_sprite")
+hframes = 3
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 6)
+shape = SubResource("RectangleShape2D_body")

@@ -1,0 +1,270 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://UI/Options/options_menu.gd" id="1_options"]
+[ext_resource type="Texture2D" uid="uid://oxiuaqur5jmo" path="res://UI/Crafting/UI_Craftmenu_UI_Block.png" id="2_block"]
+[ext_resource type="Texture2D" uid="uid://bnr8pmn52qpvq" path="res://UI/Crafting/UI_Craftmenu_Craft_Block.png" id="3_craft_block"]
+[ext_resource type="Texture2D" uid="uid://bt4oy2ohoxygb" path="res://UI/Crafting/UI_Craftmenu_Increase&Decrease_Block.png" id="4_arrow_block"]
+[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Crafting/label_settings_White_32.tres" id="5_label32"]
+[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="6_label24"]
+
+[node name="OptionsMenu" type="MarginContainer"]
+texture_filter = 1
+script = ExtResource("1_options")
+
+[node name="Background" type="NinePatchRect" parent="."]
+layout_mode = 2
+texture = ExtResource("2_block")
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 4
+patch_margin_bottom = 4
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+text = "Options"
+label_settings = ExtResource("5_label32")
+horizontal_alignment = 1
+
+[node name="GraphicsLabel" type="Label" parent="Margin/VBox"]
+modulate = Color(0.75, 0.75, 0.8, 1)
+layout_mode = 2
+text = "Graphics"
+label_settings = ExtResource("6_label24")
+
+[node name="DisplayRow" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Name" type="Label" parent="Margin/VBox/DisplayRow"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+text = "Display"
+label_settings = ExtResource("6_label24")
+vertical_alignment = 1
+
+[node name="PrevBackground" type="NinePatchRect" parent="Margin/VBox/DisplayRow"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("4_arrow_block")
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 4
+patch_margin_bottom = 4
+
+[node name="Label" type="Label" parent="Margin/VBox/DisplayRow/PrevBackground"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+text = "<"
+label_settings = ExtResource("5_label32")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DisplayPrev" type="Button" parent="Margin/VBox/DisplayRow/PrevBackground"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+flat = true
+
+[node name="DisplayValue" type="Label" parent="Margin/VBox/DisplayRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "Fullscreen"
+label_settings = ExtResource("6_label24")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NextBackground" type="NinePatchRect" parent="Margin/VBox/DisplayRow"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("4_arrow_block")
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 4
+patch_margin_bottom = 4
+
+[node name="Label" type="Label" parent="Margin/VBox/DisplayRow/NextBackground"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+text = ">"
+label_settings = ExtResource("5_label32")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DisplayNext" type="Button" parent="Margin/VBox/DisplayRow/NextBackground"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+flat = true
+
+[node name="ResolutionRow" type="HBoxContainer" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Name" type="Label" parent="Margin/VBox/ResolutionRow"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+text = "Resolution"
+label_settings = ExtResource("6_label24")
+vertical_alignment = 1
+
+[node name="PrevBackground" type="NinePatchRect" parent="Margin/VBox/ResolutionRow"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("4_arrow_block")
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 4
+patch_margin_bottom = 4
+
+[node name="Label" type="Label" parent="Margin/VBox/ResolutionRow/PrevBackground"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+text = "<"
+label_settings = ExtResource("5_label32")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ResolutionPrev" type="Button" parent="Margin/VBox/ResolutionRow/PrevBackground"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+flat = true
+
+[node name="ResolutionValue" type="Label" parent="Margin/VBox/ResolutionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "1920 x 1080"
+label_settings = ExtResource("6_label24")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NextBackground" type="NinePatchRect" parent="Margin/VBox/ResolutionRow"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("4_arrow_block")
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 4
+patch_margin_bottom = 4
+
+[node name="Label" type="Label" parent="Margin/VBox/ResolutionRow/NextBackground"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+text = ">"
+label_settings = ExtResource("5_label32")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ResolutionNext" type="Button" parent="Margin/VBox/ResolutionRow/NextBackground"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+flat = true
+
+[node name="Hint" type="Label" parent="Margin/VBox"]
+unique_name_in_owner = true
+modulate = Color(0.75, 0.75, 0.8, 1)
+layout_mode = 2
+text = "Fullscreen uses the monitor resolution"
+label_settings = ExtResource("6_label24")
+horizontal_alignment = 1
+
+[node name="BackBackground" type="NinePatchRect" parent="Margin/VBox"]
+custom_minimum_size = Vector2(220, 32)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("3_craft_block")
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 4
+patch_margin_bottom = 4
+
+[node name="LabelMargin" type="MarginContainer" parent="Margin/VBox/BackBackground"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+offset_bottom = 3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="Label" type="Label" parent="Margin/VBox/BackBackground/LabelMargin"]
+layout_mode = 2
+text = "Back"
+label_settings = ExtResource("5_label32")
+horizontal_alignment = 1
+
+[node name="BackButton" type="Button" parent="Margin/VBox/BackBackground"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+flat = true

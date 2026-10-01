@@ -1,0 +1,126 @@
+extends MarginContainer
+
+# Окно хранилища рядом с инвентарём: ЛКМ по предмету в ящике — забрать,
+# ЛКМ по предмету в инвентаре — положить. Открывается для ящика, накопителя
+# и терминала сети: у всех есть get_items, get_free_space, add, remove, get_limits_text
+
+const STORAGE_SLOT: PackedScene = preload("res://UI/Storage/storage_slot.tscn")
+
+@onready var title_label: Label = get_node("%Title")
+@onready var limits_label: Label = get_node("%Limits")
+@onready var slots_grid: GridContainer = get_node("%Slots")
+@onready var empty_label: Label = get_node("%EmptyLabel")
+
+var storage: Building = null
+# Что сейчас нарисовано: машины сети меняют склад и без участия игрока
+var shown_items: Dictionary = {}
+
+func _ready() -> void:
+	visible = false
+	GameManager.storage_panel = self
+	EventBus.storage_opened.connect(open)
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("open_network"):
+		_toggle_remote_network()
+		get_viewport().set_input_as_handled()
+	elif visible and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+
+# T: склад сети через Network Link и ближайшую точку доступа
+func _toggle_remote_network() -> void:
+	if visible and storage is WirelessAccessPoint:
+		close()
+		return
+	var access_point: WirelessAccessPoint = GameManager.buildings.get_linked_access_point()
+	if access_point:
+		open(access_point)
+	elif not GameManager.player.equipment.is_equipped("Network Link"):
+		GameManager.show_text("Needs a Network Link", GameManager.player.global_position, GameManager.TEXT_BAD)
+	else:
+		GameManager.show_text("No access point in range", GameManager.player.global_position, GameManager.TEXT_BAD)
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	if not is_instance_valid(storage) or storage.is_queued_for_deletion():
+		close()
+		return
+	# Через антенну склад виден в её радиусе, ящик и терминал — пока до них дотягиваешься
+	var player_pos: Vector2 = GameManager.player.global_position
+	var is_reachable: bool = storage.is_in_range(player_pos) if storage is WirelessAccessPoint else GameManager.is_in_reach(storage.global_position)
+	if not is_reachable:
+		close()
+		return
+	limits_label.text = storage.get_limits_text()
+	if storage.get_items() != shown_items:
+		_refresh()
+
+func open(new_storage: Building) -> void:
+	storage = new_storage
+	visible = true
+	if GameManager.crafting_menu.visible:
+		GameManager.crafting_menu.close()
+	GameManager.beacon_panel.close()
+	GameManager.list_panel.close()
+	title_label.text = "Network Storage" if storage is NetworkTerminal else storage.item_name
+	_clear_slots()
+	_refresh()
+
+func close() -> void:
+	storage = null
+	visible = false
+
+func is_open() -> bool:
+	return visible and storage != null
+
+func deposit(item: String) -> void:
+	var amount: int = mini(GameManager.player.inventory.get_amount(item), storage.get_free_space(item))
+	if amount <= 0:
+		GameManager.show_text("No space", storage.global_position, GameManager.TEXT_BAD)
+		return
+	storage.add(item, amount)
+	EventBus.remove_item_from_inventory.emit(item, amount)
+
+func withdraw(item: String) -> void:
+	var stored: int = storage.get_items().get(item, 0)
+	if stored <= 0:
+		return
+	var amount: int = mini(stored, GameManager.player.inventory.get_free_space(item))
+	if amount <= 0:
+		GameManager.show_text("Inventory full", GameManager.player.global_position, GameManager.TEXT_BAD)
+		return
+	storage.remove(item, amount)
+	EventBus.add_item_to_inventory.emit(item, amount)
+
+func get_hovered_item() -> String:
+	if not is_open() or not GameManager.is_mouse_in_window:
+		return ""
+	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	for slot in slots_grid.get_children():
+		if slot.get_global_rect().has_point(mouse_pos):
+			return slot.item
+	return ""
+
+# Машины сети постоянно гоняют предметы через склад. Ячейки обновляются на месте
+# и не переставляются, пока окно открыто: пересборка сбрасывала наведение и съедала клики
+func _refresh() -> void:
+	shown_items = storage.get_items().duplicate()
+	var slots: Dictionary = {}
+	for slot in slots_grid.get_children():
+		slots[slot.item] = slot
+		slot.set_amount(shown_items.get(slot.item, 0))
+	for item in shown_items:
+		if slots.has(item):
+			continue
+		var slot: Control = STORAGE_SLOT.instantiate()
+		slots_grid.add_child(slot)
+		slot.setup(item, shown_items[item])
+		slot.pressed.connect(withdraw)
+	empty_label.visible = slots_grid.get_child_count() == 0
+
+func _clear_slots() -> void:
+	for child in slots_grid.get_children():
+		slots_grid.remove_child(child)
+		child.queue_free()

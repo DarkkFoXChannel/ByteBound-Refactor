@@ -1,11 +1,13 @@
 [gd_scene format=3 uid="uid://c7nwwnap4l7jo"]
 
+[ext_resource type="Script" path="res://UI/Crafting/ingredient_detail.gd" id="0_detail"]
 [ext_resource type="Texture2D" uid="uid://oxiuaqur5jmo" path="res://UI/Crafting/UI_Craftmenu_UI_Block.png" id="1_ynfat"]
 [ext_resource type="Texture2D" uid="uid://lmovqt3yocqf" path="res://Entities/Objects/Resources/Items/Wood/Wood.png" id="2_ynxq1"]
 [ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="3_4dmdt"]
 
 [node name="IngredientDetail" type="HBoxContainer" unique_id=2091854003]
 size_flags_horizontal = 3
+script = ExtResource("0_detail")
 
 [node name="MarginContainer2" type="MarginContainer" parent="." unique_id=1415336743]
 layout_mode = 2
@@ -21,19 +23,22 @@ patch_margin_bottom = 4
 
 [node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer2" unique_id=1660480033]
 layout_mode = 2
+theme_override_constants/separation = 2
 
 [node name="Icon" type="TextureRect" parent="MarginContainer2/HBoxContainer" unique_id=1345399021]
+custom_minimum_size = Vector2(40, 32)
 layout_mode = 2
-size_flags_horizontal = 6
+size_flags_vertical = 4
 texture = ExtResource("2_ynxq1")
-expand_mode = 2
-stretch_mode = 4
+expand_mode = 1
+stretch_mode = 3
 
 [node name="MarginContainer" type="MarginContainer" parent="MarginContainer2/HBoxContainer" unique_id=601964703]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.5
 theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 7
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer2/HBoxContainer/MarginContainer" unique_id=2105395501]

@@ -23,5 +23,8 @@ func remove_item(removed_amount: int) -> void:
 	var current_amount: int = int(amount_label.text)
 	amount_label.text = str(current_amount - removed_amount)
 	if amount <= 0:
+		# Убрать из списка сразу: если предмет вернётся в этом же кадре,
+		# новый слот должен получить то же имя
+		get_parent().remove_child(self)
 		queue_free()
-		
+

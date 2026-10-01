@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Entities/Buildings/sapling.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://Entities/Buildings/Sapling/Sapling.png" id="2_sprite"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(26, 12)
+
+[node name="Sapling" type="StaticBody2D"]
+use_parent_material = true
+script = ExtResource("1_script")
+collision_layer = 0
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+show_behind_parent = true
+use_parent_material = true
+texture = ExtResource("2_sprite")
+hframes = 3
