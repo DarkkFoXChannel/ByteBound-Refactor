@@ -2,6 +2,8 @@ extends MarginContainer
 
 # Подсказка у курсора: предмет в инвентаре, постройка или объект в мире
 
+const TRANSFER_HINT: String = "\nLMB all  RMB half  Ctrl one  Wheel one"
+
 @onready var label: Label = get_node("MarginContainer/Label")
 
 func _ready() -> void:
@@ -29,18 +31,19 @@ func _get_hover_text() -> String:
 	# Курсор за окном: его последняя позиция ничего не значит
 	if not GameManager.is_mouse_in_window:
 		return ""
+	# Стопка на курсоре: подсказка только мешает
+	if GameManager.item_transfer and GameManager.item_transfer.is_busy():
+		return ""
 	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot()
 	if slot:
 		var item: String = slot.name
-		var hint: String = ""
 		if GameManager.storage_panel.is_open():
-			hint = "\nLMB  store"
-		elif Database.items[item]["Type"] == "Building":
-			hint = "\nLMB  build"
-		return item + hint + "\nQ  drop   Ctrl+Q  drop stack"
+			return item + TRANSFER_HINT + "\nDrag move / throw   Q drop  Ctrl+Q stack"
+		var build_hint: String = "\nLMB  build" if Database.items[item]["Type"] == "Building" else ""
+		return item + build_hint + "\nDrag  throw   Q  drop   Ctrl+Q  drop stack"
 	var stored_item: String = GameManager.storage_panel.get_hovered_item()
 	if stored_item != "":
-		return stored_item + "\nLMB  take"
+		return stored_item + TRANSFER_HINT + "\nDrag move / throw   Q drop"
 
 	var buildings: Node2D = GameManager.buildings
 	if GameManager.is_mouse_over_ui() or buildings.build_item != "":

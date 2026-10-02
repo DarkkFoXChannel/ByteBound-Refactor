@@ -14,9 +14,8 @@ const BREAK_FLASH: Color = Color(0.686, 0.237, 0.147)
 const LOOT_PILES: int = 3
 const LOOT_PICKUP_DELAY: float = 0.5
 const LOOT_SPREAD: float = 12.0
-# Q: брошенное летит к курсору и не возвращается сразу
-const THROW_DISTANCE: float = 30.0
-const THROW_PICKUP_DELAY: float = 2.0
+# Q роняет рядом с игроком вразброс на таком расстоянии
+const DROP_RADIUS: Vector2 = Vector2(14.0, 22.0)
 
 @onready var terrain: TileMapLayer = get_node("Terrain")
 @onready var gather_layer: TileMapLayer = get_node("GatherableLayer")
@@ -155,14 +154,28 @@ func spawn_world_item(item: String, amount: int, pos: Vector2, pickup_delay: flo
 	drops.add_child(world_item)
 	return world_item
 
-# Q: предмет из инвентаря летит от игрока в сторону курсора и ложится на землю
-func throw_from_player(item: String, amount: int) -> void:
-	EventBus.remove_item_from_inventory.emit(item, amount)
+# Стопка, отпущенная мышью над миром: летит от игрока к точке под курсором,
+# но не дальше рабочего квадрата (как дотягивание)
+func throw_item(item: String, amount: int, target: Vector2) -> void:
 	var player_pos: Vector2 = GameManager.player.global_position
-	var direction: Vector2 = player_pos.direction_to(get_global_mouse_position())
-	if direction == Vector2.ZERO:
-		direction = Vector2.DOWN
-	spawn_world_item(item, amount, player_pos, THROW_PICKUP_DELAY).throw_to(player_pos + direction * THROW_DISTANCE, 0.6)
+	var tile_size: Vector2 = Vector2(terrain.tile_set.tile_size)
+	var center: Vector2 = terrain.map_to_local(terrain.local_to_map(player_pos))
+	var half_reach: Vector2 = tile_size * (GameManager.REACH + 0.5) - Vector2(4.0, 4.0)
+	target = target.clamp(center - half_reach, center + half_reach)
+	var duration: float = clampf(player_pos.distance_to(target) / 300.0 + 0.2, 0.25, 0.6)
+	_spawn_player_drop(item, amount, player_pos, duration).throw_to(target, duration)
+
+# Q: предмет падает рядом с игроком в случайную сторону
+func drop_near_player(item: String, amount: int) -> void:
+	var player_pos: Vector2 = GameManager.player.global_position
+	var target: Vector2 = player_pos + Vector2.from_angle(randf() * TAU) * randf_range(DROP_RADIUS.x, DROP_RADIUS.y)
+	_spawn_player_drop(item, amount, player_pos, 0.3).throw_to(target, 0.3)
+
+# Выброшенное игроком не притягивается обратно, пока он не отойдёт и не вернётся
+func _spawn_player_drop(item: String, amount: int, pos: Vector2, flight_time: float) -> WorldItem:
+	var world_item: WorldItem = spawn_world_item(item, amount, pos, flight_time)
+	world_item.is_waiting_for_player_to_leave = true
+	return world_item
 
 func _on_cell_dismantle(mouse_pos: Vector2):
 	var cell: Vector2i = gather_layer.local_to_map(mouse_pos)

@@ -65,6 +65,6 @@ label_settings = ExtResource("4_label24")
 [node name="Hint" type="Label" parent="MarginContainer/VBoxContainer"]
 modulate = Color(0.75, 0.75, 0.8, 1)
 layout_mode = 2
-text = "LMB on inventory item - store
-LMB on crate item - take"
+text = "Click: LMB all   RMB half   Ctrl+LMB one
+Wheel one by one   Drag to move or throw"
 label_settings = ExtResource("4_label24")

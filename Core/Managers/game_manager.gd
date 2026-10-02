@@ -14,6 +14,8 @@ var buildings: Node2D = null
 var camera: Camera2D = null
 var beacon_panel: Control = null
 var list_panel: Control = null
+# Перенос стопок мышью (UI/Inventory/item_transfer.gd)
+var item_transfer: Control = null
 var save_manager: Node = null
 var settings: Node = null
 # Курсор ушёл за окно (например, на второй монитор) — его последняя позиция ничего не значит

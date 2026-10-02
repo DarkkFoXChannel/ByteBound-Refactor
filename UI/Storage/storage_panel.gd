@@ -1,7 +1,7 @@
 extends MarginContainer
 
-# Окно хранилища рядом с инвентарём: ЛКМ по предмету в ящике — забрать,
-# ЛКМ по предмету в инвентаре — положить. Открывается для ящика, накопителя
+# Окно хранилища рядом с инвентарём. Щелчки, колесо и перетаскивание стопок —
+# UI/Inventory/item_transfer.gd. Открывается для ящика, накопителя
 # и терминала сети: у всех есть get_items, get_free_space, add, remove, get_limits_text
 
 const STORAGE_SLOT: PackedScene = preload("res://UI/Storage/storage_slot.tscn")
@@ -75,24 +75,33 @@ func close() -> void:
 func is_open() -> bool:
 	return visible and storage != null
 
-func deposit(item: String) -> void:
-	var amount: int = mini(GameManager.player.inventory.get_amount(item), storage.get_free_space(item))
-	if amount <= 0:
-		GameManager.show_text("No space", storage.global_position, GameManager.TEXT_BAD)
-		return
-	storage.add(item, amount)
-	EventBus.remove_item_from_inventory.emit(item, amount)
+# Из инвентаря в хранилище. amount -1 — всё. Возвращает, сколько переложено
+func deposit(item: String, amount: int = -1) -> int:
+	var have: int = GameManager.player.inventory.get_amount(item)
+	var moved: int = mini(have if amount < 0 else mini(amount, have), storage.get_free_space(item))
+	if moved <= 0:
+		if have > 0:
+			GameManager.show_text("No space", storage.global_position, GameManager.TEXT_BAD)
+		return 0
+	storage.add(item, moved)
+	EventBus.remove_item_from_inventory.emit(item, moved)
+	return moved
 
-func withdraw(item: String) -> void:
+func withdraw(item: String, amount: int = -1) -> int:
 	var stored: int = storage.get_items().get(item, 0)
 	if stored <= 0:
-		return
-	var amount: int = mini(stored, GameManager.player.inventory.get_free_space(item))
-	if amount <= 0:
+		return 0
+	var moved: int = mini(stored if amount < 0 else mini(amount, stored), GameManager.player.inventory.get_free_space(item))
+	if moved <= 0:
 		GameManager.show_text("Inventory full", GameManager.player.global_position, GameManager.TEXT_BAD)
-		return
-	storage.remove(item, amount)
-	EventBus.add_item_to_inventory.emit(item, amount)
+		return 0
+	storage.remove(item, moved)
+	EventBus.add_item_to_inventory.emit(item, moved)
+	return moved
+
+# Для переноса мышью: куда можно отпустить стопку
+func get_drop_rect() -> Rect2:
+	return get_global_rect()
 
 func get_hovered_item() -> String:
 	if not is_open() or not GameManager.is_mouse_in_window:
@@ -117,7 +126,6 @@ func _refresh() -> void:
 		var slot: Control = STORAGE_SLOT.instantiate()
 		slots_grid.add_child(slot)
 		slot.setup(item, shown_items[item])
-		slot.pressed.connect(withdraw)
 	empty_label.visible = slots_grid.get_child_count() == 0
 
 func _clear_slots() -> void:

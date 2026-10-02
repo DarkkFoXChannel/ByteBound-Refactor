@@ -1,0 +1,263 @@
+extends Control
+
+# Перенос стопок мышью между инвентарём и открытым хранилищем (ящик, накопитель, терминал).
+# Щелчок ЛКМ — всё, ПКМ — половина, Ctrl+ЛКМ — одна штука, колесо — по одной (Shift — по 10):
+# вверх — туда, вниз — обратно. Зажал и потянул — стопка едет за курсором: над другим окном —
+# переложить, над миром — бросить в точку (не дальше рабочего квадрата). Q — уронить рядом.
+# Пока стопка на курсоре, предметы остаются на месте: переносятся только при отпускании
+
+const INVENTORY: String = "Inventory"
+const STORAGE: String = "Storage"
+const WORLD: String = "World"
+const DRAG_THRESHOLD: float = 6.0
+const LABEL_SETTINGS: LabelSettings = preload("res://UI/Crafting/label_settings_White_24.tres")
+const FITS_COLOR: Color = Color(1.0, 1.0, 0.9)
+const NO_SPACE_COLOR: Color = Color(1.0, 0.35, 0.3)
+
+# Нажатие над стопкой, которое ещё не стало перетаскиванием: {Source, Item, Button, Position, Ctrl}
+var press: Dictionary = {}
+# Стопка на курсоре: {Source, Item, Amount, Button}
+var drag: Dictionary = {}
+var held_icon: TextureRect = null
+var held_label: Label = null
+# Рамка вокруг окна, над которым держим стопку (пустой прямоугольник — нет рамки)
+var highlight_rect: Rect2 = Rect2()
+var highlight_color: Color = FITS_COLOR
+
+func _ready() -> void:
+	GameManager.item_transfer = self
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	held_icon = TextureRect.new()
+	held_icon.custom_minimum_size = Vector2(32, 32)
+	held_icon.size = Vector2(32, 32)
+	held_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	held_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	held_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	held_icon.visible = false
+	add_child(held_icon)
+	held_label = Label.new()
+	held_label.label_settings = LABEL_SETTINGS
+	held_label.position = Vector2(20, 12)
+	held_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	held_icon.add_child(held_label)
+
+func is_busy() -> bool:
+	return not press.is_empty() or not drag.is_empty()
+
+# Пауза посреди переноса — просто отменяем, предметы и так на месте
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		cancel()
+
+func _process(_delta: float) -> void:
+	if drag.is_empty():
+		return
+	if _get_amount(drag["Source"], drag["Item"]) <= 0:
+		cancel()
+		return
+	held_icon.position = get_viewport().get_mouse_position() + Vector2(4, 4)
+	_update_highlight()
+	queue_redraw()
+
+func _draw() -> void:
+	if highlight_rect.has_area():
+		draw_rect(highlight_rect, Color(highlight_color, 0.12))
+		draw_rect(highlight_rect.grow(-1.5), Color(highlight_color, 0.95), false, 3.0)
+
+func _input(event: InputEvent) -> void:
+	if not drag.is_empty():
+		_drag_input(event)
+	elif event is InputEventMouseButton:
+		_button_input(event)
+	elif event is InputEventMouseMotion and not press.is_empty():
+		if get_viewport().get_mouse_position().distance_to(press["Position"]) > DRAG_THRESHOLD:
+			_start_drag()
+	elif event.is_action_pressed("drop_item"):
+		var hovered: Dictionary = _get_hovered()
+		if not hovered.is_empty():
+			_drop(hovered["Source"], hovered["Item"])
+			get_viewport().set_input_as_handled()
+
+func _button_input(event: InputEventMouseButton) -> void:
+	if not event.pressed:
+		if not press.is_empty() and event.button_index == press["Button"]:
+			_click(press)
+			press = {}
+			get_viewport().set_input_as_handled()
+		return
+	var hovered: Dictionary = _get_hovered()
+	if hovered.is_empty():
+		return
+	var source: String = hovered["Source"]
+	var item: String = hovered["Item"]
+	if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var step: int = 10 if event.shift_pressed else 1
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_move(source, item, step)
+		elif _has_other(source):
+			_move(_get_other(source), item, step)
+		get_viewport().set_input_as_handled()
+	elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		press = {Source = source, Item = item, Button = event.button_index, Position = get_viewport().get_mouse_position(), Ctrl = event.ctrl_pressed}
+		get_viewport().set_input_as_handled()
+
+func _click(pressed: Dictionary) -> void:
+	var source: String = pressed["Source"]
+	var item: String = pressed["Item"]
+	var amount: int = _get_amount(source, item)
+	if pressed["Button"] == MOUSE_BUTTON_RIGHT:
+		_move(source, item, ceili(amount / 2.0))
+	elif _has_other(source):
+		_move(source, item, 1 if pressed["Ctrl"] else amount)
+	# Хранилище закрыто: щелчок по постройке в инвентаре — начать строить
+	elif source == INVENTORY and Database.items[item]["Type"] == "Building":
+		EventBus.build_mode_requested.emit(item)
+
+func _start_drag() -> void:
+	var amount: int = _get_amount(press["Source"], press["Item"])
+	if amount <= 0:
+		press = {}
+		return
+	var held: int = amount
+	if press["Button"] == MOUSE_BUTTON_RIGHT:
+		held = ceili(amount / 2.0)
+	elif press["Ctrl"]:
+		held = 1
+	drag = {Source = press["Source"], Item = press["Item"], Amount = held, Button = press["Button"]}
+	press = {}
+	held_icon.texture = Database.get_item_icon(drag["Item"])
+	held_icon.visible = true
+	_update_held_label()
+	_process(0.0)
+
+func _drag_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var step: int = 10 if event.shift_pressed else 1
+			if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				step = -step
+			drag["Amount"] = clampi(drag["Amount"] + step, 1, _get_amount(drag["Source"], drag["Item"]))
+			_update_held_label()
+		elif not event.pressed and event.button_index == drag["Button"]:
+			_finish_drag()
+		elif event.pressed:
+			cancel()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
+		cancel()
+		get_viewport().set_input_as_handled()
+
+func _finish_drag() -> void:
+	var target: String = _get_target()
+	var source: String = drag["Source"]
+	var item: String = drag["Item"]
+	var amount: int = mini(drag["Amount"], _get_amount(source, item))
+	cancel()
+	if amount <= 0 or target == "" or target == source:
+		return
+	if target == WORLD:
+		_take(source, item, amount)
+		GameManager.world.throw_item(item, amount, GameManager.world.get_global_mouse_position())
+	else:
+		_move(source, item, amount)
+
+func cancel() -> void:
+	press = {}
+	drag = {}
+	if held_icon:
+		held_icon.visible = false
+	highlight_rect = Rect2()
+	queue_redraw()
+
+func _update_held_label() -> void:
+	held_label.text = str(drag["Amount"])
+
+# Окно, над которым держим стопку: зелёная рамка — влезет, красная — места нет
+func _update_highlight() -> void:
+	var target: String = _get_target()
+	var item: String = drag["Item"]
+	highlight_rect = Rect2()
+	if target == STORAGE and drag["Source"] != STORAGE:
+		highlight_rect = GameManager.storage_panel.get_drop_rect()
+		highlight_color = FITS_COLOR if GameManager.storage_panel.storage.get_free_space(item) > 0 else NO_SPACE_COLOR
+	elif target == INVENTORY and drag["Source"] != INVENTORY:
+		highlight_rect = GameManager.player_inventory_ui.get_drop_rect()
+		highlight_color = FITS_COLOR if GameManager.player.inventory.get_free_space(item) > 0 else NO_SPACE_COLOR
+
+# Q — одна штука, Ctrl+Q — стак, Ctrl+Shift+Q — всё; падает рядом с игроком
+func _drop(source: String, item: String) -> void:
+	var amount: int = _get_amount(source, item)
+	if amount <= 0:
+		return
+	var dropped: int = 1
+	if Input.is_key_pressed(KEY_CTRL):
+		dropped = amount if Input.is_key_pressed(KEY_SHIFT) else mini(Database.items[item]["Stacksize"], amount)
+	_take(source, item, dropped)
+	GameManager.world.drop_near_player(item, dropped)
+
+# ---------- источники ----------
+
+func _get_hovered() -> Dictionary:
+	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot()
+	if slot:
+		return {Source = INVENTORY, Item = String(slot.name)}
+	var stored: String = GameManager.storage_panel.get_hovered_item()
+	if stored != "":
+		return {Source = STORAGE, Item = stored}
+	return {}
+
+func _get_target() -> String:
+	var mouse: Vector2 = get_viewport().get_mouse_position()
+	if GameManager.storage_panel.is_open() and GameManager.storage_panel.get_drop_rect().has_point(mouse):
+		return STORAGE
+	if GameManager.player_inventory_ui.get_drop_rect().has_point(mouse):
+		return INVENTORY
+	if GameManager.is_mouse_over_world():
+		return WORLD
+	return ""
+
+func _get_other(source: String) -> String:
+	return STORAGE if source == INVENTORY else INVENTORY
+
+func _has_other(source: String) -> bool:
+	return source == STORAGE or GameManager.storage_panel.is_open()
+
+func _get_amount(source: String, item: String) -> int:
+	if source == INVENTORY:
+		return GameManager.player.inventory.get_amount(item)
+	if not GameManager.storage_panel.is_open():
+		return 0
+	return GameManager.storage_panel.storage.get_items().get(item, 0)
+
+# Переложить в другое окно. Числа над курсором — сколько пришло в инвентарь или ушло из него
+func _move(source: String, item: String, amount: int) -> int:
+	if amount <= 0 or not _has_other(source):
+		return 0
+	var moved: int = 0
+	if source == INVENTORY:
+		moved = GameManager.storage_panel.deposit(item, amount)
+	else:
+		moved = GameManager.storage_panel.withdraw(item, amount)
+	if moved > 0:
+		_pop(("-%d" if source == INVENTORY else "+%d") % moved, GameManager.TEXT_BAD if source == INVENTORY else GameManager.TEXT_GOOD)
+	return moved
+
+func _take(source: String, item: String, amount: int) -> void:
+	if source == INVENTORY:
+		EventBus.remove_item_from_inventory.emit(item, amount)
+	else:
+		GameManager.storage_panel.storage.remove(item, amount)
+
+func _pop(text: String, color: Color) -> void:
+	var label: Label = Label.new()
+	label.text = text
+	label.label_settings = LABEL_SETTINGS
+	label.modulate = color
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.position = get_viewport().get_mouse_position() + Vector2(14, -18)
+	add_child(label)
+	var tween: Tween = label.create_tween().set_parallel(true)
+	tween.tween_property(label, "position:y", label.position.y - 14.0, 0.5)
+	tween.tween_property(label, "modulate:a", 0.0, 0.5).set_delay(0.15)
+	tween.chain().tween_callback(label.queue_free)

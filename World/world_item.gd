@@ -1,7 +1,7 @@
 class_name WorldItem
 extends Sprite2D
 
-# Предмет на земле: выпал из сломанного объекта или выброшен игроком (Q).
+# Предмет на земле: выпал из сломанного объекта или выброшен игроком (Q или мышью).
 # Когда игрок подходит близко, предмет притягивается и попадает в инвентарь, если есть место
 
 const MAGNET_RADIUS: float = 28.0
@@ -13,6 +13,8 @@ var item: String = ""
 var amount: int = 0
 # Пока идёт отсчёт, предмет не притягивается: успевает долететь и не возвращается сразу к бросившему
 var pickup_delay: float = 0.0
+# Выброшенное игроком: притянется, только когда он отойдёт и снова подойдёт
+var is_waiting_for_player_to_leave: bool = false
 var is_magnetized: bool = false
 
 func setup(new_item: String, new_amount: int, delay: float) -> void:
@@ -39,6 +41,9 @@ func _process(delta: float) -> void:
 		return
 	var player: CharacterBody2D = GameManager.player
 	var distance: float = global_position.distance_to(player.global_position)
+	if is_waiting_for_player_to_leave:
+		is_waiting_for_player_to_leave = distance <= MAGNET_RADIUS
+		return
 	if not is_magnetized:
 		if distance > MAGNET_RADIUS or player.inventory.get_free_space(item) <= 0:
 			return
