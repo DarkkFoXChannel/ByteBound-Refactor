@@ -5,6 +5,19 @@ extends Node2D
 # Раз в сколько секунд на свободной траве вырастает дерево или камень
 @export var respawn_interval: float = 30.0
 
+# Удар (ЛКМ) достаёт до соседних клеток вокруг игрока — как размах анимации
+const HIT_REACH: int = 1
+# Обычный удар — короткая вспышка с лёгким покраснением, последний — красный, как в первой ByteBound
+const HIT_FLASH: Color = Color(1.5, 1.15, 1.15)
+const BREAK_FLASH: Color = Color(0.686, 0.237, 0.147)
+# Добыча рассыпается на несколько кучек и притягивается к игроку через полсекунды
+const LOOT_PILES: int = 3
+const LOOT_PICKUP_DELAY: float = 0.5
+const LOOT_SPREAD: float = 12.0
+# Q: брошенное летит к курсору и не возвращается сразу
+const THROW_DISTANCE: float = 30.0
+const THROW_PICKUP_DELAY: float = 2.0
+
 @onready var terrain: TileMapLayer = get_node("Terrain")
 @onready var gather_layer: TileMapLayer = get_node("GatherableLayer")
 @onready var buildings: Node2D = get_node("Buildings")
@@ -17,11 +30,20 @@ var respawn_timer: float = 0.0
 var water_body: StaticBody2D = null
 # Весь остров в мировых координатах — для карты (M)
 var map_rect: Rect2 = Rect2()
+# Здоровье начатых объектов; нетронутые берут Health из Database.objects
+var object_health: Dictionary[Vector2i, float] = {}
+# Предметы на земле
+var drops: Node2D = null
 
 func _ready() -> void:
 	GameManager.world = self
 	EventBus.cell_interaction.connect(_on_cell_interaction)
 	EventBus.cell_dismantle.connect(_on_cell_dismantle)
+	drops = Node2D.new()
+	drops.name = "Drops"
+	drops.y_sort_enabled = true
+	drops.use_parent_material = true
+	add_child(drops)
 	# Игрок и интерфейс готовы только после _ready всей сцены
 	_start_game.call_deferred()
 
@@ -47,51 +69,100 @@ func _physics_process(delta: float) -> void:
 		respawn_timer = 0.0
 		_respawn_object()
 
+# F — использовать постройку. Объекты ломаются ударами (ЛКМ, hit_object)
 func _on_cell_interaction(mouse_pos: Vector2):
-	var map_mouse_pos: Vector2i = gather_layer.local_to_map(mouse_pos)
-
+	var cell: Vector2i = gather_layer.local_to_map(mouse_pos)
 	# «Too far» и над пустой клеткой: иначе по надписи видно, что там что-то есть
 	if not GameManager.is_in_reach(mouse_pos):
-		GameManager.show_text("Too far", gather_layer.map_to_local(map_mouse_pos), GameManager.TEXT_BAD)
+		GameManager.show_text("Too far", gather_layer.map_to_local(cell), GameManager.TEXT_BAD)
 		return
-	var building: Building = buildings.get_building(map_mouse_pos)
-	var object: String = get_object_at(map_mouse_pos)
-	# Провод не мешает собрать руду, вернувшуюся из-под разобранного бура
-	if building is Cable and object != "":
-		building = null
-	if building == null and object == "":
-		return
+	var building: Building = buildings.get_building(cell)
 	if building:
 		building.interact()
-		return
 
+# ---------- удары и добыча ----------
+
+func is_in_hit_reach(cell: Vector2i) -> bool:
+	var player_cell: Vector2i = terrain.local_to_map(GameManager.player.global_position)
+	return absi(cell.x - player_cell.x) <= HIT_REACH and absi(cell.y - player_cell.y) <= HIT_REACH
+
+func get_object_health(cell: Vector2i) -> float:
+	var object: String = get_object_at(cell)
+	if object == "":
+		return 0.0
+	return object_health.get(cell, float(Database.objects[object].get("Health", 1)))
+
+# Удар по объекту под курсором. Здоровье кончилось — объект рассыпается добычей
+func hit_object(world_pos: Vector2, damage: float = 1.0) -> void:
+	var cell: Vector2i = gather_layer.local_to_map(world_pos)
+	var object: String = get_object_at(cell)
+	if object == "" or not is_in_hit_reach(cell):
+		return
+	var health: float = get_object_health(cell) - damage
+	if health > 0.0:
+		object_health[cell] = health
+		_flash_object(cell, HIT_FLASH, 0.2)
+		return
+	object_health.erase(cell)
+	_flash_object(cell, BREAK_FLASH, 0.3)
+	gather_layer.set_cell(cell, -1)
+	_drop_loot(object, gather_layer.map_to_local(cell))
+
+# Плитке отдельно цвет не задать, поэтому поверх кладём её копию: вспыхивает и гаснет
+func _flash_object(cell: Vector2i, color: Color, duration: float) -> void:
+	var source: TileSetAtlasSource = gather_layer.tile_set.get_source(gather_layer.get_cell_source_id(cell)) as TileSetAtlasSource
+	var flash: Sprite2D = Sprite2D.new()
+	flash.texture = source.texture
+	flash.region_enabled = true
+	flash.region_rect = source.get_tile_texture_region(gather_layer.get_cell_atlas_coords(cell))
+	# На полпикселя ниже плитки — рисуется сразу после неё, но под тем, кто стоит ниже
+	flash.position = gather_layer.map_to_local(cell) + Vector2(0.0, 0.5)
+	flash.offset = Vector2(0.0, -0.5)
+	flash.use_parent_material = true
+	flash.modulate = color
+	gather_layer.add_child(flash)
+	var tween: Tween = flash.create_tween()
+	tween.tween_property(flash, "modulate:a", 0.0, duration)
+	tween.tween_callback(flash.queue_free)
+
+func _drop_loot(object: String, origin: Vector2) -> void:
 	var object_data: Dictionary = Database.objects[object]
-	var drop: String = object_data["Drop"]
-	var database_drop_amount: Array = object_data["Drop_Amount"]
-	var drop_amount: int = randi_range(database_drop_amount[0], database_drop_amount[1])
-	var inventory: Node = GameManager.player.inventory
-	var text_pos: Vector2 = gather_layer.map_to_local(map_mouse_pos)
-
-	# Берём столько, сколько влезает в инвентарь, остальное пропадает
-	var free_space: int = inventory.get_free_space(drop)
-	if free_space <= 0:
-		GameManager.show_text("Inventory full", mouse_pos, GameManager.TEXT_BAD)
-		return
-	drop_amount = mini(drop_amount, free_space)
-	EventBus.add_item_to_inventory.emit(drop, drop_amount)
-	GameManager.show_text("+%d %s" % [drop_amount, drop], text_pos)
-
+	var drop_amount: Array = object_data["Drop_Amount"]
+	spawn_loot(object_data["Drop"], randi_range(drop_amount[0], drop_amount[1]), origin)
 	# Дополнительный дроп, например саженцы с деревьев
 	if object_data.has("Bonus_Drop"):
-		var bonus: String = object_data["Bonus_Drop"]
-		var bonus_amount: int = mini(randi_range(object_data["Bonus_Amount"][0], object_data["Bonus_Amount"][1]), inventory.get_free_space(bonus))
-		if bonus_amount > 0:
-			EventBus.add_item_to_inventory.emit(bonus, bonus_amount)
-			GameManager.show_text("+%d %s" % [bonus_amount, bonus], text_pos, GameManager.TEXT_GOOD)
+		var bonus_amount: Array = object_data["Bonus_Amount"]
+		spawn_loot(object_data["Bonus_Drop"], randi_range(bonus_amount[0], bonus_amount[1]), origin)
 
-	#TODO: 	Когда дроп будет выпадать в мир, удаление объекта переместить
-	#		выше эмитирования сигнала, чтобы объект всё равно удалялся
-	gather_layer.set_cell(map_mouse_pos, -1)
+# Добыча разлетается кучками вокруг точки, а если игрок рядом — к его ногам
+func spawn_loot(item: String, amount: int, origin: Vector2) -> void:
+	if amount <= 0:
+		return
+	var piles: int = mini(amount, LOOT_PILES)
+	var player_pos: Vector2 = GameManager.player.global_position
+	var is_player_near: bool = origin.distance_to(player_pos) < 48.0
+	for pile in piles:
+		var pile_amount: int = floori(amount / float(piles)) + (1 if pile < amount % piles else 0)
+		var target: Vector2 = origin + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * LOOT_SPREAD
+		if is_player_near:
+			target = player_pos + player_pos.direction_to(origin) * 12.0 + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 4.0
+		spawn_world_item(item, pile_amount, origin, LOOT_PICKUP_DELAY).throw_to(target, 0.3)
+
+func spawn_world_item(item: String, amount: int, pos: Vector2, pickup_delay: float) -> WorldItem:
+	var world_item: WorldItem = WorldItem.new()
+	world_item.setup(item, amount, pickup_delay)
+	world_item.position = pos
+	drops.add_child(world_item)
+	return world_item
+
+# Q: предмет из инвентаря летит от игрока в сторону курсора и ложится на землю
+func throw_from_player(item: String, amount: int) -> void:
+	EventBus.remove_item_from_inventory.emit(item, amount)
+	var player_pos: Vector2 = GameManager.player.global_position
+	var direction: Vector2 = player_pos.direction_to(get_global_mouse_position())
+	if direction == Vector2.ZERO:
+		direction = Vector2.DOWN
+	spawn_world_item(item, amount, player_pos, THROW_PICKUP_DELAY).throw_to(player_pos + direction * THROW_DISTANCE, 0.6)
 
 func _on_cell_dismantle(mouse_pos: Vector2):
 	var cell: Vector2i = gather_layer.local_to_map(mouse_pos)
@@ -162,6 +233,7 @@ func get_save_data() -> Dictionary:
 		Terrain = terrain.tile_map_data,
 		Objects = gather_layer.tile_map_data,
 		Object_Limit = object_limit,
+		Drops = drops.get_children().map(func(world_item: WorldItem) -> Dictionary: return world_item.get_save_data()),
 	}
 
 func load_save_data(data: Dictionary) -> void:
@@ -169,3 +241,6 @@ func load_save_data(data: Dictionary) -> void:
 	terrain.tile_map_data = data["Terrain"]
 	gather_layer.tile_map_data = data["Objects"]
 	object_limit = data["Object_Limit"]
+	for drop in data.get("Drops", []):
+		if Database.items.has(drop["Item"]):
+			spawn_world_item(drop["Item"], drop["Amount"], drop["Position"], 0.0)

@@ -1,6 +1,6 @@
 extends Label
 
-const DEFAULT_HINT: String = "F  gather / use    C  craft    Q  drop    X  dismantle    M  map    Esc  menu"
+const DEFAULT_HINT: String = "LMB  break    F  use    C  craft    Q  drop    X  dismantle    M  map    Esc  menu"
 const MAP_HINT: String = "Map    M / Esc  back"
 const BUILD_HINT: String = "LMB  place (hold to drag)    RMB / Esc  cancel"
 const LINK_HINT: String = "    T  network"

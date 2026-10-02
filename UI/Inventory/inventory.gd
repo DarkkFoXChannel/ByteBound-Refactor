@@ -48,7 +48,8 @@ func _input(event: InputEvent) -> void:
 				if Input.is_key_pressed(KEY_SHIFT) || hovered_slot_item_amount < stacksize:
 					drop_amount = hovered_slot_item_amount
 
-			EventBus.remove_item_from_inventory.emit(hovered_slot.name, drop_amount)
+			# Предмет падает в мир, а не пропадает
+			GameManager.world.throw_from_player(String(hovered_slot.name), drop_amount)
 
 func get_hovered_inv_slot() -> HBoxContainer:
 	if not GameManager.is_mouse_in_window:

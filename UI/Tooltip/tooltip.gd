@@ -54,7 +54,10 @@ func _get_hover_text() -> String:
 		return building.get_info() + _get_cable_line(building) + ("\nF  use   X  dismantle" if is_near else "")
 	var object: String = buildings.get_parent().get_object_at(cell)
 	if object != "" and is_near:
-		return object + "\nF  gather"
+		var max_health: float = Database.objects[object].get("Health", 1)
+		var health: float = buildings.get_parent().get_object_health(cell)
+		var health_text: String = "  %d/%d" % [ceili(health), roundi(max_health)] if health < max_health else ""
+		return object + health_text + "\nLMB  break"
 	return ""
 
 # Постройка подключается только проводом на своей клетке — показываем, какой он
