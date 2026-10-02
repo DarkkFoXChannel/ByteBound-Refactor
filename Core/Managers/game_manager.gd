@@ -2,6 +2,8 @@ extends Node
 
 const TEXT_GOOD: Color = Color("8cf08c")
 const TEXT_BAD: Color = Color("ff6b6b")
+# Нет в наличии, но сеть скрафтит сама
+const TEXT_CRAFTABLE: Color = Color("f2c224")
 # Дотягивание: квадрат 9x9 клеток вокруг игрока
 const REACH: int = 4
 

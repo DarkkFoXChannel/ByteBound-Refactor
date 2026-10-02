@@ -3,6 +3,8 @@ extends Control
 const RECIPE_ENTRY: PackedScene = preload("res://UI/Crafting/recipe_entry.tscn")
 const INGREDIENT_DETAIL: PackedScene = preload("res://UI/Crafting/ingredient_detail.tscn")
 const UPGRADES_PANEL: PackedScene = preload("res://UI/Crafting/upgrades_panel.tscn")
+const NAV_BUTTON_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_Increase&Decrease_Block.png")
+const NAV_LABEL_SETTINGS: LabelSettings = preload("res://UI/Crafting/label_settings_White_24.tres")
 const HAND_STATION: String = "Hand"
 const AUTO_OFF_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_UI_Block.png")
 const AUTO_ON_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_Craft_Block.png")
@@ -10,6 +12,7 @@ const AUTO_ON_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_Craft
 const NETWORK_REFRESH_TIME: float = 0.5
 # Сколько секунд держится сообщение про шаблон или заказ
 const ORDER_MESSAGE_TIME: float = 3.0
+const NOT_ENOUGH: String = "Not enough resources"
 
 @onready var station_name_label: Label = get_node("%StationName")
 @onready var link_label: Label = get_node("%LinkLabel")
@@ -55,6 +58,18 @@ var order_message_end: int = 0
 # Окно улучшений справа от меню машины
 var upgrades_panel: Control = null
 var default_empty_text: String = ""
+# Проваливание по ингредиентам: откуда пришли ({Recipe, Item, Info}), какой предмет смотрим,
+# его рецепты-варианты и страница предмета без рецепта (сырьё или «???»)
+var history: Array[Dictionary] = []
+var current_item: String = ""
+var variant_recipes: Array[String] = []
+var variant_index: int = 0
+var info_item: String = ""
+var nav_bar: HBoxContainer = null
+var nav_back: Control = null
+var nav_path: Label = null
+var variant_box: HBoxContainer = null
+var variant_label: Label = null
 
 func _ready() -> void:
 	visible = false
@@ -71,9 +86,11 @@ func _ready() -> void:
 		button.mouse_exited.connect(_on_button_hovered.bind(button, false))
 	EventBus.inventory_changed.connect(_queue_refresh)
 	EventBus.station_opened.connect(open)
+	EventBus.networks_rebuilt.connect(_on_networks_rebuilt)
 	upgrades_panel = UPGRADES_PANEL.instantiate()
 	add_child(upgrades_panel)
 	default_empty_text = empty_label.text
+	_build_nav_bar()
 
 	# В сцене лежат примеры для редактора, в игре список собирается из Database
 	_clear_children(recipe_list)
@@ -121,6 +138,7 @@ func open(new_machine: Machine) -> void:
 	craft_label.text = "Load" if machine else "Craft"
 	# У бура рецептов нет: меню только ради состояния и улучшений
 	empty_label.text = "Works on its own" if machine and machine.station == "" else default_empty_text
+	_reset_navigation()
 	_update_network()
 	_build_recipe_list()
 	upgrades_panel.open(machine)
@@ -193,19 +211,29 @@ func _build_recipe_list() -> void:
 		var entry: Control = RECIPE_ENTRY.instantiate()
 		recipe_list.add_child(entry)
 		entry.setup(recipe, group)
-		entry.selected.connect(_select_recipe)
+		entry.selected.connect(_on_entry_selected)
 		entries[recipe] = entry
 	empty_label.visible = entries.is_empty()
 
 	if not entries.has(selected_recipe):
+		_reset_navigation()
 		selected_recipe = "" if entries.is_empty() else entries.keys()[0]
 	_select_recipe(selected_recipe, false)
 
+# Рецепт выбран в списке — путь проваливания начинается заново
+func _on_entry_selected(recipe: String) -> void:
+	_reset_navigation()
+	_select_recipe(recipe)
+
 func _select_recipe(recipe: String, reset_amount: bool = true) -> void:
 	selected_recipe = recipe
+	info_item = ""
 	recipe_container.visible = recipe != ""
 	if recipe == "":
 		return
+	_set_recipe_sections_visible(true)
+	icon.self_modulate = Color.WHITE
+	_update_nav()
 	for entry_recipe in entries:
 		entries[entry_recipe].set_selected(entry_recipe == recipe)
 	if reset_amount:
@@ -254,7 +282,7 @@ func _refresh() -> void:
 	if network:
 		patterns = network.get_patterns()
 	for recipe in entries:
-		entries[recipe].set_craftable(_get_block_reason(recipe, 1) == "")
+		entries[recipe].set_craftable(_is_entry_craftable(recipe))
 		entries[recipe].set_encoded(patterns.has(recipe))
 	if selected_recipe == "":
 		return
@@ -262,25 +290,98 @@ func _refresh() -> void:
 	var ingredients: Dictionary = Database.craftings[selected_recipe]["Ingredients"]
 	var amount: int = int(amount_field.value)
 	_clear_children(ingredients_list)
+	# Чего не хватает и что из этого сеть скрафтит сама по шаблонам
+	var missing_count: int = 0
+	var craftable_count: int = 0
 	for item in ingredients:
+		var have: int = _get_available(item)
+		var need: int = ingredients[item] * amount
+		var is_craftable: bool = have < need and network != null and network.can_autocraft(item, need - have)
+		if have < need:
+			missing_count += 1
+			craftable_count += 1 if is_craftable else 0
 		var detail: Control = INGREDIENT_DETAIL.instantiate()
 		ingredients_list.add_child(detail)
-		detail.set_ingredient(item, _get_available(item), ingredients[item] * amount)
+		detail.set_ingredient(item, have, need, is_craftable, _is_known(item))
+		detail.pressed.connect(_open_ingredient)
 
 	_update_auto_button()
 	_update_order_button(patterns)
 	var block_reason: String = _get_block_reason(selected_recipe, amount)
+	# Не хватает только того, что сеть делает по шаблонам: Craft/Load закажет это сам
+	var assist_problem: String = ""
+	var can_assist: bool = false
+	if block_reason == NOT_ENOUGH and missing_count == craftable_count and _can_autocraft(selected_recipe):
+		assist_problem = _get_assist_problem(amount)
+		can_assist = assist_problem == ""
 	if Time.get_ticks_msec() < order_message_end:
 		craft_hint.text = order_message
 		craft_hint.modulate = order_message_color
+	elif can_assist:
+		craft_hint.text = "Missing parts will be autocrafted first"
+		craft_hint.modulate = GameManager.TEXT_CRAFTABLE
 	else:
-		craft_hint.text = block_reason
+		craft_hint.text = assist_problem if assist_problem != "" else block_reason
 		craft_hint.modulate = GameManager.TEXT_BAD
-	craft_button.disabled = block_reason != ""
+	craft_button.disabled = block_reason != "" and not can_assist
 	craft_button_background.modulate = Color(1, 1, 1, 0.4) if craft_button.disabled else Color.WHITE
+
+# В списке ярко — то, что можно сделать сейчас, в том числе если недостающее сеть
+# умеет делать по шаблонам (точная проверка — у выбранного рецепта)
+func _is_entry_craftable(recipe: String) -> bool:
+	var block_reason: String = _get_block_reason(recipe, 1)
+	if block_reason != NOT_ENOUGH or network == null or not _can_autocraft(recipe):
+		return block_reason == ""
+	var ingredients: Dictionary = Database.craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		if _get_available(item) < ingredients[item] and network.find_pattern_for(item) == "":
+			return false
+	return true
+
+# Craft/Load при нехватке: недостающее сеть делает по шаблонам, а последний шаг — игрок
+# (или эта машина). Проверяем весь заказ целиком: общее сырьё (железо и на шестерню,
+# и на сам мотор) может кончиться на одном из этапов. "" — можно
+func _get_assist_problem(crafts: int) -> String:
+	var plan: Dictionary = _plan_assisted(crafts)
+	if not plan["Missing"].is_empty():
+		return "Missing: " + _get_missing_text(plan["Missing"])
+	if not plan["Missing_Stations"].is_empty():
+		return _get_station_text(plan["Missing_Stations"][0])
+	if network.get_free_cpu() == null:
+		return "No free Crafting CPU"
+	return ""
+
+func _plan_assisted(crafts: int) -> Dictionary:
+	return network.plan_order(selected_recipe, crafts, GameManager.player.inventory.inventory_list, true)
+
+func _start_assisted_craft(crafts: int) -> void:
+	var cpu: CraftingCpu = network.get_free_cpu()
+	cpu.start_order(selected_recipe, crafts, _plan_assisted(crafts), true, machine.cell if machine else Machine.NO_OWNER)
+	_show_order_message("Crafting missing parts first", GameManager.TEXT_CRAFTABLE)
+	amount_field.value = 1
+	_refresh()
+
+func _get_missing_text(missing: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for item in missing.keys().slice(0, 2):
+		parts.append("%d %s" % [missing[item], item])
+	return ", ".join(parts) + (" ..." if missing.size() > 2 else "")
+
+func _get_station_text(station: String) -> String:
+	return "No %s in network" % ("Assembler" if station == HAND_STATION else station)
+
+# Сеть пересобрали, пока меню открыто: старая сеть может держать уже разобранные машины
+func _on_networks_rebuilt() -> void:
+	if visible:
+		_update_network()
+		_refresh_after_inventory_change()
 
 # Почему нельзя скрафтить amount раз ("" — можно)
 func _get_block_reason(recipe: String, amount: int) -> String:
+	# Провалились в рецепт другой машины: смотреть и заказывать можно, делать здесь — нет
+	var recipe_station: String = Database.craftings[recipe]["Station"]
+	if recipe_station != get_station():
+		return "Made by hand (C)" if recipe_station == HAND_STATION else "Made in %s" % recipe_station
 	var inventory: Node = GameManager.player.inventory
 	var ingredients: Dictionary = Database.craftings[recipe]["Ingredients"]
 	var result: String = Database.get_recipe_result(recipe)
@@ -291,7 +392,7 @@ func _get_block_reason(recipe: String, amount: int) -> String:
 	if is_equipment and amount > 1:
 		return "Only one"
 	if not _has_available(ingredients, amount):
-		return "Not enough resources"
+		return NOT_ENOUGH
 	# В машину ингредиенты просто уходят, а при ручном крафте результат должен влезть
 	# в инвентарь, а если он полон — в склад сети
 	if machine == null and not is_equipment:
@@ -310,7 +411,13 @@ func _get_max_amount(recipe: String) -> int:
 
 func _on_craftbutton_pressed() -> void:
 	var amount: int = int(amount_field.value)
-	if selected_recipe == "" or _get_block_reason(selected_recipe, amount) != "":
+	if selected_recipe == "":
+		return
+	var block_reason: String = _get_block_reason(selected_recipe, amount)
+	if block_reason == NOT_ENOUGH and _can_autocraft(selected_recipe) and _get_assist_problem(amount) == "":
+		_start_assisted_craft(amount)
+		return
+	if block_reason != "":
 		return
 
 	var ingredients: Dictionary = Database.craftings[selected_recipe]["Ingredients"]
@@ -364,6 +471,8 @@ func _on_auto_button_pressed() -> void:
 	_update_auto_button()
 
 func _update_auto_button() -> void:
+	# Авторецепт — только из рецептов этой машины
+	auto_button_background.visible = machine != null and Database.craftings[selected_recipe]["Station"] == get_station()
 	if machine == null:
 		return
 	var is_auto: bool = machine.auto_recipe == selected_recipe
@@ -407,16 +516,11 @@ func _encode(recipe: String) -> void:
 
 func _order(recipe: String, crafts: int) -> void:
 	var plan: Dictionary = network.plan_order(recipe, crafts)
-	var missing: Dictionary = plan["Missing"]
-	if not missing.is_empty():
-		var parts: PackedStringArray = []
-		for item in missing.keys().slice(0, 2):
-			parts.append("%d %s" % [missing[item], item])
-		_show_order_message("Missing: " + ", ".join(parts) + (" ..." if missing.size() > 2 else ""), GameManager.TEXT_BAD)
+	if not plan["Missing"].is_empty():
+		_show_order_message("Missing: " + _get_missing_text(plan["Missing"]), GameManager.TEXT_BAD)
 		return
 	if not plan["Missing_Stations"].is_empty():
-		var station: String = plan["Missing_Stations"][0]
-		_show_order_message("No %s in network" % ("Assembler" if station == HAND_STATION else station), GameManager.TEXT_BAD)
+		_show_order_message(_get_station_text(plan["Missing_Stations"][0]), GameManager.TEXT_BAD)
 		return
 	var cpu: CraftingCpu = network.get_free_cpu()
 	if cpu == null:
@@ -443,3 +547,165 @@ func _clear_children(node: Node) -> void:
 	for child in node.get_children():
 		node.remove_child(child)
 		child.queue_free()
+
+# ---------- проваливание по ингредиентам ----------
+
+func _build_nav_bar() -> void:
+	nav_bar = HBoxContainer.new()
+	nav_bar.add_theme_constant_override("separation", 6)
+	recipe_container.add_child(nav_bar)
+	recipe_container.move_child(nav_bar, 0)
+	nav_back = _make_nav_button("< Back", Vector2(72, 24), _go_back)
+	nav_bar.add_child(nav_back)
+	nav_path = Label.new()
+	nav_path.label_settings = NAV_LABEL_SETTINGS
+	nav_path.modulate = Color(0.75, 0.75, 0.8)
+	nav_path.clip_text = true
+	nav_path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav_path.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	nav_bar.add_child(nav_path)
+	variant_box = HBoxContainer.new()
+	variant_box.add_theme_constant_override("separation", 4)
+	variant_box.add_child(_make_nav_button("<", Vector2(24, 24), _switch_variant.bind(-1)))
+	variant_label = Label.new()
+	variant_label.label_settings = NAV_LABEL_SETTINGS
+	variant_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	variant_box.add_child(variant_label)
+	variant_box.add_child(_make_nav_button(">", Vector2(24, 24), _switch_variant.bind(1)))
+	nav_bar.add_child(variant_box)
+	nav_bar.visible = false
+
+func _make_nav_button(text: String, min_size: Vector2, action: Callable) -> NinePatchRect:
+	var background: NinePatchRect = NinePatchRect.new()
+	background.texture = NAV_BUTTON_TEXTURE
+	background.patch_margin_left = 4
+	background.patch_margin_top = 4
+	background.patch_margin_right = 4
+	background.patch_margin_bottom = 4
+	background.custom_minimum_size = min_size
+	background.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var label: Label = Label.new()
+	label.text = text
+	label.label_settings = NAV_LABEL_SETTINGS
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.offset_top = -3
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.add_child(label)
+	var button: Button = Button.new()
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.pressed.connect(action)
+	button.mouse_entered.connect(_on_button_hovered.bind(button, true))
+	button.mouse_exited.connect(_on_button_hovered.bind(button, false))
+	background.add_child(button)
+	return background
+
+func _reset_navigation() -> void:
+	history.clear()
+	current_item = ""
+	variant_recipes.clear()
+	info_item = ""
+
+func _is_known(item: String) -> bool:
+	return GameManager.player.inventory.discovered_items.has(item)
+
+# Щелчок по ингредиенту: запоминаем, откуда пришли, и открываем его рецепт
+func _open_ingredient(item: String) -> void:
+	history.append({Recipe = selected_recipe, Item = current_item, Info = info_item})
+	_show_item(item)
+
+func _show_item(item: String, recipe: String = "") -> void:
+	current_item = item
+	variant_recipes = _get_recipes_for(item)
+	if not _is_known(item) or variant_recipes.is_empty():
+		_show_item_page(item)
+		return
+	variant_index = maxi(variant_recipes.find(recipe), 0)
+	_select_recipe(variant_recipes[variant_index])
+
+func _go_back() -> void:
+	if history.is_empty():
+		return
+	var view: Dictionary = history.pop_back()
+	if view["Info"] != "":
+		current_item = view["Item"]
+		_show_item_page(view["Info"])
+	elif view["Item"] != "":
+		_show_item(view["Item"], view["Recipe"])
+	else:
+		current_item = ""
+		variant_recipes.clear()
+		_select_recipe(view["Recipe"])
+
+func _switch_variant(step: int) -> void:
+	if variant_recipes.size() < 2:
+		return
+	variant_index = wrapi(variant_index + step, 0, variant_recipes.size())
+	_select_recipe(variant_recipes[variant_index])
+
+# Рецепты предмета: сначала закодированный в сети, потом рецепты этой машины, потом остальные
+func _get_recipes_for(item: String) -> Array[String]:
+	var recipes: Array[String] = []
+	for recipe in Database.craftings:
+		if Database.get_recipe_result(recipe) == item:
+			recipes.append(recipe)
+	var rank: Callable = func(recipe: String) -> int:
+		if network and network.has_pattern(recipe):
+			return 0
+		return 1 if Database.craftings[recipe]["Station"] == get_station() else 2
+	recipes.sort_custom(func(a: String, b: String) -> bool: return rank.call(a) < rank.call(b))
+	return recipes
+
+# Предмет без рецепта (сырьё) или ещё не изученный: только описание и откуда его взять
+func _show_item_page(item: String) -> void:
+	selected_recipe = ""
+	info_item = item
+	variant_recipes.clear()
+	recipe_container.visible = true
+	_set_recipe_sections_visible(false)
+	for entry_recipe in entries:
+		entries[entry_recipe].set_selected(false)
+	var is_known: bool = _is_known(item)
+	name_label.text = item if is_known else "???"
+	icon.texture = Database.get_item_icon(item)
+	icon.self_modulate = Color.WHITE if is_known else Color(0, 0, 0, 0.85)
+	description_label.text = _get_source_text(item) if is_known else "Not discovered yet"
+	stats_label.visible = false
+	_update_nav()
+
+func _get_source_text(item: String) -> String:
+	var sources: PackedStringArray = []
+	for object in Database.objects:
+		var object_data: Dictionary = Database.objects[object]
+		if object_data["Drop"] == item or object_data.get("Bonus_Drop", "") == item:
+			sources.append(object + (" (or a drill on it)" if object_data.get("Drillable", false) else ""))
+	var text: String = Database.items[item].get("Description", "")
+	if sources.is_empty():
+		return text + "\nNo recipe yet"
+	return text + "\nRaw material: break " + ", ".join(sources)
+
+func _set_recipe_sections_visible(is_shown: bool) -> void:
+	for section in ["HSeparator", "Ingredients", "HSeparator2", "Craft"]:
+		(recipe_container.get_node(section) as Control).visible = is_shown
+
+# Путь сверху — откуда пришли («Motor > Iron Gear»; текущее и так в заголовке),
+# кнопка назад и стрелки вариантов
+func _update_nav() -> void:
+	nav_bar.visible = not history.is_empty() or variant_recipes.size() > 1
+	nav_back.visible = not history.is_empty()
+	var names: PackedStringArray = []
+	for view in history:
+		names.append(_get_view_name(view))
+	if names.size() > 2:
+		names = PackedStringArray(["..."]) + names.slice(names.size() - 2)
+	nav_path.text = " > ".join(names)
+	variant_box.visible = variant_recipes.size() > 1
+	variant_label.text = "%d/%d" % [variant_index + 1, variant_recipes.size()]
+
+func _get_view_name(view: Dictionary) -> String:
+	if view["Info"] != "":
+		return view["Info"] if _is_known(view["Info"]) else "???"
+	return Database.get_recipe_name(view["Recipe"])

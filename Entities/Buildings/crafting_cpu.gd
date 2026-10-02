@@ -8,7 +8,9 @@ extends Machine
 const BATCH_SIZE: int = 4
 const DISPATCH_INTERVAL: float = 0.25
 
-# {Recipe, Crafts, Steps = [{Recipe, Count, Dispatched, Done}], Buffer = {item: amount}}
+# {Recipe, Crafts, Steps = [{Recipe, Count, Dispatched, Done, Manual}], Buffer = {item: amount}, Target}
+# Manual — последний шаг ручного крафта: его делает игрок (Target = NO_OWNER, результат в инвентарь)
+# или машина, в чьём меню нажали Load (Target — её клетка)
 var order: Dictionary = {}
 var dispatch_timer: float = 0.0
 
@@ -32,12 +34,19 @@ func is_powered() -> bool:
 func interact() -> void:
 	EventBus.list_panel_opened.emit(self)
 
-# Забрать зарезервированное сырьё со склада и начать заказ
-func start_order(recipe: String, crafts: int, plan: Dictionary) -> void:
+# Забрать зарезервированное сырьё со склада (при ручном крафте недостающее — из инвентаря) и начать заказ
+func start_order(recipe: String, crafts: int, plan: Dictionary, use_inventory: bool = false, target: Vector2i = NO_OWNER) -> void:
 	var buffer: Dictionary = {}
 	for item in plan["Reserve"]:
-		buffer[item] = data_network.take(item, plan["Reserve"][item])
-	order = {Recipe = recipe, Crafts = crafts, Steps = plan["Steps"], Buffer = buffer}
+		var need: int = plan["Reserve"][item]
+		var taken: int = data_network.take(item, need)
+		if use_inventory and taken < need:
+			var from_inventory: int = mini(need - taken, GameManager.player.inventory.get_amount(item))
+			if from_inventory > 0:
+				EventBus.remove_item_from_inventory.emit(item, from_inventory)
+				taken += from_inventory
+		buffer[item] = taken
+	order = {Recipe = recipe, Crafts = crafts, Steps = plan["Steps"], Buffer = buffer, Target = target}
 
 # Шаг готов к раздаче, как только его сырьё оказалось в буфере
 func _dispatch() -> void:
@@ -50,6 +59,10 @@ func _dispatch() -> void:
 		var possible: int = left
 		for item in ingredients:
 			possible = mini(possible, floori(float(buffer.get(item, 0)) / ingredients[item]))
+		if step.get("Manual", false):
+			if possible > 0:
+				_finish_manual_step(step, possible)
+			continue
 		var step_station: String = Database.craftings[step["Recipe"]]["Station"]
 		for machine in data_network.get_executors(step_station):
 			if possible <= 0:
@@ -62,6 +75,39 @@ func _dispatch() -> void:
 			machine.enqueue(step["Recipe"], batch, cell)
 			step["Dispatched"] += batch
 			possible -= batch
+
+# Последний шаг ручного крафта: игрок крафтит мгновенно, результат — в инвентарь
+# (не влезло — на склад), а для Load — рецепт загружается в ту машину
+func _finish_manual_step(step: Dictionary, count: int) -> void:
+	var recipe: String = step["Recipe"]
+	var buffer: Dictionary = order["Buffer"]
+	var ingredients: Dictionary = Database.craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		buffer[item] -= ingredients[item] * count
+	step["Dispatched"] += count
+	step["Done"] += count
+	var target_cell: Vector2i = order.get("Target", NO_OWNER)
+	if target_cell != NO_OWNER:
+		var target: Machine = GameManager.buildings.get_building(target_cell) as Machine
+		if target:
+			target.enqueue(recipe, count)
+			GameManager.show_text("Loaded x%d" % count, target.global_position, GameManager.TEXT_GOOD)
+		else:
+			# Машину убрали, пока шёл заказ: сырьё вернётся на склад
+			for item in ingredients:
+				buffer[item] += ingredients[item] * count
+		return
+	var result: String = Database.get_recipe_result(recipe)
+	var amount: int = Database.get_recipe_amount(recipe) * count
+	var to_inventory: int = mini(amount, GameManager.player.inventory.get_free_space(result))
+	if to_inventory > 0:
+		EventBus.add_item_to_inventory.emit(result, to_inventory)
+	if amount > to_inventory:
+		buffer[result] = buffer.get(result, 0) + amount - to_inventory
+	GameManager.show_text("Crafted %d %s" % [amount, result], GameManager.player.global_position, GameManager.TEXT_GOOD)
+
+func _is_manual_order() -> bool:
+	return not order.is_empty() and order["Steps"][-1].get("Manual", false)
 
 func is_waiting_for(recipe: String) -> bool:
 	if order.is_empty():
@@ -105,7 +151,7 @@ func _deliver() -> void:
 		if buffer[item] <= 0:
 			buffer.erase(item)
 	if buffer.is_empty():
-		if order["Crafts"] > 0:
+		if order["Crafts"] > 0 and not _is_manual_order():
 			GameManager.show_text("Crafted %d %s" % [get_order_amount(), get_order_result()], GameManager.player.global_position, GameManager.TEXT_GOOD)
 		order = {}
 
@@ -118,6 +164,8 @@ func get_order_amount() -> int:
 # Отмена: недоделанное считается сделанным, буфер возвращается на склад.
 # Задания, уже отданные машинам, доделаются и уйдут на склад сами
 func cancel_order() -> void:
+	if order.is_empty():
+		return
 	for step in order["Steps"]:
 		step["Count"] = step["Done"]
 		step["Dispatched"] = step["Done"]

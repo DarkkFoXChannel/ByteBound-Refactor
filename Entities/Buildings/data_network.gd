@@ -105,6 +105,15 @@ func find_pattern_for(item: String) -> String:
 			return recipe
 	return ""
 
+# Сделает ли сеть сама amount штук предмета: есть шаблон, а на всех этапах хватает
+# сырья и машин (как пошаговая проверка в AE2)
+func can_autocraft(item: String, amount: int) -> bool:
+	var recipe: String = find_pattern_for(item)
+	if recipe == "" or amount <= 0:
+		return false
+	var plan: Dictionary = plan_order(recipe, ceili(amount / float(Database.get_recipe_amount(recipe))))
+	return plan["Missing"].is_empty() and plan["Missing_Stations"].is_empty()
+
 # Машины сети, которые выполняют рецепты станции ("Hand" — ассемблеры)
 func get_executors(station: String) -> Array[Machine]:
 	var executors: Array[Machine] = []
@@ -123,11 +132,18 @@ func get_free_cpu() -> CraftingCpu:
 
 # План заказа: шаги от сырья к результату, что зарезервировать со склада,
 # чего не хватает и каких машин нет. Нехватку закрывают шаблоны рекурсивно
-func plan_order(recipe: String, crafts: int) -> Dictionary:
+# extra_stock — ещё сырьё (инвентарь игрока при ручном крафте). is_manual — последний шаг
+# делает сам игрок или машина, в чьём меню нажали Load, а не машины сети
+func plan_order(recipe: String, crafts: int, extra_stock: Dictionary = {}, is_manual: bool = false) -> Dictionary:
 	var plan: Dictionary = {Steps = [], Reserve = {}, Missing = {}, Missing_Stations = []}
 	var stock: Dictionary = get_items()
+	for item in extra_stock:
+		stock[item] = stock.get(item, 0) + extra_stock[item]
 	_plan_recipe(recipe, crafts, plan, stock, {}, 0)
+	plan["Steps"][-1]["Manual"] = is_manual
 	for step in plan["Steps"]:
+		if step.get("Manual", false):
+			continue
 		var station: String = Database.craftings[step["Recipe"]]["Station"]
 		if get_executors(station).is_empty() and not plan["Missing_Stations"].has(station):
 			plan["Missing_Stations"].append(station)

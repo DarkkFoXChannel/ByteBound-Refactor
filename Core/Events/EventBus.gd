@@ -27,6 +27,8 @@ signal storage_opened(storage: Node)
 signal beacon_opened(beacon: Node)
 # Окно-список постройки: хранилище шаблонов, вычислительное ядро
 signal list_panel_opened(building: Node)
+# Сети пересобраны (поставили или разобрали постройку): старые объекты сетей больше не годятся
+signal networks_rebuilt
 
 # UI
 signal floating_text_requested(text: String, world_pos: Vector2, color: Color)

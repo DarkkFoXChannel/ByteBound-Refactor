@@ -275,6 +275,7 @@ func rebuild_networks() -> void:
 	for cable in cables.values():
 		cable.queue_redraw()
 	_update_cable_overlay()
+	EventBus.networks_rebuilt.emit()
 
 # С проводом в руке провода под машинами видны поверх них
 func _update_cable_overlay() -> void:

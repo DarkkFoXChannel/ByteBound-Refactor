@@ -11,8 +11,10 @@ const STORAGE: String = "Storage"
 const WORLD: String = "World"
 const DRAG_THRESHOLD: float = 6.0
 const LABEL_SETTINGS: LabelSettings = preload("res://UI/Crafting/label_settings_White_24.tres")
-const FITS_COLOR: Color = Color(1.0, 1.0, 0.9)
-const NO_SPACE_COLOR: Color = Color(1.0, 0.35, 0.3)
+const FITS_COLOR: Color = Color(0.22, 0.72, 0.26)
+const NO_SPACE_COLOR: Color = Color(0.85, 0.22, 0.2)
+# Тёмная обводка рамки: на траве и на зелёных окнах цвет иначе теряется
+const FRAME_OUTLINE: Color = Color("131327")
 
 # Нажатие над стопкой, которое ещё не стало перетаскиванием: {Source, Item, Button, Position, Ctrl}
 var press: Dictionary = {}
@@ -62,8 +64,9 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	if highlight_rect.has_area():
-		draw_rect(highlight_rect, Color(highlight_color, 0.12))
-		draw_rect(highlight_rect.grow(-1.5), Color(highlight_color, 0.95), false, 3.0)
+		draw_rect(highlight_rect, Color(highlight_color, 0.15))
+		draw_rect(highlight_rect.grow(-2.0), FRAME_OUTLINE, false, 4.0)
+		draw_rect(highlight_rect.grow(-2.0), highlight_color, false, 2.0)
 
 func _input(event: InputEvent) -> void:
 	if not drag.is_empty():
