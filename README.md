@@ -73,3 +73,4 @@
 ## Благодарности
 
 Шрифт [m5x7](https://managore.itch.io/m5x7) — Daniel Linssen.
+Шрифт подсказок [Monocraft](https://github.com/IdreesInc/Monocraft) — Idrees Hassan, SIL Open Font License 1.1 (`Core/Fonts/Monocraft-OFL.txt`).

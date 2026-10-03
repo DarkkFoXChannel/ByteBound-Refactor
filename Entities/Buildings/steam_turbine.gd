@@ -43,7 +43,7 @@ func get_status_text() -> String:
 		lines.append("No steam")
 	else:
 		lines.append("Output %d / %d W   Steam -%d/s" % [roundi(get_power_supply() * get_power_ratio()), roundi(max_output), roundi(steam_use_rate)])
-	lines.append("Tank: Steam %d/%d" % [roundi(steam), roundi(tank_capacity)])
+	lines.append("Tank: Steam %d / %d" % [roundi(steam), roundi(tank_capacity)])
 	return "\n".join(lines)
 
 func get_save_data() -> Dictionary:

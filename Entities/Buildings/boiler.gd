@@ -64,8 +64,8 @@ func get_status_text() -> String:
 		else:
 			lines.append("Steam has nowhere to go")
 	# Свой бак котла. Пар сразу уходит в трубу, копится он, только когда ему некуда деться
-	var steam_text: String = "   Steam %d/%d" % [roundi(steam), roundi(tank_capacity)] if steam >= 1.0 else ""
-	lines.append("Tank: Water %d/%d%s" % [roundi(water), roundi(tank_capacity), steam_text])
+	var steam_text: String = "   Steam %d / %d" % [roundi(steam), roundi(tank_capacity)] if steam >= 1.0 else ""
+	lines.append("Tank: Water %d / %d%s" % [roundi(water), roundi(tank_capacity), steam_text])
 	if auto_recipe != "":
 		lines.append("Auto: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
 	return "\n".join(lines)

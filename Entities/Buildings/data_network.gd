@@ -191,7 +191,7 @@ func get_summary() -> String:
 		types += storage.contents.size()
 		max_types += storage.max_types
 		capacity += storage.capacity
-	return "Storage: %d/%d types   %d/%d items" % [types, max_types, get_total_amount(), capacity]
+	return "Storage: %d / %d types   %d / %d items" % [types, max_types, get_total_amount(), capacity]
 
 # Имя сети хранит ядро. Ядер может быть несколько — переименовываются все
 func get_network_name() -> String:

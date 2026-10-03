@@ -21,13 +21,13 @@ func get_contents() -> Dictionary:
 	return {"Blank Pattern": patterns.size()} if not patterns.is_empty() else {}
 
 func get_info() -> String:
-	return "%s\n%d/%d patterns" % [item_name, patterns.size(), capacity]
+	return "%s\n%d / %d patterns" % [item_name, patterns.size(), capacity]
 
 func get_panel_title() -> String:
 	return item_name
 
 func get_panel_subtitle() -> String:
-	return "%d/%d patterns   Encode them in a crafting menu linked to the network" % [patterns.size(), capacity]
+	return "%d / %d patterns   Encode them in a crafting menu linked to the network" % [patterns.size(), capacity]
 
 func get_panel_rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []

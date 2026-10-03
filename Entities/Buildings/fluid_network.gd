@@ -56,9 +56,9 @@ func store_to_pipes() -> void:
 		for fluid in fluids:
 			pipe.fluids[fluid] = fluids[fluid] / pipes.size()
 
-# Запас и поток каждой жидкости: «Water 120/300   +30/s  -12/s»
+# Запас и поток каждой жидкости: «Water 120 / 300   +30/s  -12/s»
 func get_summary() -> String:
 	var lines: PackedStringArray = []
 	for fluid in FLUID_COLORS:
-		lines.append("%s %d/%d   +%d/s  -%d/s" % [fluid, roundi(get_amount(fluid)), roundi(get_capacity()), roundi(in_rate.get(fluid, 0.0)), roundi(out_rate.get(fluid, 0.0))])
+		lines.append("%s %d / %d   +%d/s  -%d/s" % [fluid, roundi(get_amount(fluid)), roundi(get_capacity()), roundi(in_rate.get(fluid, 0.0)), roundi(out_rate.get(fluid, 0.0))])
 	return "\n".join(lines)

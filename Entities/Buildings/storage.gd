@@ -56,7 +56,7 @@ func insert_item(item: String, amount: int) -> int:
 	return stored
 
 func get_limits_text() -> String:
-	return "%d/%d types   %d/%d items" % [contents.size(), max_types, get_total_amount(), capacity]
+	return "%d / %d types   %d / %d items" % [contents.size(), max_types, get_total_amount(), capacity]
 
 func get_info() -> String:
 	return item_name + "\n" + get_limits_text()

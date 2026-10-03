@@ -1,32 +1,175 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://UI/Tooltip/tooltip.gd" id="1_tooltip"]
-[ext_resource type="Texture2D" uid="uid://bel7shs55buv2" path="res://UI/Inventory/UI_Inv_Block.png" id="2_block"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="3_label"]
+[ext_resource type="FontFile" uid="uid://biojrgutckfx4" path="res://Core/Fonts/Monocraft.ttf" id="4_font"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_title"]
+font = ExtResource("4_font")
+font_size = 18
+outline_size = 5
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_background"]
+bg_color = Color(0.11, 0.11, 0.155, 0.82)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.27, 0.27, 0.36, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+corner_detail = 1
+anti_aliasing = false
 
 [node name="Tooltip" type="MarginContainer"]
 texture_filter = 1
 mouse_filter = 2
 script = ExtResource("1_tooltip")
 
-[node name="Background" type="NinePatchRect" parent="."]
+[node name="Background" type="Panel" parent="."]
 layout_mode = 2
 mouse_filter = 2
-texture = ExtResource("2_block")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_background")
 
 [node name="MarginContainer" type="MarginContainer" parent="."]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 10
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 3
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
 
-[node name="Label" type="Label" parent="MarginContainer"]
+[node name="Content" type="VBoxContainer" parent="MarginContainer"]
 layout_mode = 2
-text = "Crusher"
-label_settings = ExtResource("3_label")
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="TitleRow" type="HBoxContainer" parent="MarginContainer/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Icon" type="TextureRect" parent="MarginContainer/Content/TitleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LedOutline" type="ColorRect" parent="MarginContainer/Content/TitleRow/Icon"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 2.0
+offset_bottom = 2.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.06, 0.06, 0.09, 1)
+
+[node name="Led" type="ColorRect" parent="MarginContainer/Content/TitleRow/Icon/LedOutline"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = -2.0
+mouse_filter = 2
+color = Color(0.368, 0.878, 0.368, 1)
+
+[node name="Title" type="Label" parent="MarginContainer/Content/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Steam Turbine"
+label_settings = SubResource("LabelSettings_title")
+
+[node name="Body" type="RichTextLabel" parent="MarginContainer/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_constants/line_separation = 1
+theme_override_fonts/normal_font = ExtResource("4_font")
+theme_override_font_sizes/normal_font_size = 12
+bbcode_enabled = true
+text = "Output 45 / 120 W   Steam -4/s"
+fit_content = true
+scroll_active = false
+autowrap_mode = 0
+
+[node name="NetworkHeader" type="HBoxContainer" parent="MarginContainer/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="LineLeft" type="ColorRect" parent="MarginContainer/Content/NetworkHeader"]
+custom_minimum_size = Vector2(6, 2)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(1, 1, 1, 0.16)
+
+[node name="NetworkName" type="RichTextLabel" parent="MarginContainer/Content/NetworkHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_fonts/normal_font = ExtResource("4_font")
+theme_override_font_sizes/normal_font_size = 12
+bbcode_enabled = true
+text = "Network: Main"
+fit_content = true
+scroll_active = false
+autowrap_mode = 0
+
+[node name="LineRight" type="ColorRect" parent="MarginContainer/Content/NetworkHeader"]
+custom_minimum_size = Vector2(6, 2)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+color = Color(1, 1, 1, 0.16)
+
+[node name="Network" type="RichTextLabel" parent="MarginContainer/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_constants/line_separation = 1
+theme_override_fonts/normal_font = ExtResource("4_font")
+theme_override_font_sizes/normal_font_size = 12
+bbcode_enabled = true
+text = "Energy: 350 / 1210 W"
+fit_content = true
+scroll_active = false
+autowrap_mode = 0
+
+[node name="KeysLine" type="ColorRect" parent="MarginContainer/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.16)
+
+[node name="Keys" type="VBoxContainer" parent="MarginContainer/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
