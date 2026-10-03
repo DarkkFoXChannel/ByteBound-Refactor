@@ -4,14 +4,15 @@ extends MarginContainer
 # и предметы, которые можно в фильтр поставить, а внизу — перенос как у IO Port: выгрузить диск
 # в сеть или загрузить на него из сети. С диском окно — хранилище для переноса мышью
 # (UI/Inventory/item_transfer.gd), как окно ящика: щелчок по инвентарю кладёт на диск, по содержимому — забирает.
-# Пока диска нет, внизу — диски из инвентаря: щелчок ставит диск на верстак
+# Пока диска нет, внизу — диски из инвентаря: щелчок ставит диск на верстак.
+# В окне только короткие подписи, а что делает кнопка — в подсказке при наведении (get_hovered)
 
 const REFRESH_TIME: float = 0.25
 const STORAGE_SLOT: PackedScene = preload("res://UI/Storage/storage_slot.tscn")
 const EMPTY_SLOT_SIZE: Vector2 = Vector2(84, 36)
 const EMPTY_SLOT_COLOR: Color = Color(0.07, 0.07, 0.1, 0.45)
-const UNLOAD_TEXT: String = "Unload to network"
-const LOAD_TEXT: String = "Load from network"
+const UNLOAD_TEXT: String = "Unload"
+const LOAD_TEXT: String = "Load"
 const STOP_TEXT: String = "Stop"
 
 @onready var disk_icon: TextureRect = get_node("%DiskIcon")
@@ -25,7 +26,6 @@ const STOP_TEXT: String = "Stop"
 @onready var items_label: Label = get_node("%ItemsLabel")
 @onready var items_grid: GridContainer = get_node("%Items")
 @onready var empty_label: Label = get_node("%EmptyLabel")
-@onready var transfer_buttons: HBoxContainer = get_node("%TransferButtons")
 @onready var buttons: HBoxContainer = get_node("%Buttons")
 
 var workbench: DiskWorkbench = null
@@ -43,21 +43,27 @@ var item_slots: Array[Control] = []
 var empty_slot_style: StyleBoxFlat = StyleBoxFlat.new()
 var unload_label: Label = null
 var load_label: Label = null
+# Кнопки и их подсказки: [кнопка, заголовок, пояснение]
+var button_hints: Array[Array] = []
 
 func _ready() -> void:
 	visible = false
 	GameManager.disk_workbench_panel = self
 	EventBus.disk_workbench_opened.connect(open)
 	empty_slot_style.bg_color = EMPTY_SLOT_COLOR
-	var unload_button: NinePatchRect = PixelButton.make(UNLOAD_TEXT, func() -> void: _act(workbench.toggle_transfer.bind(DiskWorkbench.Transfer.UNLOAD)), Vector2(180, 28))
-	var load_button: NinePatchRect = PixelButton.make(LOAD_TEXT, func() -> void: _act(workbench.toggle_transfer.bind(DiskWorkbench.Transfer.LOAD)), Vector2(180, 28))
-	unload_label = unload_button.get_child(0)
-	load_label = load_button.get_child(0)
-	transfer_buttons.add_child(unload_button)
-	transfer_buttons.add_child(load_button)
-	buttons.add_child(PixelButton.make("From contents", func() -> void: _act(workbench.filter_from_contents), Vector2(132, 28)))
-	buttons.add_child(PixelButton.make("Clear filter", func() -> void: _act(workbench.clear_filter), Vector2(120, 28)))
-	buttons.add_child(PixelButton.make("Take out", func() -> void: _act(workbench.take_out), Vector2(100, 28)))
+	unload_label = _add_button(UNLOAD_TEXT, func() -> void: _act(workbench.toggle_transfer.bind(DiskWorkbench.Transfer.UNLOAD)),
+		"Unload to network", "Moves everything from the disk\nto the other disks of the network").get_child(0)
+	load_label = _add_button(LOAD_TEXT, func() -> void: _act(workbench.toggle_transfer.bind(DiskWorkbench.Transfer.LOAD)),
+		"Load from network", "Fills the disk from the network:\nthe filter items, or any without a filter").get_child(0)
+	_add_button("From disk", func() -> void: _act(workbench.filter_from_contents), "Filter from disk", "The filter becomes what is on the disk")
+	_add_button("Clear", func() -> void: _act(workbench.clear_filter), "Clear filter", "The disk takes any items again")
+	_add_button("Take out", func() -> void: _act(workbench.take_out), "Take out", "Puts the disk into your inventory")
+
+func _add_button(text: String, action: Callable, title: String, hint: String) -> NinePatchRect:
+	var button: NinePatchRect = PixelButton.make(text, action)
+	buttons.add_child(button)
+	button_hints.append([button, title, hint])
+	return button
 
 func _input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
@@ -120,12 +126,15 @@ func withdraw(item: String, amount: int = -1) -> int:
 	_refresh()
 	return moved
 
-# Для подсказки: предмет фильтра или списка под курсором и что сделает щелчок
-# (содержимое диска — как хранилище, get_hovered_item)
+# Для подсказки: кнопка ({Title, Hint}) или предмет фильтра и списка ({Item, Action} — что сделает щелчок).
+# Содержимое диска — как у хранилища, get_hovered_item
 func get_hovered() -> Dictionary:
 	if not is_open() or not GameManager.is_mouse_in_window:
 		return {}
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	for hint in button_hints:
+		if hint[0].is_visible_in_tree() and hint[0].get_global_rect().has_point(mouse_pos):
+			return {Title = hint[1], Hint = hint[2]}
 	for slot in filter_slots:
 		if slot.get_global_rect().has_point(mouse_pos):
 			return {Item = slot.item, Action = "remove from filter"}
@@ -139,29 +148,29 @@ func _act(action: Callable) -> void:
 	_refresh()
 
 func _refresh() -> void:
-	var cell: StorageCell = workbench.get_cell()
-	var has_disk: bool = cell != null
-	for node in [disk_icon, contents_label, contents_grid, filter_label, filter_grid, transfer_buttons, buttons]:
-		node.visible = has_disk
-	status_label.visible = has_disk and workbench.transfer_status != ""
+	var cell: StorageCell = workbench.get_disk_cell()
+	var is_loaded: bool = cell != null
+	for node in [disk_icon, contents_label, contents_grid, filter_label, filter_grid, buttons]:
+		node.visible = is_loaded
+	status_label.visible = is_loaded and workbench.transfer_status != ""
 	status_label.text = workbench.transfer_status
 	unload_label.text = STOP_TEXT if workbench.transfer == DiskWorkbench.Transfer.UNLOAD else UNLOAD_TEXT
 	load_label.text = STOP_TEXT if workbench.transfer == DiskWorkbench.Transfer.LOAD else LOAD_TEXT
-	if has_disk:
+	if is_loaded:
 		disk_icon.texture = Database.get_item_icon(workbench.disk)
 		disk_name_label.text = workbench.disk
 		disk_limits_label.text = cell.get_limits_text()
-		contents_label.text = "On the disk: click to take, click the inventory to put" if not cell.contents.is_empty() else "The disk is empty: click items in the inventory to put them"
-		filter_label.text = "Filter %d / %d: %s" % [cell.filter.size(), cell.max_types, "only these items go to the disk" if not cell.filter.is_empty() else "the disk takes any items"]
-		items_label.text = "Network and inventory: click to add to the filter"
+		contents_label.text = "On the disk" if not cell.contents.is_empty() else "On the disk: empty"
+		filter_label.text = "Filter %d / %d%s" % [cell.filter.size(), cell.max_types, "" if not cell.filter.is_empty() else "   any items"]
+		items_label.text = "Add to filter"
 	else:
 		disk_name_label.text = "No disk"
-		disk_limits_label.text = "Put a disk here to set its filter, unload or load it"
-		items_label.text = "Disks in your inventory: click one to put it here"
+		disk_limits_label.text = "Put a disk from the inventory"
+		items_label.text = "Disks in inventory"
 
-	var candidates: Array[String] = workbench.get_candidates() if has_disk else _get_inventory_disks()
-	var stored: Array = cell.contents.keys() if has_disk else []
-	var key: String = "%s|%s|%s|%s" % [workbench.disk, ",".join(stored), ",".join(cell.filter) if has_disk else "", ",".join(candidates)]
+	var candidates: Array[String] = workbench.get_candidates() if is_loaded else _get_inventory_disks()
+	var stored: Array = cell.contents.keys() if is_loaded else []
+	var key: String = "%s|%s|%s|%s" % [workbench.disk, ",".join(stored), ",".join(cell.filter) if is_loaded else "", ",".join(candidates)]
 	if key != shown_key:
 		shown_key = key
 		_rebuild(cell, stored, candidates)
@@ -171,7 +180,7 @@ func _refresh() -> void:
 		for slot in filter_slots + item_slots:
 			slot.set_amount(_get_amount(slot.item, cell))
 	empty_label.visible = candidates.is_empty()
-	empty_label.text = "No items: the workbench sees its network and your inventory" if has_disk else "No disks in your inventory"
+	empty_label.text = "Nothing to add" if is_loaded else "No disks in inventory"
 
 func _rebuild(cell: StorageCell, stored: Array, candidates: Array[String]) -> void:
 	for grid in [contents_grid, filter_grid, items_grid]:

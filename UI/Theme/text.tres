@@ -5,5 +5,5 @@
 [resource]
 font = ExtResource("1_font")
 font_size = 12
-outline_size = 5
+outline_size = 3
 outline_color = Color(0, 0, 0, 1)

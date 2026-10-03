@@ -24,6 +24,11 @@ func get_base(item: String) -> String:
 func get_cell(item: String) -> StorageCell:
 	return cells.get(item)
 
+# Диск, на котором лежат предметы. Такой нельзя положить в склад сети (как в AE2)
+func has_items(item: String) -> bool:
+	var cell: StorageCell = cells.get(item)
+	return cell != null and not cell.contents.is_empty()
+
 # Отдельный диск со своей ячейкой. Уже отдельный остаётся собой
 func make_unique(item: String) -> String:
 	if cells.has(item):

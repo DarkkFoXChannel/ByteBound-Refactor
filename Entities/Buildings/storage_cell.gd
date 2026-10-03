@@ -53,8 +53,11 @@ func get_limits_text() -> String:
 
 # Положить сколько влезет. Сначала в ячейки, чей фильтр назначен на этот предмет, потом туда,
 # где он уже лежит, и только потом новым типом: в ячейки без фильтра, у которых больше типов.
-# Так руда идёт на свою ленту, а ленты (4 типа) не забиваются чем попало, пока есть обычные диски
+# Так руда идёт на свою ленту, а ленты (4 типа) не забиваются чем попало, пока есть обычные диски.
+# Диск с предметами склад сети не берёт — только пустой (в ящик напрямую положить можно)
 static func put_into(cells: Array[StorageCell], item: String, amount: int) -> int:
+	if GameManager.disks.has_items(item):
+		return 0
 	var order: Array[StorageCell] = []
 	for cell in cells:
 		if cell.filter.has(item):
@@ -97,6 +100,8 @@ static func count_in(cells: Array[StorageCell], item: String) -> int:
 	return amount
 
 static func free_space_in(cells: Array[StorageCell], item: String) -> int:
+	if GameManager.disks.has_items(item):
+		return 0
 	var space: int = 0
 	for cell in cells:
 		space += cell.get_free_space(item)

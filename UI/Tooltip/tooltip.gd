@@ -5,7 +5,7 @@ extends MarginContainer
 # блок сетей (имя сети — на разделительной черте) и клавиши значками.
 # Часть слов в тексте заменяется иконками: энергия, склад, сеть, вода, пар, батареи
 
-# Шрифт и размеры — общие стили UI/Theme, их подгоняет под окно Core/Managers/font_manager.gd
+# Шрифт и размеры — общие стили UI/Theme
 const TEXT_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 const TEXT_COLOR: Color = Color("b4b4ca")
 const VALUE_COLOR: Color = Color("ffffff")
@@ -20,9 +20,8 @@ const NETWORK_COLORS: Array[Color] = [Color("9a9ab4"), Color("d0d0e0"), Color("7
 # Проблемы: строка с «No » / «Not » в начале — красная, со словами отсюда — жёлтая
 const WARN_WORDS: Array[String] = ["offline", "nowhere", "(no network", "Storage full", "full of water", "Waiting"]
 const TRANSFER_KEYS: Array = [["LMB", "all"], ["RMB", "half"], ["Ctrl", "one"], ["Wheel", "one"]]
-# Иконки 7x7, пиксель иконки — как пиксель буквы заголовка
-const ICON_PIXELS: int = 7
-const ICON_TAG: String = "[img=%dx%d]res://UI/Tooltip/Icons/%s.png[/img]"
+# Иконки 7x7 вдвое крупнее: пиксель иконки — как пиксель буквы заголовка (18 / 9 пикселей в em)
+const ICON_TAG: String = "[img=14x14]res://UI/Tooltip/Icons/%s.png[/img]"
 # Подпись «Energy:» целиком становится иконкой, а слово «Water» и т.п. — только перед числом
 const LABEL_ICONS: Dictionary = {"Energy:": "energy", "Storage:": "storage", "Network:": "network"}
 const WORD_ICONS: Dictionary = {"Water": "water", "Steam": "steam", "Batteries": "battery"}
@@ -52,8 +51,6 @@ func _ready() -> void:
 	key_style.content_margin_left = 6.0
 	key_style.content_margin_right = 6.0
 	key_style.content_margin_bottom = 2.0
-	# Размер шрифта сменился (окно поменяло размер): иконки в тексте пересчитываются заново
-	GameManager.fonts.sizes_changed.connect(func() -> void: text = "")
 
 # На паузе _process не идёт — не оставляем подсказку висеть под меню
 func _notification(what: int) -> void:
@@ -104,6 +101,8 @@ func _get_hover_content() -> Dictionary:
 	if stored_item != "":
 		return _get_item_content(stored_item, [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"]]])
 	var bench: Dictionary = GameManager.disk_workbench_panel.get_hovered()
+	if bench.has("Hint"):
+		return {Title = bench["Title"], Body = bench["Hint"]}
 	if not bench.is_empty():
 		return _get_item_content(bench["Item"], [[["LMB", bench["Action"]]]])
 
@@ -210,8 +209,7 @@ func _format_line(line: String, colors: Array[Color]) -> String:
 	return label_part + _colored(escaped, colors[0])
 
 func _icon_tag(icon: String) -> String:
-	var icon_size: int = roundi(ICON_PIXELS * GameManager.fonts.title_pixel)
-	return ICON_TAG % [icon_size, icon_size, icon]
+	return ICON_TAG % icon
 
 func _get_problem_color(line: String) -> Color:
 	if line.begins_with("No ") or line.begins_with("Not "):

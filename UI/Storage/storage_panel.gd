@@ -6,6 +6,9 @@ extends MarginContainer
 
 const STORAGE_SLOT: PackedScene = preload("res://UI/Storage/storage_slot.tscn")
 const INVENTORY_GAP: float = 12.0
+# Свободное гнездо накопителя — пустая клетка размером с ячейку
+const BAY_SIZE: Vector2 = Vector2(84, 36)
+const BAY_COLOR: Color = Color(0.07, 0.07, 0.1, 0.45)
 
 @onready var title_label: Label = get_node("%Title")
 @onready var limits_label: Label = get_node("%Limits")
@@ -15,11 +18,13 @@ const INVENTORY_GAP: float = 12.0
 var storage: Building = null
 # Что сейчас нарисовано: машины сети меняют склад и без участия игрока
 var shown_items: Dictionary = {}
+var bay_style: StyleBoxFlat = StyleBoxFlat.new()
 
 func _ready() -> void:
 	visible = false
 	GameManager.storage_panel = self
 	EventBus.storage_opened.connect(open)
+	bay_style.bg_color = BAY_COLOR
 
 func _input(event: InputEvent) -> void:
 	if GameManager.is_typing():
@@ -88,7 +93,8 @@ func deposit(item: String, amount: int = -1) -> int:
 	var moved: int = mini(have if amount < 0 else mini(amount, have), storage.get_free_space(item))
 	if moved <= 0:
 		if have > 0:
-			GameManager.show_text("No space", storage.global_position, GameManager.TEXT_BAD)
+			var reason: String = "Only empty disks" if storage is NetworkTerminal and GameManager.disks.has_items(item) else "No space"
+			GameManager.show_text(reason, storage.global_position, GameManager.TEXT_BAD)
 		return 0
 	storage.add(item, moved)
 	EventBus.remove_item_from_inventory.emit(item, moved)
@@ -115,7 +121,7 @@ func get_hovered_item() -> String:
 		return ""
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
 	for slot in slots_grid.get_children():
-		if slot.get_global_rect().has_point(mouse_pos):
+		if "item" in slot and slot.get_global_rect().has_point(mouse_pos):
 			return slot.item
 	return ""
 
@@ -123,6 +129,9 @@ func get_hovered_item() -> String:
 # и не переставляются, пока окно открыто: пересборка сбрасывала наведение и съедала клики
 func _refresh() -> void:
 	shown_items = storage.get_items().duplicate()
+	if storage is StorageDrive:
+		_show_drive_bays()
+		return
 	var slots: Dictionary = {}
 	for slot in slots_grid.get_children():
 		slots[slot.item] = slot
@@ -134,6 +143,23 @@ func _refresh() -> void:
 		slots_grid.add_child(slot)
 		slot.setup(item, shown_items[item])
 	empty_label.visible = slots_grid.get_child_count() == 0
+
+# Накопитель: 4 гнезда по порядку, свободные — пустыми клетками. Диски меняет только игрок,
+# поэтому гнёзда можно пересобрать целиком
+func _show_drive_bays() -> void:
+	_clear_slots()
+	for disk in storage.disks:
+		if disk == "":
+			var bay: Panel = Panel.new()
+			bay.custom_minimum_size = BAY_SIZE
+			bay.add_theme_stylebox_override("panel", bay_style)
+			bay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slots_grid.add_child(bay)
+			continue
+		var slot: Control = STORAGE_SLOT.instantiate()
+		slots_grid.add_child(slot)
+		slot.setup(disk, 1)
+	empty_label.visible = false
 
 func _clear_slots() -> void:
 	for child in slots_grid.get_children():

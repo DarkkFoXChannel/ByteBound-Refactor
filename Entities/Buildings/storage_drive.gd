@@ -34,24 +34,25 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	for slot in SLOTS:
 		var row: float = SLOT_ROW + SLOT_STEP * slot
-		var cell: StorageCell = _get_cell(slot)
-		if cell == null:
+		var disk_cell: StorageCell = _get_disk_cell(slot)
+		if disk_cell == null:
 			draw_rect(Rect2(LINK_LED_X, row, 1, 1), LED_OFF)
 			draw_rect(Rect2(STATUS_LED_X, row, 1, 1), LED_OFF)
 			continue
 		draw_rect(Rect2(LABEL_RECT.position + Vector2(0, row), LABEL_RECT.size), Database.items[disks[slot]].get("Disk_Color", Color.WHITE))
 		draw_rect(Rect2(LINK_LED_X, row, 1, 1), LED_LINK if is_data_online() else LED_LINK_OFFLINE)
-		draw_rect(Rect2(STATUS_LED_X, row, 1, 1), _get_status_color(cell))
+		draw_rect(Rect2(STATUS_LED_X, row, 1, 1), get_fill_color(disk_cell))
 
-# Зелёный — есть место, жёлтый — почти полный или кончились типы, красный — полный
-func _get_status_color(cell: StorageCell) -> Color:
-	if cell.is_full():
+# Зелёный — есть место, жёлтый — почти полный или кончились типы, красный — полный.
+# Так же красится полоска заполнения диска в окнах (UI/Storage/storage_slot.gd)
+static func get_fill_color(disk_cell: StorageCell) -> Color:
+	if disk_cell.is_full():
 		return LED_FULL
-	if cell.get_total_amount() >= cell.capacity * ALMOST_FULL or cell.contents.size() >= cell.max_types:
+	if disk_cell.get_total_amount() >= disk_cell.capacity * ALMOST_FULL or disk_cell.contents.size() >= disk_cell.max_types:
 		return LED_ALMOST_FULL
 	return LED_SPACE
 
-func _get_cell(slot: int) -> StorageCell:
+func _get_disk_cell(slot: int) -> StorageCell:
 	return GameManager.disks.get_cell(disks[slot]) if disks[slot] != "" else null
 
 func interact() -> void:
@@ -63,9 +64,9 @@ func can_interact() -> bool:
 func get_storage_cells() -> Array[StorageCell]:
 	var cells: Array[StorageCell] = []
 	for slot in SLOTS:
-		var cell: StorageCell = _get_cell(slot)
-		if cell:
-			cells.append(cell)
+		var disk_cell: StorageCell = _get_disk_cell(slot)
+		if disk_cell:
+			cells.append(disk_cell)
 	return cells
 
 # При разборке диски возвращаются в инвентарь со всем содержимым
@@ -100,17 +101,17 @@ func get_limits_text() -> String:
 	var cells: Array[StorageCell] = get_storage_cells()
 	var total: int = 0
 	var capacity: int = 0
-	for cell in cells:
-		total += cell.get_total_amount()
-		capacity += cell.capacity
+	for disk_cell in cells:
+		total += disk_cell.get_total_amount()
+		capacity += disk_cell.capacity
 	return "%d / %d disks   %d / %d items" % [cells.size(), SLOTS, total, capacity]
 
 func get_info() -> String:
 	var lines: PackedStringArray = [item_name, get_limits_text()]
 	for disk in disks:
 		if disk != "":
-			var cell: StorageCell = GameManager.disks.get_cell(disk)
-			lines.append("%s   %d / %d" % [disk, cell.get_total_amount(), cell.capacity])
+			var disk_cell: StorageCell = GameManager.disks.get_cell(disk)
+			lines.append("%s   %d / %d" % [disk, disk_cell.get_total_amount(), disk_cell.capacity])
 	return "\n".join(lines)
 
 # ---------- обмен с соседями через Servo: диски накопителя как один склад ----------
@@ -142,16 +143,16 @@ func load_save_data(data: Dictionary) -> void:
 # (8 типов — на 24 типа старого накопителя хватает трёх)
 func _load_old_contents(contents: Dictionary) -> void:
 	var slot: int = 0
-	var cell: StorageCell = null
+	var disk_cell: StorageCell = null
 	for item in contents:
 		var left: int = contents[item]
 		while left > 0:
-			if cell == null or cell.get_free_space(item) <= 0:
+			if disk_cell == null or disk_cell.get_free_space(item) <= 0:
 				if slot >= SLOTS:
 					return
 				disks[slot] = GameManager.disks.make_unique(OLD_DRIVE_DISK)
-				cell = _get_cell(slot)
+				disk_cell = _get_disk_cell(slot)
 				slot += 1
-			var stored: int = mini(left, cell.get_free_space(item))
-			cell.add(item, stored)
+			var stored: int = mini(left, disk_cell.get_free_space(item))
+			disk_cell.add(item, stored)
 			left -= stored
