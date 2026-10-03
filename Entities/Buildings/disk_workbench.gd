@@ -6,7 +6,9 @@ extends Building
 # и сеть кладёт их сначала на него. Предметы для фильтра — из сети верстака и из инвентаря.
 # Как IO Port в AE2 верстак переливает: выгрузка — всё с диска в сеть (на её диски),
 # загрузка — из сети на диск всё, что проходит фильтр (без фильтра — что угодно).
-# Так предметы переезжают с диска на диск. Окно — UI/DiskWorkbench
+# Так предметы переезжают с диска на диск. Для окна хранилища диск на верстаке выглядит
+# как ящик (get_items, get_free_space, add, remove): инвентарь и диск обмениваются щелчками
+# и перетаскиванием, как с ящиком. Окно — UI/DiskWorkbench
 
 enum Transfer { OFF, UNLOAD, LOAD }
 
@@ -96,16 +98,50 @@ func stop_transfer() -> void:
 	transfer = Transfer.OFF
 	transfer_status = ""
 
-# Забрать с диска в инвентарь, сколько влезет
-func withdraw(item: String) -> int:
+# ---------- диск как хранилище для окна и переноса мышью ----------
+
+func get_items() -> Dictionary:
 	var cell: StorageCell = get_cell()
-	if cell == null:
+	return cell.contents if cell else {}
+
+# Диск берёт только то, что проходит фильтр. Диски на диск не кладутся
+func get_free_space(item: String) -> int:
+	var cell: StorageCell = get_cell()
+	if cell == null or GameManager.disks.is_disk(item):
 		return 0
-	var moved: int = mini(cell.contents.get(item, 0), GameManager.player.inventory.get_free_space(item))
+	return cell.get_free_space(item)
+
+func add(item: String, amount: int) -> void:
+	get_cell().add(item, amount)
+
+func remove(item: String, amount: int) -> void:
+	get_cell().remove(item, amount)
+
+# Из инвентаря на диск. amount -1 — всё. Возвращает, сколько переложено
+func deposit(item: String, amount: int = -1) -> int:
+	var cell: StorageCell = get_cell()
+	var have: int = GameManager.player.inventory.get_amount(item)
+	if cell == null or have <= 0:
+		return 0
+	var moved: int = mini(have if amount < 0 else mini(amount, have), get_free_space(item))
+	if moved <= 0:
+		var reason: String = "Not in the disk filter" if not cell.accepts(item) else "No space on the disk"
+		GameManager.show_text(reason, global_position, GameManager.TEXT_BAD)
+		return 0
+	add(item, moved)
+	EventBus.remove_item_from_inventory.emit(item, moved)
+	return moved
+
+# С диска в инвентарь, сколько влезет. amount -1 — всё
+func withdraw(item: String, amount: int = -1) -> int:
+	var stored: int = get_items().get(item, 0)
+	if stored <= 0:
+		return 0
+	var moved: int = mini(stored if amount < 0 else mini(amount, stored), GameManager.player.inventory.get_free_space(item))
 	if moved <= 0:
 		GameManager.show_text("Inventory full", GameManager.player.global_position, GameManager.TEXT_BAD)
 		return 0
-	cell.remove(item, moved)
+	remove(item, moved)
 	EventBus.add_item_to_inventory.emit(item, moved)
 	return moved
 

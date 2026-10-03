@@ -1,8 +1,9 @@
 extends MarginContainer
 
-# Окно верстака дисков (Entities/Buildings/disk_workbench.gd): диск, его содержимое (щелчок —
-# забрать в инвентарь), фильтр и предметы, которые можно в фильтр поставить, а внизу — перенос
-# как у IO Port: выгрузить диск в сеть или загрузить на него из сети.
+# Окно верстака дисков (Entities/Buildings/disk_workbench.gd): диск, его содержимое, фильтр
+# и предметы, которые можно в фильтр поставить, а внизу — перенос как у IO Port: выгрузить диск
+# в сеть или загрузить на него из сети. С диском окно — хранилище для переноса мышью
+# (UI/Inventory/item_transfer.gd), как окно ящика: щелчок по инвентарю кладёт на диск, по содержимому — забирает.
 # Пока диска нет, внизу — диски из инвентаря: щелчок ставит диск на верстак
 
 const REFRESH_TIME: float = 0.25
@@ -28,6 +29,10 @@ const STOP_TEXT: String = "Stop"
 @onready var buttons: HBoxContainer = get_node("%Buttons")
 
 var workbench: DiskWorkbench = null
+# Для переноса мышью: хранилище окна — сам верстак (его диск)
+var storage: DiskWorkbench:
+	get:
+		return workbench
 var refresh_timer: float = 0.0
 # Что сейчас нарисовано: сетки пересобираются, только когда меняется набор предметов,
 # иначе числа обновляются на месте (пересборка сбрасывала наведение и съедала клики)
@@ -88,14 +93,39 @@ func close() -> void:
 func is_open() -> bool:
 	return visible and workbench != null
 
-# Для подсказки: предмет под курсором и что сделает щелчок
+func has_disk() -> bool:
+	return is_open() and workbench.disk != ""
+
+# ---------- для переноса мышью: то же, что у окна хранилища ----------
+
+func get_drop_rect() -> Rect2:
+	return get_global_rect()
+
+func get_hovered_item() -> String:
+	if not has_disk() or not GameManager.is_mouse_in_window:
+		return ""
+	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	for slot in content_slots:
+		if slot.get_global_rect().has_point(mouse_pos):
+			return slot.item
+	return ""
+
+func deposit(item: String, amount: int = -1) -> int:
+	var moved: int = workbench.deposit(item, amount)
+	_refresh()
+	return moved
+
+func withdraw(item: String, amount: int = -1) -> int:
+	var moved: int = workbench.withdraw(item, amount)
+	_refresh()
+	return moved
+
+# Для подсказки: предмет фильтра или списка под курсором и что сделает щелчок
+# (содержимое диска — как хранилище, get_hovered_item)
 func get_hovered() -> Dictionary:
 	if not is_open() or not GameManager.is_mouse_in_window:
 		return {}
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
-	for slot in content_slots:
-		if slot.get_global_rect().has_point(mouse_pos):
-			return {Item = slot.item, Action = "take into the inventory"}
 	for slot in filter_slots:
 		if slot.get_global_rect().has_point(mouse_pos):
 			return {Item = slot.item, Action = "remove from filter"}
@@ -121,7 +151,7 @@ func _refresh() -> void:
 		disk_icon.texture = Database.get_item_icon(workbench.disk)
 		disk_name_label.text = workbench.disk
 		disk_limits_label.text = cell.get_limits_text()
-		contents_label.text = "On the disk: click to take into the inventory" if not cell.contents.is_empty() else "The disk is empty"
+		contents_label.text = "On the disk: click to take, click the inventory to put" if not cell.contents.is_empty() else "The disk is empty: click items in the inventory to put them"
 		filter_label.text = "Filter %d / %d: %s" % [cell.filter.size(), cell.max_types, "only these items go to the disk" if not cell.filter.is_empty() else "the disk takes any items"]
 		items_label.text = "Network and inventory: click to add to the filter"
 	else:
@@ -153,7 +183,8 @@ func _rebuild(cell: StorageCell, stored: Array, candidates: Array[String]) -> vo
 	item_slots.clear()
 	if cell:
 		for item in stored:
-			content_slots.append(_add_slot(contents_grid, item, cell.contents[item], func(clicked: String) -> void: _act(workbench.withdraw.bind(clicked))))
+			# Щелчки по содержимому ловит перенос мышью, как в окне хранилища
+			content_slots.append(_add_slot(contents_grid, item, cell.contents[item], Callable()))
 		for item in cell.filter:
 			filter_slots.append(_add_slot(filter_grid, item, _get_amount(item, cell), func(clicked: String) -> void: _act(workbench.remove_from_filter.bind(clicked))))
 		# Свободные места фильтра — пустые клетки: видно, сколько ещё можно поставить
@@ -171,7 +202,8 @@ func _add_slot(grid: GridContainer, item: String, amount: int, on_pressed: Calla
 	var slot: Control = STORAGE_SLOT.instantiate()
 	grid.add_child(slot)
 	slot.setup(item, amount)
-	slot.pressed.connect(on_pressed)
+	if on_pressed.is_valid():
+		slot.pressed.connect(on_pressed)
 	return slot
 
 # Под иконкой в фильтре и списке: сколько предмета видно в сети и инвентаре,

@@ -92,13 +92,15 @@ func _get_hover_content() -> Dictionary:
 	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot()
 	if slot:
 		var item: String = slot.name
-		if GameManager.storage_panel.is_open():
+		if GameManager.storage_panel.is_open() or GameManager.disk_workbench_panel.has_disk():
 			return _get_item_content(item, [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"], ["Ctrl+Q", "stack"]]])
 		var keys: Array = [[["Drag", "throw"], ["Q", "drop"], ["Ctrl+Q", "drop stack"]]]
 		if Database.items[item]["Type"] == "Building":
 			keys.push_front([["LMB", "build"]])
 		return _get_item_content(item, keys)
 	var stored_item: String = GameManager.storage_panel.get_hovered_item()
+	if stored_item == "":
+		stored_item = GameManager.disk_workbench_panel.get_hovered_item()
 	if stored_item != "":
 		return _get_item_content(stored_item, [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"]]])
 	var bench: Dictionary = GameManager.disk_workbench_panel.get_hovered()

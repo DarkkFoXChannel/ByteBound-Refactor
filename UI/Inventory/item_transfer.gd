@@ -1,6 +1,7 @@
 extends Control
 
-# Перенос стопок мышью между инвентарём и открытым хранилищем (ящик, накопитель, терминал).
+# Перенос стопок мышью между инвентарём и открытым хранилищем (ящик, накопитель, терминал
+# или диск на верстаке дисков).
 # Щелчок ЛКМ — всё, ПКМ — половина, Ctrl+ЛКМ — одна штука, колесо — по одной (Shift — по 10):
 # вверх — туда, вниз — обратно. Зажал и потянул — стопка едет за курсором: над другим окном —
 # переложить, над миром — бросить в точку (не дальше рабочего квадрата). Q — уронить рядом.
@@ -182,8 +183,8 @@ func _update_highlight() -> void:
 	var item: String = drag["Item"]
 	highlight_rect = Rect2()
 	if target == STORAGE and drag["Source"] != STORAGE:
-		highlight_rect = GameManager.storage_panel.get_drop_rect()
-		highlight_color = FITS_COLOR if GameManager.storage_panel.storage.get_free_space(item) > 0 else NO_SPACE_COLOR
+		highlight_rect = _get_window().get_drop_rect()
+		highlight_color = FITS_COLOR if _get_window().storage.get_free_space(item) > 0 else NO_SPACE_COLOR
 	elif target == INVENTORY and drag["Source"] != INVENTORY:
 		highlight_rect = GameManager.player_inventory_ui.get_drop_rect()
 		highlight_color = FITS_COLOR if GameManager.player.inventory.get_free_space(item) > 0 else NO_SPACE_COLOR
@@ -205,14 +206,14 @@ func _get_hovered() -> Dictionary:
 	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot()
 	if slot:
 		return {Source = INVENTORY, Item = String(slot.name)}
-	var stored: String = GameManager.storage_panel.get_hovered_item()
+	var stored: String = _get_window().get_hovered_item() if _get_window() else ""
 	if stored != "":
 		return {Source = STORAGE, Item = stored}
 	return {}
 
 func _get_target() -> String:
 	var mouse: Vector2 = get_viewport().get_mouse_position()
-	if GameManager.storage_panel.is_open() and GameManager.storage_panel.get_drop_rect().has_point(mouse):
+	if _get_window() and _get_window().get_drop_rect().has_point(mouse):
 		return STORAGE
 	if GameManager.player_inventory_ui.get_drop_rect().has_point(mouse):
 		return INVENTORY
@@ -220,18 +221,27 @@ func _get_target() -> String:
 		return WORLD
 	return ""
 
+# Открытое окно-хранилище: окно ящика (накопителя, терминала) или верстак с диском.
+# У обоих: get_drop_rect, get_hovered_item, deposit, withdraw и storage (get_items, get_free_space, remove)
+func _get_window() -> Control:
+	if GameManager.storage_panel.is_open():
+		return GameManager.storage_panel
+	if GameManager.disk_workbench_panel.has_disk():
+		return GameManager.disk_workbench_panel
+	return null
+
 func _get_other(source: String) -> String:
 	return STORAGE if source == INVENTORY else INVENTORY
 
 func _has_other(source: String) -> bool:
-	return source == STORAGE or GameManager.storage_panel.is_open()
+	return source == STORAGE or _get_window() != null
 
 func _get_amount(source: String, item: String) -> int:
 	if source == INVENTORY:
 		return GameManager.player.inventory.get_amount(item)
-	if not GameManager.storage_panel.is_open():
+	if _get_window() == null:
 		return 0
-	return GameManager.storage_panel.storage.get_items().get(item, 0)
+	return _get_window().storage.get_items().get(item, 0)
 
 # Переложить в другое окно. Числа над курсором — сколько пришло в инвентарь или ушло из него
 func _move(source: String, item: String, amount: int) -> int:
@@ -239,9 +249,9 @@ func _move(source: String, item: String, amount: int) -> int:
 		return 0
 	var moved: int = 0
 	if source == INVENTORY:
-		moved = GameManager.storage_panel.deposit(item, amount)
+		moved = _get_window().deposit(item, amount)
 	else:
-		moved = GameManager.storage_panel.withdraw(item, amount)
+		moved = _get_window().withdraw(item, amount)
 	if moved > 0:
 		_pop(("-%d" if source == INVENTORY else "+%d") % moved, GameManager.TEXT_BAD if source == INVENTORY else GameManager.TEXT_GOOD)
 	return moved
@@ -250,7 +260,7 @@ func _take(source: String, item: String, amount: int) -> void:
 	if source == INVENTORY:
 		EventBus.remove_item_from_inventory.emit(item, amount)
 	else:
-		GameManager.storage_panel.storage.remove(item, amount)
+		_get_window().storage.remove(item, amount)
 
 func _pop(text: String, color: Color) -> void:
 	var label: Label = Label.new()
