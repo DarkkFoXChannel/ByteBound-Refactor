@@ -8,8 +8,8 @@ const BADGE_SIZE: float = 30.0
 const ICON_SCALE: float = 2.0
 const BADGE_BACKGROUND: Color = Color(0.075, 0.075, 0.15, 0.85)
 const OUTLINE: Color = Color("131327")
-const FONT: Font = preload("res://Core/Fonts/Daniel Linssen m5x7.ttf")
-const FONT_SIZE: int = 24
+# Шрифт и размер — как у обычного текста интерфейса (UI/Theme/text.tres)
+const TEXT_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 const PLAYER_ICON: Texture2D = preload("res://Entities/Player/Art/Player.png")
 
 func _ready() -> void:
@@ -92,5 +92,6 @@ func _draw_arrow(pos: Vector2, direction: Vector2, color: Color) -> void:
 func _draw_text(pos: Vector2, text: String) -> void:
 	var width: float = 80.0
 	var origin: Vector2 = pos - Vector2(width / 2.0, 0)
-	draw_string_outline(FONT, origin, text, HORIZONTAL_ALIGNMENT_CENTER, width, FONT_SIZE, 4, OUTLINE)
-	draw_string(FONT, origin, text, HORIZONTAL_ALIGNMENT_CENTER, width, FONT_SIZE, Color.WHITE)
+	var font: Font = TEXT_SETTINGS.font
+	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, width, TEXT_SETTINGS.font_size, 4, OUTLINE)
+	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, width, TEXT_SETTINGS.font_size, Color.WHITE)

@@ -2,8 +2,8 @@
 
 [ext_resource type="Script" path="res://UI/Storage/storage_panel.gd" id="1_panel"]
 [ext_resource type="Texture2D" uid="uid://oxiuaqur5jmo" path="res://UI/Crafting/UI_Craftmenu_UI_Block.png" id="2_block"]
-[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Crafting/label_settings_White_32.tres" id="3_label32"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="4_label24"]
+[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Theme/title.tres" id="3_label32"]
+[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="4_label24"]
 
 [node name="StoragePanel" type="MarginContainer"]
 texture_filter = 1

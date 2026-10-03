@@ -1,0 +1,9 @@
+[gd_resource type="Theme" format=3 uid="uid://bllmu58lkacb3"]
+
+[ext_resource type="FontFile" uid="uid://biojrgutckfx4" path="res://Core/Fonts/Monocraft.ttf" id="1_font"]
+
+[resource]
+default_font = ExtResource("1_font")
+default_font_size = 12
+TitleLineEdit/base_type = &"LineEdit"
+TitleLineEdit/font_sizes/font_size = 18

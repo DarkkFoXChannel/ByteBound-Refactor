@@ -21,17 +21,22 @@ var network_panel: Control = null
 var item_transfer: Control = null
 var save_manager: Node = null
 var settings: Node = null
+# Размеры шрифта интерфейса под окно (Core/Managers/font_manager.gd)
+var fonts: Node = null
 # Курсор ушёл за окно (например, на второй монитор) — его последняя позиция ничего не значит
 var is_mouse_in_window: bool = true
 
 func _init() -> void:
-	# Сохранения и настройки живут дочерними узлами, отдельные автозагрузки не нужны
+	# Сохранения, настройки и шрифты живут дочерними узлами, отдельные автозагрузки не нужны
 	save_manager = preload("res://Core/Managers/save_manager.gd").new()
 	save_manager.name = "SaveManager"
 	add_child(save_manager)
 	settings = preload("res://Core/Managers/settings_manager.gd").new()
 	settings.name = "Settings"
 	add_child(settings)
+	fonts = preload("res://Core/Managers/font_manager.gd").new()
+	fonts.name = "Fonts"
+	add_child(fonts)
 
 func _ready() -> void:
 	get_window().mouse_entered.connect(func() -> void: is_mouse_in_window = true)

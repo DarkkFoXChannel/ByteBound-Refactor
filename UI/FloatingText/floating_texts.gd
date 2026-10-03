@@ -4,7 +4,7 @@ extends Control
 const LIFETIME: float = 1.2
 const RISE_SPEED: float = 28.0
 const STACK_STEP: float = 22.0
-const LABEL_SETTINGS: LabelSettings = preload("res://UI/Crafting/label_settings_White_24.tres")
+const LABEL_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 
 var texts: Array[Dictionary] = []
 

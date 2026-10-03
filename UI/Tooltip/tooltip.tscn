@@ -1,13 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://UI/Tooltip/tooltip.gd" id="1_tooltip"]
-[ext_resource type="FontFile" uid="uid://biojrgutckfx4" path="res://Core/Fonts/Monocraft.ttf" id="4_font"]
-
-[sub_resource type="LabelSettings" id="LabelSettings_title"]
-font = ExtResource("4_font")
-font_size = 18
-outline_size = 5
-outline_color = Color(0, 0, 0, 1)
+[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Theme/title.tres" id="2_title"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_background"]
 bg_color = Color(0.11, 0.11, 0.155, 0.82)
@@ -94,7 +88,7 @@ color = Color(0.368, 0.878, 0.368, 1)
 unique_name_in_owner = true
 layout_mode = 2
 text = "Steam Turbine"
-label_settings = SubResource("LabelSettings_title")
+label_settings = ExtResource("2_title")
 
 [node name="Body" type="RichTextLabel" parent="MarginContainer/Content"]
 unique_name_in_owner = true
@@ -103,8 +97,6 @@ mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 theme_override_constants/line_separation = 1
-theme_override_fonts/normal_font = ExtResource("4_font")
-theme_override_font_sizes/normal_font_size = 12
 bbcode_enabled = true
 text = "Output 45 / 120 W   Steam -4/s"
 fit_content = true
@@ -130,8 +122,6 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
-theme_override_fonts/normal_font = ExtResource("4_font")
-theme_override_font_sizes/normal_font_size = 12
 bbcode_enabled = true
 text = "Network: Main"
 fit_content = true
@@ -153,8 +143,6 @@ mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 theme_override_constants/line_separation = 1
-theme_override_fonts/normal_font = ExtResource("4_font")
-theme_override_font_sizes/normal_font_size = 12
 bbcode_enabled = true
 text = "Energy: 350 / 1210 W"
 fit_content = true

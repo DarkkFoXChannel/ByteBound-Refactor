@@ -1,12 +1,7 @@
 [gd_scene format=3 uid="uid://ji4sucfrab18"]
 
 [ext_resource type="Script" uid="uid://c6cpydfvwxldu" path="res://UI/Inventory/Item/inventory_item.gd" id="1_qb41i"]
-[ext_resource type="FontFile" uid="uid://b1qojlrluu5va" path="res://Core/Fonts/Daniel Linssen m5x7.ttf" id="2_d7hw4"]
-
-[sub_resource type="FontVariation" id="FontVariation_272bh"]
-base_font = ExtResource("2_d7hw4")
-spacing_top = -5
-spacing_bottom = -2
+[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Theme/title.tres" id="2_title"]
 
 [node name="InventoryItem" type="HBoxContainer" unique_id=1775824450]
 size_flags_horizontal = 0
@@ -34,6 +29,4 @@ alignment = 1
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 0
-theme_override_constants/outline_size = 3
-theme_override_fonts/font = SubResource("FontVariation_272bh")
-theme_override_font_sizes/font_size = 28
+label_settings = ExtResource("2_title")

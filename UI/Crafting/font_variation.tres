@@ -1,6 +1,0 @@
-[gd_resource type="FontVariation" format=3 uid="uid://bbycuoqif0he3"]
-
-[ext_resource type="FontFile" uid="uid://b1qojlrluu5va" path="res://Core/Fonts/Daniel Linssen m5x7.ttf" id="1_25nda"]
-
-[resource]
-base_font = ExtResource("1_25nda")

@@ -3,10 +3,9 @@
 [ext_resource type="Script" uid="uid://4usa4egvcfo4" path="res://UI/Crafting/crafting_menu.gd" id="1_4l10a"]
 [ext_resource type="Texture2D" uid="uid://331pyg74m2e7" path="res://Entities/Objects/Resources/Items/Equipment/Backpack/Backpack.png" id="2_05xgd"]
 [ext_resource type="Texture2D" uid="uid://oxiuaqur5jmo" path="res://UI/Crafting/UI_Craftmenu_UI_Block.png" id="2_oi5q5"]
-[ext_resource type="FontVariation" uid="uid://bbycuoqif0he3" path="res://UI/Crafting/font_variation.tres" id="4_6hu3t"]
-[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Crafting/label_settings_White_32.tres" id="4_hpyeh"]
+[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Theme/title.tres" id="4_hpyeh"]
 [ext_resource type="PackedScene" uid="uid://c7nwwnap4l7jo" path="res://UI/Crafting/ingredient_detail.tscn" id="7_svsgo"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="7_yaw2x"]
+[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="7_yaw2x"]
 [ext_resource type="Texture2D" uid="uid://bnr8pmn52qpvq" path="res://UI/Crafting/UI_Craftmenu_Craft_Block.png" id="8_413xu"]
 [ext_resource type="Texture2D" uid="uid://cle7auow2msdr" path="res://UI/Crafting/UI_Craftmenu_Decrease_Block.png" id="8_yaw2x"]
 [ext_resource type="Texture2D" uid="uid://dma5dydc3dl4x" path="res://UI/Crafting/UI_Craftmenu_Increase_Block.png" id="9_svsgo"]
@@ -271,9 +270,6 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("4_6hu3t")
-theme_override_font_sizes/font_size = 32
 text = "Backpack"
 label_settings = ExtResource("4_hpyeh")
 

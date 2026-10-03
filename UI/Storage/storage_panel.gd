@@ -5,6 +5,7 @@ extends MarginContainer
 # и терминала сети: у всех есть get_items, get_free_space, add, remove, get_limits_text
 
 const STORAGE_SLOT: PackedScene = preload("res://UI/Storage/storage_slot.tscn")
+const INVENTORY_GAP: float = 12.0
 
 @onready var title_label: Label = get_node("%Title")
 @onready var limits_label: Label = get_node("%Limits")
@@ -55,6 +56,8 @@ func _process(_delta: float) -> void:
 	if not is_reachable:
 		close()
 		return
+	# Справа от инвентаря: его ширина зависит от размера шрифта, а тот — от разрешения
+	position.x = GameManager.player_inventory_ui.get_drop_rect().end.x + INVENTORY_GAP
 	limits_label.text = storage.get_limits_text()
 	if storage.get_items() != shown_items:
 		_refresh()

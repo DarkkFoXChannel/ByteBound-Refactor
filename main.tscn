@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://de07vpcq4x6mq" path="res://UI/FloatingText/floating_texts.gd" id="5_texts"]
 [ext_resource type="PackedScene" path="res://UI/Tooltip/tooltip.tscn" id="6_tooltip"]
 [ext_resource type="Script" uid="uid://h55ynlwfnkre" path="res://UI/hints.gd" id="7_hints"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="8_label"]
+[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="8_label"]
 [ext_resource type="PackedScene" path="res://UI/Storage/storage_panel.tscn" id="9_storage"]
 [ext_resource type="PackedScene" path="res://UI/PauseMenu/pause_menu.tscn" id="10_pause"]
 [ext_resource type="Script" uid="uid://qlpu3hp1x5qr" path="res://UI/Markers/markers_overlay.gd" id="11_markers"]

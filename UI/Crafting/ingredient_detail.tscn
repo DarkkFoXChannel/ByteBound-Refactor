@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://UI/Crafting/ingredient_detail.gd" id="0_detail"]
 [ext_resource type="Texture2D" uid="uid://oxiuaqur5jmo" path="res://UI/Crafting/UI_Craftmenu_UI_Block.png" id="1_ynfat"]
 [ext_resource type="Texture2D" uid="uid://lmovqt3yocqf" path="res://Entities/Objects/Resources/Items/Wood/Wood.png" id="2_ynxq1"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="3_4dmdt"]
+[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="3_4dmdt"]
 
 [node name="IngredientDetail" type="HBoxContainer" unique_id=2091854003]
 size_flags_horizontal = 3

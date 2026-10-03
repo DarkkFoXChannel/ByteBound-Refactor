@@ -4,7 +4,7 @@ extends MarginContainer
 # а с Servo — настроить стороны. Деталь берётся из инвентаря, потом из сети
 
 const REFRESH_TIME: float = 0.25
-const LABEL_SETTINGS: LabelSettings = preload("res://UI/Crafting/label_settings_White_24.tres")
+const LABEL_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 const MINUS_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_Decrease_Block.png")
 const PLUS_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_Increase_Block.png")
 const SIDE_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_UI_Block.png")

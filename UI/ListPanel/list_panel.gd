@@ -5,7 +5,7 @@ extends MarginContainer
 # on_panel_row_action(index), get_panel_footer ("" — без кнопки), on_panel_footer
 
 const REFRESH_TIME: float = 0.25
-const LABEL_SETTINGS: LabelSettings = preload("res://UI/Crafting/label_settings_White_24.tres")
+const LABEL_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 const BUTTON_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_Increase&Decrease_Block.png")
 
 @onready var title_label: Label = get_node("%Title")

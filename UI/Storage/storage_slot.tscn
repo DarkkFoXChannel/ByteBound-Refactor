@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://UI/Storage/storage_slot.gd" id="1_slot"]
 [ext_resource type="Texture2D" uid="uid://lmovqt3yocqf" path="res://Entities/Objects/Resources/Items/Wood/Wood.png" id="2_icon"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Crafting/label_settings_White_24.tres" id="3_label"]
+[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="3_label"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_panel"]
 

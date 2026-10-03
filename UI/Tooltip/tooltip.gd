@@ -5,9 +5,8 @@ extends MarginContainer
 # блок сетей (имя сети — на разделительной черте) и клавиши значками.
 # Часть слов в тексте заменяется иконками: энергия, склад, сеть, вода, пар, батареи
 
-# Monocraft: пиксель буквы ровно ложится на экран при размерах 12 и 18 (в 1920x1080 — 2 и 3 пикселя)
-const FONT: FontFile = preload("res://Core/Fonts/Monocraft.ttf")
-const FONT_SIZE: int = 12
+# Шрифт и размеры — общие стили UI/Theme, их подгоняет под окно Core/Managers/font_manager.gd
+const TEXT_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 const TEXT_COLOR: Color = Color("b4b4ca")
 const VALUE_COLOR: Color = Color("ffffff")
 const LABEL_COLOR: Color = Color("8c8ca8")
@@ -21,7 +20,9 @@ const NETWORK_COLORS: Array[Color] = [Color("9a9ab4"), Color("d0d0e0"), Color("7
 # Проблемы: строка с «No » / «Not » в начале — красная, со словами отсюда — жёлтая
 const WARN_WORDS: Array[String] = ["offline", "nowhere", "(no network", "Storage full", "full of water", "Waiting"]
 const TRANSFER_KEYS: Array = [["LMB", "all"], ["RMB", "half"], ["Ctrl", "one"], ["Wheel", "one"]]
-const ICON_TAG: String = "[img=14x14]res://UI/Tooltip/Icons/%s.png[/img]"
+# Иконки 7x7, пиксель иконки — как пиксель буквы заголовка
+const ICON_PIXELS: int = 7
+const ICON_TAG: String = "[img=%dx%d]res://UI/Tooltip/Icons/%s.png[/img]"
 # Подпись «Energy:» целиком становится иконкой, а слово «Water» и т.п. — только перед числом
 const LABEL_ICONS: Dictionary = {"Energy:": "energy", "Storage:": "storage", "Network:": "network"}
 const WORD_ICONS: Dictionary = {"Water": "water", "Steam": "steam", "Batteries": "battery"}
@@ -42,8 +43,6 @@ var text: String = ""
 var number_regex: RegEx = RegEx.create_from_string("[-+]?\\d+(\\.\\d+)?(/\\d+)?%?")
 var word_icon_regex: RegEx = RegEx.create_from_string("\\b(Water|Steam|Batteries) (?=[-+]?\\d)")
 var key_style: StyleBoxFlat = StyleBoxFlat.new()
-var key_settings: LabelSettings = LabelSettings.new()
-var action_settings: LabelSettings = LabelSettings.new()
 
 func _ready() -> void:
 	visible = false
@@ -53,13 +52,8 @@ func _ready() -> void:
 	key_style.content_margin_left = 6.0
 	key_style.content_margin_right = 6.0
 	key_style.content_margin_bottom = 2.0
-	key_settings.font = FONT
-	key_settings.font_size = FONT_SIZE
-	action_settings.font = FONT
-	action_settings.font_size = FONT_SIZE
-	action_settings.font_color = TEXT_COLOR
-	action_settings.outline_size = 5
-	action_settings.outline_color = Color.BLACK
+	# Размер шрифта сменился (окно поменяло размер): иконки в тексте пересчитываются заново
+	GameManager.fonts.sizes_changed.connect(func() -> void: text = "")
 
 # На паузе _process не идёт — не оставляем подсказку висеть под меню
 func _notification(what: int) -> void:
@@ -194,14 +188,18 @@ func _format_line(line: String, colors: Array[Color]) -> String:
 	var colon: int = escaped.find(": ")
 	if colon != -1:
 		var label_text: String = escaped.substr(0, colon + 1)
-		label_part = ICON_TAG % LABEL_ICONS[label_text] if LABEL_ICONS.has(label_text) else _colored(label_text, colors[2])
+		label_part = _icon_tag(LABEL_ICONS[label_text]) if LABEL_ICONS.has(label_text) else _colored(label_text, colors[2])
 		escaped = escaped.substr(colon + 1)
 	# Слова-иконки сначала становятся метками без цифр, иначе раскраска чисел задела бы размер картинки
 	escaped = word_icon_regex.sub(escaped, "{$1} ", true)
 	escaped = number_regex.sub(escaped, "[color=#%s]$0[/color]" % colors[1].to_html(false), true)
 	for word in WORD_ICONS:
-		escaped = escaped.replace("{%s}" % word, ICON_TAG % WORD_ICONS[word])
+		escaped = escaped.replace("{%s}" % word, _icon_tag(WORD_ICONS[word]))
 	return label_part + _colored(escaped, colors[0])
+
+func _icon_tag(icon: String) -> String:
+	var icon_size: int = roundi(ICON_PIXELS * GameManager.fonts.title_pixel)
+	return ICON_TAG % [icon_size, icon_size, icon]
 
 func _get_problem_color(line: String) -> Color:
 	if line.begins_with("No ") or line.begins_with("Not "):
@@ -230,13 +228,14 @@ func _make_key_row(row: Array) -> HBoxContainer:
 		var key: PanelContainer = PanelContainer.new()
 		key.mouse_filter = MOUSE_FILTER_IGNORE
 		key.add_theme_stylebox_override("panel", key_style)
+		# Буква на клавише без обводки: шрифт и размер — из темы
 		var key_label: Label = Label.new()
 		key_label.text = row[n][0]
-		key_label.label_settings = key_settings
 		key.add_child(key_label)
 		box.add_child(key)
 		var action: Label = Label.new()
 		action.text = row[n][1]
-		action.label_settings = action_settings
+		action.label_settings = TEXT_SETTINGS
+		action.modulate = TEXT_COLOR
 		box.add_child(action)
 	return box
