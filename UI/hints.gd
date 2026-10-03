@@ -33,7 +33,11 @@ func _update_text() -> void:
 	if is_map_view:
 		text = MAP_HINT
 	elif build_item != "":
-		var cable_hint: String = "    X  remove cable" if GameManager.buildings.is_cable_item(build_item) else ""
+		var cable_hint: String = ""
+		if GameManager.buildings.is_cable_item(build_item):
+			cable_hint = "    X  remove cable"
+		elif GameManager.buildings.is_pipe_item(build_item):
+			cable_hint = "    X  remove pipe"
 		text = "Building: %s    %s%s" % [build_item, BUILD_HINT, cable_hint]
 	elif GameManager.buildings and GameManager.buildings.get_linked_access_point():
 		text = DEFAULT_HINT + LINK_HINT

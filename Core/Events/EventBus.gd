@@ -25,6 +25,7 @@ signal build_mode_requested(item: String)
 signal build_mode_changed(item: String)
 signal storage_opened(storage: Node)
 signal beacon_opened(beacon: Node)
+signal network_core_opened(core: Node)
 # Окно-список постройки: хранилище шаблонов, вычислительное ядро
 signal list_panel_opened(building: Node)
 # Сети пересобраны (поставили или разобрали постройку): старые объекты сетей больше не годятся

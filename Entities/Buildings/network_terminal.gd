@@ -13,6 +13,9 @@ func _process(_delta: float) -> void:
 func interact() -> void:
 	EventBus.storage_opened.emit(self)
 
+func can_interact() -> bool:
+	return true
+
 func get_items() -> Dictionary:
 	return data_network.get_items() if data_network else {}
 
@@ -26,7 +29,7 @@ func remove(item: String, amount: int) -> void:
 	data_network.take(item, amount)
 
 func get_limits_text() -> String:
-	return data_network.get_summary() if data_network else "Data: not connected"
+	return data_network.get_summary() if data_network else "Not connected to a network"
 
-func get_info() -> String:
-	return item_name + "\n" + get_limits_text()
+func shows_storage() -> bool:
+	return true

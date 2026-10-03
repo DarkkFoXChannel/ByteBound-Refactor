@@ -10,6 +10,9 @@ var contents: Dictionary[String, int] = {}
 func interact() -> void:
 	EventBus.storage_opened.emit(self)
 
+func can_interact() -> bool:
+	return true
+
 func get_contents() -> Dictionary:
 	return contents.duplicate()
 
@@ -56,10 +59,7 @@ func get_limits_text() -> String:
 	return "%d/%d types   %d/%d items" % [contents.size(), max_types, get_total_amount(), capacity]
 
 func get_info() -> String:
-	var text: String = item_name + "\n" + get_limits_text()
-	if is_data_online():
-		text += "\nPart of the data network"
-	return text
+	return item_name + "\n" + get_limits_text()
 
 func get_save_data() -> Dictionary:
 	return {Contents = contents}

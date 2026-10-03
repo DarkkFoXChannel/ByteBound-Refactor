@@ -43,8 +43,8 @@ func set_marker(new_icon: int, new_color: int, new_show_arrow: bool) -> void:
 func interact() -> void:
 	EventBus.beacon_opened.emit(self)
 
-func get_info() -> String:
-	return item_name + "\nF  icon and color"
+func can_interact() -> bool:
+	return true
 
 func get_save_data() -> Dictionary:
 	return {Icon = icon_index, Color = color_index, Arrow = show_arrow}

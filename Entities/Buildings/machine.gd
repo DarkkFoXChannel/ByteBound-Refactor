@@ -340,9 +340,18 @@ func collect_output() -> void:
 
 func interact() -> void:
 	collect_output()
-	# У бура рецептов нет, но меню нужно ради улучшений
-	if station != "" or not Database.get_upgrades_for(item_name).is_empty():
+	if _has_menu():
 		EventBus.station_opened.emit(self)
+
+func can_interact() -> bool:
+	return _has_menu() or not output.is_empty() or not input.is_empty()
+
+func shows_energy() -> bool:
+	return power_use <= 0.0
+
+# У бура рецептов нет, но меню нужно ради улучшений
+func _has_menu() -> bool:
+	return station != "" or not Database.get_upgrades_for(item_name).is_empty()
 
 # Сырьё заданий от ядра сюда не входит: при разборке оно вернётся ядру.
 # Буфер и улучшения возвращаются игроку

@@ -76,7 +76,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and not press.is_empty():
 		if get_viewport().get_mouse_position().distance_to(press["Position"]) > DRAG_THRESHOLD:
 			_start_drag()
-	elif event.is_action_pressed("drop_item"):
+	elif event.is_action_pressed("drop_item") and not GameManager.is_typing():
 		var hovered: Dictionary = _get_hovered()
 		if not hovered.is_empty():
 			_drop(hovered["Source"], hovered["Item"])

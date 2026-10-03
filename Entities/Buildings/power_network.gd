@@ -39,13 +39,16 @@ func update(delta: float) -> void:
 	usage = 0.0 if supply <= 0.0 else minf((demand + maxf(battery_flow, 0.0)) / supply, 1.0)
 
 	for battery in batteries:
+		battery.rate = 0.0
 		if battery_flow > 0.0:
-			battery.change_charge(battery_flow * battery.get_charge_limit(delta) / can_charge * delta)
+			battery.rate = battery_flow * battery.get_charge_limit(delta) / can_charge
 		elif battery_flow < 0.0:
-			battery.change_charge(battery_flow * battery.get_discharge_limit(delta) / can_discharge * delta)
+			battery.rate = battery_flow * battery.get_discharge_limit(delta) / can_discharge
+		battery.change_charge(battery.rate * delta)
 
+# Нужно / могут дать источники. Батареи: заряд и сколько Вт сейчас принимают (+) или отдают (-)
 func get_summary() -> String:
-	var text: String = "Grid: %d W needed / %d W made" % [roundi(demand), roundi(supply)]
+	var text: String = "Energy: %d / %d W" % [roundi(demand), roundi(supply)]
 	var stored: float = 0.0
 	var capacity: float = 0.0
 	for building in members:
@@ -53,5 +56,7 @@ func get_summary() -> String:
 			stored += building.charge
 			capacity += building.capacity
 	if capacity > 0.0:
-		text += "\nBatteries: %d%%" % roundi(stored / capacity * 100.0)
+		text += "   Batteries %d%%" % roundi(stored / capacity * 100.0)
+		if absf(battery_flow) >= 1.0:
+			text += " (%+d W)" % roundi(battery_flow)
 	return text

@@ -48,6 +48,7 @@ func open(new_building: Building) -> void:
 	GameManager.crafting_menu.close()
 	GameManager.storage_panel.close()
 	GameManager.beacon_panel.close()
+	GameManager.network_panel.close()
 	shown_rows.clear()
 	_refresh()
 

@@ -8,7 +8,4 @@ func get_power_supply() -> float:
 
 func get_info() -> String:
 	var used: float = power_output * network.usage if network else 0.0
-	var text: String = "%s\nOutput %d / %d W" % [item_name, roundi(used), roundi(power_output)]
-	if network:
-		text += "\n" + network.get_summary()
-	return text
+	return "%s\nOutput %d / %d W" % [item_name, roundi(used), roundi(power_output)]

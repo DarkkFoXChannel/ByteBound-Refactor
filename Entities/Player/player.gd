@@ -27,7 +27,7 @@ func _process(_delta: float) -> void:
 		swing.look_at(get_global_mouse_position())
 
 func _physics_process(_delta: float) -> void:
-	var direction: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var direction: Vector2 = Vector2.ZERO if GameManager.is_typing() else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if direction != Vector2.ZERO:
 		velocity = direction * speed
 		move_and_slide()
@@ -36,7 +36,7 @@ func _physics_process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	# Курсор над интерфейсом или за окном — в мир не кликаем
-	if not GameManager.is_mouse_over_world():
+	if not GameManager.is_mouse_over_world() or GameManager.is_typing():
 		return
 	if event.is_action_pressed("interact"):
 		interact()

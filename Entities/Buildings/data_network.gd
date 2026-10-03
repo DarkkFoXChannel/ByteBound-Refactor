@@ -180,10 +180,27 @@ func get_total_amount() -> int:
 		total += storage.get_total_amount()
 	return total
 
+# Типы считаются по ячейкам хранилищ: у каждого свой лимит типов
 func get_summary() -> String:
 	if not is_online:
-		return "Data: offline (needs a powered Network Core)"
+		return "Network offline: needs a powered Network Core"
+	var types: int = 0
+	var max_types: int = 0
 	var capacity: int = 0
 	for storage in storages:
+		types += storage.contents.size()
+		max_types += storage.max_types
 		capacity += storage.capacity
-	return "Data: online   %d storages   %d/%d items" % [storages.size(), get_total_amount(), capacity]
+	return "Storage: %d/%d types   %d/%d items" % [types, max_types, get_total_amount(), capacity]
+
+# Имя сети хранит ядро. Ядер может быть несколько — переименовываются все
+func get_network_name() -> String:
+	for node in nodes:
+		if node is NetworkCore:
+			return node.network_name
+	return ""
+
+func set_network_name(new_name: String) -> void:
+	for node in nodes:
+		if node is NetworkCore:
+			node.network_name = new_name

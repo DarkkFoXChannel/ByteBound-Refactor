@@ -16,6 +16,7 @@ var buildings: Node2D = null
 var camera: Camera2D = null
 var beacon_panel: Control = null
 var list_panel: Control = null
+var network_panel: Control = null
 # Перенос стопок мышью (UI/Inventory/item_transfer.gd)
 var item_transfer: Control = null
 var save_manager: Node = null
@@ -42,6 +43,10 @@ func is_mouse_over_ui() -> bool:
 # Курсор в окне и над миром, а не над интерфейсом
 func is_mouse_over_world() -> bool:
 	return is_mouse_in_window and not is_mouse_over_ui()
+
+# Игрок печатает в поле ввода: клавиши не должны двигать его и открывать окна
+func is_typing() -> bool:
+	return get_viewport().gui_get_focus_owner() is LineEdit
 
 func is_in_reach(world_pos: Vector2) -> bool:
 	var terrain: TileMapLayer = world.terrain

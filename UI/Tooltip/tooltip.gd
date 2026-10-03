@@ -54,7 +54,9 @@ func _get_hover_text() -> String:
 	var is_near: bool = GameManager.is_in_reach(buildings.terrain.map_to_local(cell))
 	var building: Building = buildings.get_building(cell)
 	if building:
-		return building.get_info() + _get_cable_line(building) + ("\nF  use   X  dismantle" if is_near else "")
+		var actions: String = "\nF  use   X  dismantle" if building.can_interact() else "\nX  dismantle"
+		var network_text: String = building.get_network_text()
+		return building.get_info() + ("\n" + network_text if network_text != "" else "") + (actions if is_near else "")
 	var object: String = buildings.get_parent().get_object_at(cell)
 	if object != "" and is_near:
 		var max_health: float = Database.objects[object].get("Health", 1)
@@ -62,10 +64,3 @@ func _get_hover_text() -> String:
 		var health_text: String = "  %d/%d" % [ceili(health), roundi(max_health)] if health < max_health else ""
 		return object + health_text + "\nLMB  break"
 	return ""
-
-# Постройка подключается только проводом на своей клетке — показываем, какой он
-func _get_cable_line(building: Building) -> String:
-	if building is Cable or not (building.is_power_node or building.is_data_node or building.is_data_endpoint):
-		return ""
-	var cable: Cable = GameManager.buildings.get_cable(building.cell)
-	return "\nCable: %s" % cable.item_name if cable else "\nNo cable under it"

@@ -12,6 +12,7 @@
 [ext_resource type="Script" uid="uid://qlpu3hp1x5qr" path="res://UI/Markers/markers_overlay.gd" id="11_markers"]
 [ext_resource type="PackedScene" path="res://UI/Beacon/beacon_panel.tscn" id="12_beacon"]
 [ext_resource type="PackedScene" path="res://UI/ListPanel/list_panel.tscn" id="13_list"]
+[ext_resource type="PackedScene" path="res://UI/NetworkPanel/network_panel.tscn" id="14_network"]
 
 [node name="Main" type="Node2D" unique_id=1201469331]
 y_sort_enabled = true
@@ -75,6 +76,8 @@ grow_vertical = 0
 [node name="BeaconPanel" parent="UI" unique_id=1448216480 instance=ExtResource("12_beacon")]
 
 [node name="ListPanel" parent="UI" unique_id=1338130197 instance=ExtResource("13_list")]
+
+[node name="NetworkPanel" parent="UI" instance=ExtResource("14_network")]
 
 [node name="CraftingMenu" parent="UI" unique_id=157641948 instance=ExtResource("3_h2yge")]
 

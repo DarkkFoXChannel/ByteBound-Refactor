@@ -34,6 +34,9 @@ func is_powered() -> bool:
 func interact() -> void:
 	EventBus.list_panel_opened.emit(self)
 
+func can_interact() -> bool:
+	return true
+
 # Забрать зарезервированное сырьё со склада (при ручном крафте недостающее — из инвентаря) и начать заказ
 func start_order(recipe: String, crafts: int, plan: Dictionary, use_inventory: bool = false, target: Vector2i = NO_OWNER) -> void:
 	var buffer: Dictionary = {}

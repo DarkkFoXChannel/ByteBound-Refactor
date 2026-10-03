@@ -13,4 +13,4 @@ func is_in_range(world_pos: Vector2) -> bool:
 	return global_position.distance_to(world_pos) <= get_range()
 
 func get_info() -> String:
-	return "%s\nRange %d cells\n%s" % [item_name, Database.items[item_name]["Range"], get_limits_text()]
+	return "%s\nRange %d cells" % [item_name, Database.items[item_name]["Range"]]

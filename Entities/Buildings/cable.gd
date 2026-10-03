@@ -52,11 +52,3 @@ func _get_arm_rect(direction: Vector2i, length: float, half_width: float) -> Rec
 			return Rect2(-length, -half_width, length, half_width * 2.0)
 		_:
 			return Rect2(0.0, -half_width, length, half_width * 2.0)
-
-func get_info() -> String:
-	var lines: PackedStringArray = [item_name]
-	if network:
-		lines.append(network.get_summary())
-	if is_data_node:
-		lines.append(data_network.get_summary() if data_network else "Data: not connected")
-	return "\n".join(lines)

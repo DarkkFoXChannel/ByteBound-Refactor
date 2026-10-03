@@ -11,6 +11,9 @@ var patterns: Array[String] = []
 func interact() -> void:
 	EventBus.list_panel_opened.emit(self)
 
+func can_interact() -> bool:
+	return true
+
 func has_free_slot() -> bool:
 	return patterns.size() < capacity
 

@@ -31,6 +31,8 @@ func _process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	# Esc на карте закрывает карту, а не открывает меню паузы
+	if GameManager.is_typing():
+		return
 	if event.is_action_pressed("map_view"):
 		set_map_view(not is_map_view)
 		get_viewport().set_input_as_handled()

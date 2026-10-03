@@ -21,6 +21,8 @@ func _ready() -> void:
 	EventBus.storage_opened.connect(open)
 
 func _input(event: InputEvent) -> void:
+	if GameManager.is_typing():
+		return
 	if event.is_action_pressed("open_network"):
 		_toggle_remote_network()
 		get_viewport().set_input_as_handled()
@@ -64,6 +66,7 @@ func open(new_storage: Building) -> void:
 		GameManager.crafting_menu.close()
 	GameManager.beacon_panel.close()
 	GameManager.list_panel.close()
+	GameManager.network_panel.close()
 	title_label.text = "Network Storage" if storage is NetworkTerminal else storage.item_name
 	_clear_slots()
 	_refresh()

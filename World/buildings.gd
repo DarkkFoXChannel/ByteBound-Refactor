@@ -12,10 +12,13 @@ const REACH_COLOR: Color = Color(1.0, 1.0, 1.0, 0.45)
 @onready var ghost: Sprite2D = get_node("Ghost")
 
 var buildings: Dictionary[Vector2i, Building] = {}
-# Провода — отдельный слой: провод может лежать и под машиной
+# Провода и трубы — отдельные слои: лежат и под машиной, и на одной клетке друг с другом
 var cables: Dictionary[Vector2i, Cable] = {}
+var pipes: Dictionary[Vector2i, Pipe] = {}
+var pipes_layer: Node2D = null
 var networks: Array[PowerNetwork] = []
 var data_networks: Array[DataNetwork] = []
+var fluid_networks: Array[FluidNetwork] = []
 # Что сейчас ставим ("" — режим строительства выключен)
 var build_item: String = ""
 var is_dragging: bool = false
@@ -25,6 +28,12 @@ func _ready() -> void:
 	GameManager.buildings = self
 	EventBus.build_mode_requested.connect(set_build_item)
 	ghost.visible = false
+	# Трубы лежат под проводами
+	pipes_layer = Node2D.new()
+	pipes_layer.name = "Pipes"
+	pipes_layer.use_parent_material = true
+	get_parent().add_child.call_deferred(pipes_layer)
+	get_parent().move_child.call_deferred(pipes_layer, cables_layer.get_index())
 
 func _process(_delta: float) -> void:
 	if build_item == "":
@@ -79,6 +88,8 @@ func _physics_process(delta: float) -> void:
 		network.update(delta)
 	for data_network in data_networks:
 		data_network.update()
+	for fluid_network in fluid_networks:
+		fluid_network.update(delta)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if build_item == "":
@@ -111,20 +122,31 @@ func set_build_item(item: String) -> void:
 func get_mouse_cell() -> Vector2i:
 	return terrain.local_to_map(terrain.get_local_mouse_position())
 
-# Верхняя постройка клетки, а если её нет — провод
+# Верхняя постройка клетки, а если её нет — провод, потом труба
 func get_building(cell: Vector2i) -> Building:
 	if buildings.has(cell):
 		return buildings[cell]
-	return cables.get(cell)
+	if cables.has(cell):
+		return cables[cell]
+	return pipes.get(cell)
 
 func get_cable(cell: Vector2i) -> Cable:
 	return cables.get(cell)
 
+func get_pipe(cell: Vector2i) -> Pipe:
+	return pipes.get(cell)
+
 func is_cable_item(item: String) -> bool:
 	return Database.items[item].has("Cable")
 
+func is_pipe_item(item: String) -> bool:
+	return Database.items[item].get("Pipe", false)
+
 func is_holding_cable() -> bool:
 	return build_item != "" and is_cable_item(build_item)
+
+func is_holding_pipe() -> bool:
+	return build_item != "" and is_pipe_item(build_item)
 
 func get_beacons() -> Array[Beacon]:
 	var beacons: Array[Beacon] = []
@@ -171,8 +193,13 @@ func can_place(item: String, cell: Vector2i, is_drag: bool = false) -> bool:
 		# Под машину провод можно, под саженец — нет
 		if buildings.has(cell):
 			return not Database.items[buildings[cell].item_name].get("Walkable", false)
-	# Машина на провод — можно (дальше обычные проверки), саженец — нет
-	elif buildings.has(cell) or (cables.has(cell) and Database.items[item].get("Walkable", false)):
+	elif is_pipe_item(item):
+		if pipes.has(cell):
+			return false
+		if buildings.has(cell):
+			return not Database.items[buildings[cell].item_name].get("Walkable", false)
+	# Машина на провод или трубу — можно (дальше обычные проверки), саженец — нет
+	elif buildings.has(cell) or ((cables.has(cell) or pipes.has(cell)) and Database.items[item].get("Walkable", false)):
 		return false
 	var tile_data: TileData = terrain.get_cell_tile_data(cell)
 	if tile_data == null or tile_data.terrain != 0:
@@ -184,7 +211,16 @@ func can_place(item: String, cell: Vector2i, is_drag: bool = false) -> bool:
 		return object != "" and Database.objects[object].get("Drillable", false)
 	if object != "":
 		return false
+	# Насос — только на берегу: рядом должна быть вода
+	if item_data.get("Place_On", "") == "Shore" and not _is_shore(cell):
+		return false
 	return item_data.get("Walkable", false) or not _is_player_in_cell(cell)
+
+func _is_shore(cell: Vector2i) -> bool:
+	for direction in DIRECTIONS:
+		if not get_parent().is_land(cell + direction):
+			return true
+	return false
 
 func _is_player_in_cell(cell: Vector2i) -> bool:
 	var cell_rect: Rect2 = Rect2(terrain.map_to_local(cell) - Vector2(16.0, 16.0), Vector2(32.0, 32.0))
@@ -203,6 +239,9 @@ func _add_building(building: Building) -> void:
 	if building is Cable:
 		cables[building.cell] = building
 		cables_layer.add_child(building)
+	elif building is Pipe:
+		pipes[building.cell] = building
+		pipes_layer.add_child(building)
 	else:
 		buildings[building.cell] = building
 		add_child(building)
@@ -232,9 +271,13 @@ func place(item: String, cell: Vector2i) -> void:
 	if GameManager.player.inventory.get_amount(item) <= 0:
 		set_build_item("")
 
-# С проводом в руке X убирает только провод: машина над ним остаётся со всеми настройками
+# С проводом (трубой) в руке X убирает только провод (трубу): машина над ним остаётся со всеми настройками
 func dismantle(cell: Vector2i) -> void:
-	var building: Building = cables.get(cell) if is_holding_cable() else get_building(cell)
+	var building: Building = get_building(cell)
+	if is_holding_cable():
+		building = cables.get(cell)
+	elif is_holding_pipe():
+		building = pipes.get(cell)
 	if building == null:
 		return
 	var returned: Dictionary = building.get_contents()
@@ -255,6 +298,8 @@ func dismantle(cell: Vector2i) -> void:
 		gather_layer.set_cell(cell, 0, drill.deposit_atlas)
 	if building is Cable:
 		cables.erase(cell)
+	elif building is Pipe:
+		pipes.erase(cell)
 	else:
 		buildings.erase(cell)
 	building.queue_free()
@@ -272,18 +317,22 @@ func grow_tree(sapling: Sapling) -> void:
 func rebuild_networks() -> void:
 	_rebuild_power_networks()
 	_rebuild_data_networks()
+	_rebuild_fluid_networks()
 	for cable in cables.values():
 		cable.queue_redraw()
+	for pipe in pipes.values():
+		pipe.queue_redraw()
 	_update_cable_overlay()
 	EventBus.networks_rebuilt.emit()
 
-# С проводом в руке провода под машинами видны поверх них
+# С проводом (трубой) в руке провода (трубы) под машинами видны поверх них
 func _update_cable_overlay() -> void:
-	var is_overlay: bool = is_holding_cable()
-	for cell in cables:
-		var is_covered: bool = is_overlay and buildings.has(cell)
-		cables[cell].z_index = 1 if is_covered else 0
-		cables[cell].modulate.a = 0.85 if is_covered else 1.0
+	for layer in [cables, pipes]:
+		var is_overlay: bool = is_holding_cable() if layer == cables else is_holding_pipe()
+		for cell in layer:
+			var is_covered: bool = is_overlay and buildings.has(cell)
+			layer[cell].z_index = 1 if is_covered else 0
+			layer[cell].modulate.a = 0.85 if is_covered else 1.0
 
 # Энергосеть — провода по соседним клеткам и постройки, под которыми лежит провод.
 # Постройка без провода ни с чем не соединяется, даже если стоит вплотную
@@ -355,12 +404,49 @@ func _rebuild_data_networks() -> void:
 					stack.append(next)
 		data_networks.append(data_network)
 
+# Сеть жидкостей — трубы по соседним клеткам и постройки, под которыми лежит труба.
+# Запас живёт в трубах: старые сети раздают его трубам, новые складывают обратно
+func _rebuild_fluid_networks() -> void:
+	_store_fluids_to_pipes()
+	fluid_networks.clear()
+	for building in _get_all_buildings():
+		building.fluid_network = null
+
+	var visited: Dictionary[Vector2i, bool] = {}
+	for start in pipes:
+		if visited.has(start):
+			continue
+		var fluid_network: FluidNetwork = FluidNetwork.new()
+		var stack: Array[Vector2i] = [start]
+		visited[start] = true
+		while not stack.is_empty():
+			var current: Vector2i = stack.pop_back()
+			var pipe: Pipe = pipes[current]
+			pipe.fluid_network = fluid_network
+			fluid_network.pipes.append(pipe)
+			for fluid in pipe.fluids:
+				fluid_network.fluids[fluid] = fluid_network.get_amount(fluid) + pipe.fluids[fluid]
+			if buildings.has(current) and buildings[current].is_fluid_node:
+				buildings[current].fluid_network = fluid_network
+				fluid_network.members.append(buildings[current])
+			for direction in DIRECTIONS:
+				var next: Vector2i = current + direction
+				if not visited.has(next) and pipes.has(next):
+					visited[next] = true
+					stack.append(next)
+		fluid_networks.append(fluid_network)
+
+func _store_fluids_to_pipes() -> void:
+	for fluid_network in fluid_networks:
+		fluid_network.store_to_pipes()
+
 func _get_all_buildings() -> Array[Building]:
 	var result: Array[Building] = []
-	result.assign(buildings.values() + cables.values())
+	result.assign(buildings.values() + cables.values() + pipes.values())
 	return result
 
 func get_save_data() -> Array:
+	_store_fluids_to_pipes()
 	var data: Array = []
 	for building in _get_all_buildings():
 		data.append({Item = building.item_name, Cell = building.cell, Data = building.get_save_data()})

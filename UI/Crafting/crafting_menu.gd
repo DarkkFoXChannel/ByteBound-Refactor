@@ -97,6 +97,8 @@ func _ready() -> void:
 	_clear_children(ingredients_list)
 
 func _input(event: InputEvent) -> void:
+	if GameManager.is_typing():
+		return
 	if event.is_action_pressed("crafting_menu"):
 		if visible:
 			close()
@@ -132,6 +134,7 @@ func open(new_machine: Machine) -> void:
 	GameManager.storage_panel.close()
 	GameManager.beacon_panel.close()
 	GameManager.list_panel.close()
+	GameManager.network_panel.close()
 	station_name_label.text = machine.item_name if machine else "Crafting"
 	machine_status.visible = machine != null
 	auto_button_background.visible = machine != null

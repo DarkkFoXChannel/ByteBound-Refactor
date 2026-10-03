@@ -67,7 +67,7 @@ var objects: Dictionary = {
 # Type: Material, Component, Equipment, Building
 # Building: Scene — сцена постройки, Place_On = "Deposit" — ставится только на руду/камень,
 # Walkable — не мешает ходить (провода), Cable — провод, число — уровень (протяжкой провод
-# заменяет только провод уровнем ниже)
+# заменяет только провод уровнем ниже), Pipe — труба для жидкостей, Place_On = "Shore" — только на берегу
 var items: Dictionary = {
 	"Wood" = {
 		Icon_Path = ITEMS_PATH + "Wood/Wood.png",
@@ -264,6 +264,41 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Component",
 		Description = "Stone furnace upgrade: blows air into the fire, +50% speed per bellows, up to 2.",
+	},
+	"Pipe" = {
+		Icon_Path = BUILDINGS_PATH + "Pipe/Pipe Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "Pipe/pipe.tscn",
+		Walkable = true,
+		Pipe = true,
+		Description = "Carries water and steam. Lay it under pumps, boilers and turbines; it can share a cell with a cable.",
+	},
+	"Water Pump" = {
+		Icon_Path = BUILDINGS_PATH + "WaterPump/Water Pump Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "WaterPump/water_pump.tscn",
+		Place_On = "Shore",
+		Description = "Build it on the shore: pumps 30 water per second into the pipe under it. Needs no power.",
+	},
+	"Boiler" = {
+		Icon_Path = BUILDINGS_PATH + "Boiler/Boiler Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "Boiler/boiler.tscn",
+		Description = "Burns wood or coal and boils water from its pipe into steam. Twice the energy from coal of a burner generator.",
+	},
+	"Steam Turbine" = {
+		Icon_Path = BUILDINGS_PATH + "SteamTurbine/Steam Turbine Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "SteamTurbine/steam_turbine.tscn",
+		Description = "Turns steam from its pipe into up to 120 W for the cable under it. One boiler feeds one turbine.",
 	},
 	"Backpack" = {
 		Icon_Path = ITEMS_PATH + "Equipment/Backpack/Backpack.png",
@@ -552,6 +587,40 @@ var craftings: Dictionary = {
 		Station = "Hand",
 		Ingredients = {"Wood": 6, "Iron Ingot": 1},
 	},
+	"Pipe" = {
+		Station = "Hand",
+		Ingredients = {"Iron Ingot": 1},
+		Amount = 2,
+	},
+	"Water Pump" = {
+		Station = "Hand",
+		Ingredients = {"Pipe": 2, "Iron Gear": 2, "Stone": 6},
+	},
+	"Boiler" = {
+		Station = "Hand",
+		Ingredients = {"Stone Furnace": 1, "Bronze Ingot": 4, "Pipe": 2},
+	},
+	"Steam Turbine" = {
+		Station = "Hand",
+		Ingredients = {"Iron Gear": 4, "Bronze Ingot": 4, "Copper Wire": 8, "Pipe": 2},
+	},
+	# Топливо котла: Power — тепло в Вт, Time — сколько горит. Из угля вдвое больше энергии, чем в генераторе
+	"Boiler Wood" = {
+		Station = "Boiler",
+		Name = "Burn Wood",
+		Ingredients = {"Wood": 1},
+		Result = "",
+		Time = 4.0,
+		Power = 120.0,
+	},
+	"Boiler Coal" = {
+		Station = "Boiler",
+		Name = "Burn Coal",
+		Ingredients = {"Coal": 1},
+		Result = "",
+		Time = 20.0,
+		Power = 120.0,
+	},
 	"Pattern Provider" = {
 		Station = "Hand",
 		Ingredients = {"Steel Ingot": 2, "Processor": 1, "Glass": 2},
@@ -754,7 +823,7 @@ var craftings: Dictionary = {
 # скорости и потребления за штуку, Sides — открывает настройку сторон (вход и выход к соседям)
 var upgrades: Dictionary = {
 	"Servo" = {
-		Machines = ["Stone Furnace", "Burner Generator", "Crusher", "Electric Drill", "Electric Furnace", "Assembler"],
+		Machines = ["Stone Furnace", "Burner Generator", "Boiler", "Crusher", "Electric Drill", "Electric Furnace", "Assembler"],
 		Max = 1,
 		Sides = true,
 	},
