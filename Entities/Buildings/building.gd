@@ -39,6 +39,10 @@ func get_contents() -> Dictionary:
 func get_info() -> String:
 	return item_name
 
+# Ячейки хранения, которые постройка даёт складу сети (ящик — свою, накопитель — диски)
+func get_storage_cells() -> Array[StorageCell]:
+	return []
+
 # Обмен предметами с соседней машиной через Servo: сколько можно забрать, забрать, положить
 func get_extractable(_item: String) -> int:
 	return 0

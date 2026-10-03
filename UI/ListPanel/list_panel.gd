@@ -6,7 +6,6 @@ extends MarginContainer
 
 const REFRESH_TIME: float = 0.25
 const LABEL_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
-const BUTTON_TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_Increase&Decrease_Block.png")
 
 @onready var title_label: Label = get_node("%Title")
 @onready var subtitle_label: Label = get_node("%Subtitle")
@@ -49,6 +48,7 @@ func open(new_building: Building) -> void:
 	GameManager.storage_panel.close()
 	GameManager.beacon_panel.close()
 	GameManager.network_panel.close()
+	GameManager.disk_workbench_panel.close()
 	shown_rows.clear()
 	_refresh()
 
@@ -96,34 +96,5 @@ func _make_row(row: Dictionary, index: int) -> HBoxContainer:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	line.add_child(label)
 	if row["Action"] != "":
-		line.add_child(_make_button(row["Action"], func() -> void: building.on_panel_row_action(index)))
+		line.add_child(PixelButton.make(row["Action"], func() -> void: building.on_panel_row_action(index)))
 	return line
-
-# Кнопка в стиле проекта: пиксельная подложка, надпись и прозрачная кнопка поверх
-func _make_button(text: String, action: Callable) -> NinePatchRect:
-	var background: NinePatchRect = NinePatchRect.new()
-	background.texture = BUTTON_TEXTURE
-	background.patch_margin_left = 4
-	background.patch_margin_top = 4
-	background.patch_margin_right = 4
-	background.patch_margin_bottom = 4
-	background.custom_minimum_size = Vector2(84, 28)
-	background.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var label: Label = Label.new()
-	label.text = text
-	label.label_settings = LABEL_SETTINGS
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.offset_top = -3
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	background.add_child(label)
-	var button: Button = Button.new()
-	button.flat = true
-	button.focus_mode = Control.FOCUS_NONE
-	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	button.pressed.connect(action)
-	button.mouse_entered.connect(func() -> void: background.self_modulate = Color(1.25, 1.25, 1.25))
-	button.mouse_exited.connect(func() -> void: background.self_modulate = Color.WHITE)
-	background.add_child(button)
-	return background

@@ -93,14 +93,17 @@ func _get_hover_content() -> Dictionary:
 	if slot:
 		var item: String = slot.name
 		if GameManager.storage_panel.is_open():
-			return {Title = item, Icon = Database.get_item_icon(item), Keys = [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"], ["Ctrl+Q", "stack"]]]}
+			return _get_item_content(item, [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"], ["Ctrl+Q", "stack"]]])
 		var keys: Array = [[["Drag", "throw"], ["Q", "drop"], ["Ctrl+Q", "drop stack"]]]
 		if Database.items[item]["Type"] == "Building":
 			keys.push_front([["LMB", "build"]])
-		return {Title = item, Icon = Database.get_item_icon(item), Keys = keys}
+		return _get_item_content(item, keys)
 	var stored_item: String = GameManager.storage_panel.get_hovered_item()
 	if stored_item != "":
-		return {Title = stored_item, Icon = Database.get_item_icon(stored_item), Keys = [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"]]]}
+		return _get_item_content(stored_item, [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"]]])
+	var bench: Dictionary = GameManager.disk_workbench_panel.get_hovered()
+	if not bench.is_empty():
+		return _get_item_content(bench["Item"], [[["LMB", bench["Action"]]]])
 
 	var buildings: Node2D = GameManager.buildings
 	if GameManager.is_mouse_over_ui() or buildings.build_item != "":
@@ -128,6 +131,13 @@ func _get_hover_content() -> Dictionary:
 			content["Body"] = "Health: %d / %d" % [ceili(health), roundi(max_health)]
 		return content
 	return {}
+
+# Предмет в инвентаре или окне. У дисков ниже названия — заполнение, фильтр и содержимое
+func _get_item_content(item: String, keys: Array) -> Dictionary:
+	var content: Dictionary = {Title = item, Icon = Database.get_item_icon(item), Keys = keys}
+	if GameManager.disks.is_disk(item):
+		content["Body"] = GameManager.disks.get_info(item)
+	return content
 
 func _get_plain_text(content: Dictionary) -> String:
 	var parts: PackedStringArray = [content["Title"]]

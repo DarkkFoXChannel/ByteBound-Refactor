@@ -1,13 +1,12 @@
 class_name DataNetwork
 extends RefCounted
 
-# Сеть данных как в AE2: хранилища сети — один общий склад,
+# Сеть данных как в AE2: ячейки хранилищ сети (ящики и диски в накопителях) — один общий склад,
 # машины сами берут из него сырьё и сдают туда продукцию
 
 # Узлы передают данные дальше (кабели, ядро), устройства только подключены
 var nodes: Array[Building] = []
 var endpoints: Array[Building] = []
-var storages: Array[Storage] = []
 # Сеть работает, пока хоть одно ядро получает энергию
 var is_online: bool = false
 
@@ -17,22 +16,26 @@ func update() -> void:
 		if node is NetworkCore and node.is_powered():
 			is_online = true
 
+# Диски вставляют и вынимают без перестройки сети, поэтому ячейки собираются каждый раз
+func get_cells() -> Array[StorageCell]:
+	var cells: Array[StorageCell] = []
+	for endpoint in endpoints:
+		cells.append_array(endpoint.get_storage_cells())
+	return cells
+
 func get_items() -> Dictionary:
 	var items: Dictionary = {}
 	if not is_online:
 		return items
-	for storage in storages:
-		for item in storage.contents:
-			items[item] = items.get(item, 0) + storage.contents[item]
+	for cell in get_cells():
+		for item in cell.contents:
+			items[item] = items.get(item, 0) + cell.contents[item]
 	return items
 
 func get_amount(item: String) -> int:
 	if not is_online:
 		return 0
-	var amount: int = 0
-	for storage in storages:
-		amount += storage.contents.get(item, 0)
-	return amount
+	return StorageCell.count_in(get_cells(), item)
 
 func has_items(items: Dictionary, multiplier: int = 1) -> bool:
 	for item in items:
@@ -43,36 +46,18 @@ func has_items(items: Dictionary, multiplier: int = 1) -> bool:
 func get_free_space(item: String) -> int:
 	if not is_online:
 		return 0
-	var space: int = 0
-	for storage in storages:
-		space += storage.get_free_space(item)
-	return space
+	return StorageCell.free_space_in(get_cells(), item)
 
-# Положить сколько влезет. Сначала туда, где такой предмет уже лежит
+# Положить сколько влезет (порядок ячеек — StorageCell.put_into: сначала по фильтрам)
 func put(item: String, amount: int) -> int:
 	if not is_online:
 		return 0
-	var left: int = amount
-	for prefer_same in [true, false]:
-		for storage in storages:
-			if left <= 0 or storage.contents.has(item) != prefer_same:
-				continue
-			var stored: int = mini(left, storage.get_free_space(item))
-			if stored > 0:
-				storage.add(item, stored)
-				left -= stored
-	return amount - left
+	return StorageCell.put_into(get_cells(), item, amount)
 
 func take(item: String, amount: int) -> int:
 	if not is_online:
 		return 0
-	var left: int = amount
-	for storage in storages:
-		var taken: int = mini(left, storage.contents.get(item, 0))
-		if taken > 0:
-			storage.remove(item, taken)
-			left -= taken
-	return amount - left
+	return StorageCell.take_from(get_cells(), item, amount)
 
 # ---------- автокрафт ----------
 
@@ -176,21 +161,21 @@ func _plan_recipe(recipe: String, crafts: int, plan: Dictionary, stock: Dictiona
 
 func get_total_amount() -> int:
 	var total: int = 0
-	for storage in storages:
-		total += storage.get_total_amount()
+	for cell in get_cells():
+		total += cell.get_total_amount()
 	return total
 
-# Типы считаются по ячейкам хранилищ: у каждого свой лимит типов
+# Типы считаются по ячейкам: у каждого ящика и диска свой лимит типов
 func get_summary() -> String:
 	if not is_online:
 		return "Network offline: needs a powered Network Core"
 	var types: int = 0
 	var max_types: int = 0
 	var capacity: int = 0
-	for storage in storages:
-		types += storage.contents.size()
-		max_types += storage.max_types
-		capacity += storage.capacity
+	for cell in get_cells():
+		types += cell.contents.size()
+		max_types += cell.max_types
+		capacity += cell.capacity
 	return "Storage: %d / %d types   %d / %d items" % [types, max_types, get_total_amount(), capacity]
 
 # Имя сети хранит ядро. Ядер может быть несколько — переименовываются все

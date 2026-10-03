@@ -17,17 +17,20 @@ var camera: Camera2D = null
 var beacon_panel: Control = null
 var list_panel: Control = null
 var network_panel: Control = null
+var disk_workbench_panel: Control = null
 # Перенос стопок мышью (UI/Inventory/item_transfer.gd)
 var item_transfer: Control = null
 var save_manager: Node = null
 var settings: Node = null
 # Размеры шрифта интерфейса под окно (Core/Managers/font_manager.gd)
 var fonts: Node = null
+# Диски сети со своим содержимым (Core/Managers/disk_manager.gd)
+var disks: Node = null
 # Курсор ушёл за окно (например, на второй монитор) — его последняя позиция ничего не значит
 var is_mouse_in_window: bool = true
 
 func _init() -> void:
-	# Сохранения, настройки и шрифты живут дочерними узлами, отдельные автозагрузки не нужны
+	# Сохранения, настройки, шрифты и диски живут дочерними узлами, отдельные автозагрузки не нужны
 	save_manager = preload("res://Core/Managers/save_manager.gd").new()
 	save_manager.name = "SaveManager"
 	add_child(save_manager)
@@ -37,6 +40,9 @@ func _init() -> void:
 	fonts = preload("res://Core/Managers/font_manager.gd").new()
 	fonts.name = "Fonts"
 	add_child(fonts)
+	disks = preload("res://Core/Managers/disk_manager.gd").new()
+	disks.name = "Disks"
+	add_child(disks)
 
 func _ready() -> void:
 	get_window().mouse_entered.connect(func() -> void: is_mouse_in_window = true)

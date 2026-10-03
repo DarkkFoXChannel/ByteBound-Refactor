@@ -2,7 +2,8 @@ extends Node
 
 # Одно сохранение: мир, игрок и постройки. Формат — текстовый Variant Godot (var_to_str)
 # 2 — провода под машинами (в версии 1 постройки подключались соседством)
-const SAVE_VERSION: int = 2
+# 3 — диски сети: накопитель хранит диски, а не предметы (старые накопители получают диски сами)
+const SAVE_VERSION: int = 3
 const AUTOSAVE_INTERVAL: float = 60.0
 
 var save_path: String = "user://savegame.sav"
@@ -33,6 +34,7 @@ func save_game() -> void:
 		Version = SAVE_VERSION,
 		World = GameManager.world.get_save_data(),
 		Buildings = GameManager.buildings.get_save_data(),
+		Disks = GameManager.disks.get_save_data(),
 		Player = {
 			Position = player.global_position,
 			Inventory = player.inventory.inventory_list,
@@ -50,13 +52,17 @@ func save_game() -> void:
 
 # false — сохранения нет или оно не читается, тогда мир создаётся заново
 func load_game() -> bool:
+	# Диски прошлого мира (New World перезапускает сцену, а менеджеры живут дальше)
+	GameManager.disks.clear()
 	if not has_save():
 		return false
 	var data = str_to_var(FileAccess.get_file_as_string(save_path))
-	if not data is Dictionary or not data.get("Version") in [1, SAVE_VERSION]:
+	if not data is Dictionary or not data.get("Version") in [1, 2, SAVE_VERSION]:
 		push_warning("Сохранение не подходит к этой версии игры, создаётся новый мир")
 		return false
 
+	# Диски первыми: предметы на земле, в постройках и в инвентаре ищутся по имени в Database
+	GameManager.disks.load_save_data(data.get("Disks", {}))
 	GameManager.world.load_save_data(data["World"])
 	GameManager.buildings.load_save_data(data["Buildings"], data["Version"] == 1)
 

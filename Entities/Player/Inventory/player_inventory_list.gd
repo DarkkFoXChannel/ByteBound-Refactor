@@ -16,6 +16,8 @@ func _ready() -> void:
 	EventBus.request_limits_labels_info.connect(_on_request_limits_labels_info)
 
 func _on_add_item_to_inventory(item: String, amount: int):
+	# Пустой диск без фильтра ложится в стопку обычных
+	item = GameManager.disks.normalize(item)
 	discovered_items[item] = true
 	if inventory_list.has(item):
 		inventory_list[item] += amount

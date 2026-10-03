@@ -62,6 +62,7 @@ func open(new_beacon: Beacon) -> void:
 	GameManager.storage_panel.close()
 	GameManager.list_panel.close()
 	GameManager.network_panel.close()
+	GameManager.disk_workbench_panel.close()
 	_refresh()
 
 func close() -> void:

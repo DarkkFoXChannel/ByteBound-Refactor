@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://Entities/Buildings/storage.gd" id="1_script"]
+[ext_resource type="Script" path="res://Entities/Buildings/storage_drive.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://Entities/Buildings/StorageDrive/Storage Drive.png" id="2_sprite"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
@@ -10,8 +10,6 @@ size = Vector2(26, 12)
 use_parent_material = true
 script = ExtResource("1_script")
 is_data_endpoint = true
-max_types = 24
-capacity = 2400
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 show_behind_parent = true

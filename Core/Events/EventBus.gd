@@ -28,6 +28,8 @@ signal beacon_opened(beacon: Node)
 signal network_core_opened(core: Node)
 # Окно-список постройки: хранилище шаблонов, вычислительное ядро
 signal list_panel_opened(building: Node)
+# Верстак дисков (UI/DiskWorkbench)
+signal disk_workbench_opened(workbench: Node)
 # Сети пересобраны (поставили или разобрали постройку): старые объекты сетей больше не годятся
 signal networks_rebuilt
 

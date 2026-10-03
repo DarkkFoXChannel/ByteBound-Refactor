@@ -395,8 +395,6 @@ func _rebuild_data_networks() -> void:
 			elif building and building.is_data_endpoint:
 				building.data_network = data_network
 				data_network.endpoints.append(building)
-				if building is Storage:
-					data_network.storages.append(building)
 			for direction in DIRECTIONS:
 				var next: Vector2i = current + direction
 				if not visited.has(next) and cables.has(next) and cables[next].is_data_node:

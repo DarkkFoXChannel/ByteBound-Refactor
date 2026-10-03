@@ -237,6 +237,38 @@ var items: Dictionary = {
 		Type = "Component",
 		Description = "Encode a recipe into it (Encode in a crafting menu linked to the network) for autocrafting.",
 	},
+	# Диски сети: склад — это они, накопитель только держит 4 штуки. Disk_Types и Disk_Items — лимиты,
+	# Disk_Color — наклейка в слоте накопителя. Диск с содержимым — отдельный предмет (disk_manager.gd)
+	"Data Disk 1K" = {
+		Icon_Path = ITEMS_PATH + "Disks/Data Disk 1K.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Disk",
+		Disk_Types = 8,
+		Disk_Items = 1024,
+		Disk_Color = Color("5f8fd9"),
+		Description = "Network storage: 8 item types, up to 1024 items. Put it into a Storage Drive. Carries its items when taken out.",
+	},
+	"Data Disk 4K" = {
+		Icon_Path = ITEMS_PATH + "Disks/Data Disk 4K.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Disk",
+		Disk_Types = 8,
+		Disk_Items = 4096,
+		Disk_Color = Color("b07ae0"),
+		Description = "Network storage: 8 item types, up to 4096 items. Put it into a Storage Drive. Carries its items when taken out.",
+	},
+	"Data Tape 16K" = {
+		Icon_Path = ITEMS_PATH + "Disks/Data Tape 16K.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Disk",
+		Disk_Types = 4,
+		Disk_Items = 16384,
+		Disk_Color = Color("c98a4a"),
+		Description = "Bulk storage: only 4 item types, but up to 16384 items. Set a filter on a Disk Workbench to keep ores on it.",
+	},
 	"Servo" = {
 		Icon_Path = ITEMS_PATH + "Components/Servo.png",
 		Is_Fuel = false,
@@ -435,7 +467,15 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "StorageDrive/storage_drive.tscn",
-		Description = "Network storage: 24 item types, up to 2400 items.",
+		Description = "Holds 4 storage disks: the disks are the network storage. F - insert and take out disks.",
+	},
+	"Disk Workbench" = {
+		Icon_Path = BUILDINGS_PATH + "DiskWorkbench/Disk Workbench.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "DiskWorkbench/disk_workbench.tscn",
+		Description = "Set a disk filter: the disk then takes only those items. Sees the items of its network. F - open.",
 	},
 	"Pattern Provider" = {
 		Icon_Path = BUILDINGS_PATH + "PatternProvider/Pattern Provider.png",
@@ -558,6 +598,22 @@ var craftings: Dictionary = {
 	"Storage Drive" = {
 		Station = "Hand",
 		Ingredients = {"Steel Ingot": 4, "Processor": 1, "Iron Gear": 2},
+	},
+	"Data Disk 1K" = {
+		Station = "Hand",
+		Ingredients = {"Steel Ingot": 1, "Circuit": 2, "Glass": 1},
+	},
+	"Data Disk 4K" = {
+		Station = "Hand",
+		Ingredients = {"Steel Ingot": 2, "Processor": 1, "Gold Ingot": 2, "Glass": 1},
+	},
+	"Data Tape 16K" = {
+		Station = "Hand",
+		Ingredients = {"Steel Ingot": 2, "Processor": 1, "Copper Wire": 8, "Iron Gear": 2},
+	},
+	"Disk Workbench" = {
+		Station = "Hand",
+		Ingredients = {"Steel Ingot": 3, "Processor": 1, "Glass": 2, "Iron Gear": 2},
 	},
 	"Network Terminal" = {
 		Station = "Hand",
