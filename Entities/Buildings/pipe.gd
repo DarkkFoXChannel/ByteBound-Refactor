@@ -45,13 +45,13 @@ func _draw() -> void:
 func _get_arm_rect(direction: Vector2i, half_width: float) -> Rect2:
 	match direction:
 		Vector2i.UP:
-			return Rect2(-half_width, -16.0, half_width * 2.0, 16.0)
+			return Rect2(-half_width, -8.0, half_width * 2.0, 8.0)
 		Vector2i.DOWN:
-			return Rect2(-half_width, 0.0, half_width * 2.0, 16.0)
+			return Rect2(-half_width, 0.0, half_width * 2.0, 8.0)
 		Vector2i.LEFT:
-			return Rect2(-16.0, -half_width, 16.0, half_width * 2.0)
+			return Rect2(-8.0, -half_width, 8.0, half_width * 2.0)
 		_:
-			return Rect2(0.0, -half_width, 16.0, half_width * 2.0)
+			return Rect2(0.0, -half_width, 8.0, half_width * 2.0)
 
 func _get_fluid_color() -> Color:
 	if fluid_network == null:

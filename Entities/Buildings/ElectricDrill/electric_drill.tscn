@@ -1,8 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Entities/Buildings/drill.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://Entities/Buildings/ElectricDrill/Electric Drill.png" id="2_sprite"]
-[ext_resource type="Texture2D" path="res://Entities/Objects/Resources/Resource_Objects_TileSet.png" id="3_tiles"]
+[ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Structures & Machines/Miner_Machine_1.png" id="2_sprite"]
+[ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Structures & Machines/Miner_Machine_1_Mining.png" id="4_work"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(26, 12)
@@ -13,20 +13,19 @@ script = ExtResource("1_script")
 is_data_endpoint = true
 is_power_node = true
 power_use = 20.0
-led_position = Vector2(7, -9)
+led_position = Vector2(10, -8)
+work_sheet = ExtResource("4_work")
+work_frames = 4
 
-[node name="Deposit" type="Sprite2D" parent="."]
+[node name="Deposit" type="Node2D" parent="."]
 show_behind_parent = true
 use_parent_material = true
-texture = ExtResource("3_tiles")
-region_enabled = true
-region_rect = Rect2(0, 64, 32, 32)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 show_behind_parent = true
 use_parent_material = true
 texture = ExtResource("2_sprite")
-hframes = 3
+offset = Vector2(0, -8)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, 6)

@@ -10,7 +10,8 @@ const BADGE_BACKGROUND: Color = Color(0.075, 0.075, 0.15, 0.85)
 const OUTLINE: Color = Color("131327")
 # Шрифт и размер — как у обычного текста интерфейса (UI/Theme/text.tres)
 const TEXT_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
-const PLAYER_ICON: Texture2D = preload("res://Entities/Player/Art/Player.png")
+# Игрок на карте — первый кадр персонажа пака лицом вниз
+const PLAYER_SHEET: Texture2D = preload("res://Tiny Factory/Assets/Character/Character_Idle_Spritesheet.png")
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,12 +44,12 @@ func _draw() -> void:
 		placed.append(edge_pos)
 		_draw_arrow(edge_pos, direction, beacon.get_color())
 		_draw_badge(edge_pos, beacon)
-		var distance: int = roundi(player_pos.distance_to(beacon.global_position) / 32.0)
+		var distance: int = roundi(player_pos.distance_to(beacon.global_position) / 16.0)
 		_draw_text(edge_pos + Vector2(0, BADGE_SIZE / 2.0 + 14.0), str(distance))
 
 	if is_map_view:
 		var player_screen_pos: Vector2 = canvas_transform * player_pos
-		draw_texture_rect(PLAYER_ICON, Rect2(player_screen_pos - Vector2(16, 20), Vector2(32, 32)), false)
+		draw_texture_rect_region(PLAYER_SHEET, Rect2(player_screen_pos - Vector2(16, 20), Vector2(32, 32)), Rect2(0, 0, 32, 32))
 
 func _clamp_to_edge(center: Vector2, target: Vector2, rect: Rect2) -> Vector2:
 	var offset: Vector2 = target - center

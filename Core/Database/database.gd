@@ -12,14 +12,14 @@ var objects: Dictionary = {
 		Drop_Amount = [1, 30],
 		Bonus_Drop = "Sapling",
 		Bonus_Amount = [0, 2],
-		Atlas_Coords = [Vector2i(0, 0), Vector2i(0, 1)],
+		Atlas_Coords = [Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(5, 0)],
 	},
 	"Rock" = {
 		Icon_Path = null,
 		Health = 5,
 		Drop = "Stone",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(0, 2), Vector2i(0, 3)],
+		Atlas_Coords = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
 		Drillable = true,
 	},
 	"Coal Ore" = {
@@ -27,7 +27,7 @@ var objects: Dictionary = {
 		Health = 7,
 		Drop = "Coal",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(1, 2), Vector2i(1, 3)],
+		Atlas_Coords = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
 		Drillable = true,
 	},
 	"Copper Ore" = {
@@ -35,7 +35,7 @@ var objects: Dictionary = {
 		Health = 7,
 		Drop = "Raw Copper",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(2, 2), Vector2i(2, 3)],
+		Atlas_Coords = [Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), Vector2i(2, 4)],
 		Drillable = true,
 	},
 	"Tin Ore" = {
@@ -43,7 +43,7 @@ var objects: Dictionary = {
 		Health = 7,
 		Drop = "Raw Tin",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(3, 2), Vector2i(3, 3)],
+		Atlas_Coords = [Vector2i(1, 4)],
 		Drillable = true,
 	},
 	"Iron Ore" = {
@@ -51,7 +51,7 @@ var objects: Dictionary = {
 		Health = 9,
 		Drop = "Raw Iron",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(4, 2), Vector2i(4, 3)],
+		Atlas_Coords = [Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)],
 		Drillable = true,
 	},
 	"Gold Ore" = {
@@ -59,7 +59,7 @@ var objects: Dictionary = {
 		Health = 11,
 		Drop = "Raw Gold",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(5, 2), Vector2i(5, 3)],
+		Atlas_Coords = [Vector2i(0, 4)],
 		Drillable = true,
 	},
 }
@@ -151,7 +151,7 @@ var items: Dictionary = {
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Material",
-		Description = "Conducts power. Used for wires.",
+		Description = "Smelted copper. Drawn into wire for circuits, coils and data cables.",
 	},
 	"Tin Ingot" = {
 		Icon_Path = ITEMS_PATH + "Ingots/Tin Ingot.png",
@@ -269,13 +269,6 @@ var items: Dictionary = {
 		Disk_Color = Color("c98a4a"),
 		Description = "Bulk storage: only 4 item types, but up to 16384 items. Set a filter on a Disk Workbench to keep ores on it.",
 	},
-	"Servo" = {
-		Icon_Path = ITEMS_PATH + "Components/Servo.png",
-		Is_Fuel = false,
-		Stacksize = 100,
-		Type = "Component",
-		Description = "Machine upgrade: moves items to and from neighbouring machines and crates. Set up the sides in the machine menu.",
-	},
 	"Motor" = {
 		Icon_Path = ITEMS_PATH + "Components/Motor.png",
 		Is_Fuel = false,
@@ -296,6 +289,26 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Component",
 		Description = "Stone furnace upgrade: blows air into the fire, +50% speed per bellows, up to 2.",
+	},
+	"Conveyor Belt" = {
+		Icon_Path = BUILDINGS_PATH + "Conveyor/Conveyor Belt Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "Conveyor/conveyor.tscn",
+		Walkable = true,
+		Conveyor = true,
+		Directional = true,
+		Description = "Carries items. R - turn, hold LMB to lay a line: it turns by itself. A belt pointing into a machine or crate feeds it, a belt leading away from a machine takes its products.",
+	},
+	"Robot Arm" = {
+		Icon_Path = BUILDINGS_PATH + "RobotArm/Robot Arm Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "RobotArm/robot_arm.tscn",
+		Directional = true,
+		Description = "Takes an item from behind and puts it in front - only what the target can use. Unloads crates, feeds machines from any side. R - turn, F - keep amount. 5 W while moving.",
 	},
 	"Pipe" = {
 		Icon_Path = BUILDINGS_PATH + "Pipe/Pipe Icon.png",
@@ -330,7 +343,7 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "SteamTurbine/steam_turbine.tscn",
-		Description = "Turns steam from its pipe into up to 120 W for the cable under it. One boiler feeds one turbine.",
+		Description = "Turns steam from its pipe into up to 120 W for the power grid. One boiler feeds one turbine.",
 	},
 	"Backpack" = {
 		Icon_Path = ITEMS_PATH + "Equipment/Backpack/Backpack.png",
@@ -381,17 +394,7 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "BurnerGenerator/burner_generator.tscn",
-		Description = "Burns wood or coal. Gives up to 40 W to connected machines.",
-	},
-	"Copper Cable" = {
-		Icon_Path = BUILDINGS_PATH + "CopperCable/Copper Cable Icon.png",
-		Is_Fuel = false,
-		Stacksize = 100,
-		Type = "Building",
-		Scene = BUILDINGS_PATH + "CopperCable/copper_cable.tscn",
-		Walkable = true,
-		Cable = 1,
-		Description = "Carries power. Lay it under generators and machines to connect them.",
+		Description = "Burns wood or coal. Gives up to 40 W to the power grid: every machine gets it, no wires needed.",
 	},
 	"Crusher" = {
 		Icon_Path = BUILDINGS_PATH + "Crusher/Crusher Icon.png",
@@ -436,7 +439,7 @@ var items: Dictionary = {
 		Description = "Stores 6 kJ of spare power and gives it back when generators fall short.",
 	},
 	"Solar Panel" = {
-		Icon_Path = BUILDINGS_PATH + "SolarPanel/Solar Panel.png",
+		Icon_Path = BUILDINGS_PATH + "SolarPanel/Solar Panel Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Building",
@@ -451,7 +454,7 @@ var items: Dictionary = {
 		Scene = BUILDINGS_PATH + "DataCable/data_cable.tscn",
 		Walkable = true,
 		Cable = 2,
-		Description = "Fiber cable: carries power and data. Lay it under machines and storage to link them into a network.",
+		Description = "Fiber cable: carries data. Lay it under machines and storage to link them into a network.",
 	},
 	"Network Core" = {
 		Icon_Path = BUILDINGS_PATH + "NetworkCore/Network Core Icon.png",
@@ -507,8 +510,8 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "WirelessAccessPoint/wireless_access_point.tscn",
-		Range = 16,
-		Description = "Antenna for the Network Link. Covers 16 cells around it. Needs a data cable under it.",
+		Range = 32,
+		Description = "Antenna for the Network Link. Covers 32 cells around it. Needs a data cable under it.",
 	},
 	"Network Terminal" = {
 		Icon_Path = BUILDINGS_PATH + "NetworkTerminal/Network Terminal Icon.png",
@@ -543,11 +546,6 @@ var craftings: Dictionary = {
 	"Copper Wire" = {
 		Station = "Hand",
 		Ingredients = {"Copper Ingot": 1},
-		Amount = 2,
-	},
-	"Copper Cable" = {
-		Station = "Hand",
-		Ingredients = {"Copper Wire": 1},
 		Amount = 2,
 	},
 	"Iron Gear" = {
@@ -588,7 +586,7 @@ var craftings: Dictionary = {
 	},
 	"Data Cable" = {
 		Station = "Hand",
-		Ingredients = {"Copper Cable": 2, "Glass": 1},
+		Ingredients = {"Copper Wire": 2, "Glass": 1},
 		Amount = 4,
 	},
 	"Network Core" = {
@@ -627,10 +625,6 @@ var craftings: Dictionary = {
 		Station = "Hand",
 		Ingredients = {"Glass": 1, "Copper Wire": 2},
 	},
-	"Servo" = {
-		Station = "Hand",
-		Ingredients = {"Bronze Ingot": 2, "Iron Gear": 2, "Copper Wire": 2},
-	},
 	"Motor" = {
 		Station = "Hand",
 		Ingredients = {"Copper Wire": 4, "Iron Ingot": 2, "Iron Gear": 1},
@@ -642,6 +636,15 @@ var craftings: Dictionary = {
 	"Bellows" = {
 		Station = "Hand",
 		Ingredients = {"Wood": 6, "Iron Ingot": 1},
+	},
+	"Conveyor Belt" = {
+		Station = "Hand",
+		Ingredients = {"Iron Ingot": 1, "Iron Gear": 1},
+		Amount = 4,
+	},
+	"Robot Arm" = {
+		Station = "Hand",
+		Ingredients = {"Iron Ingot": 1, "Iron Gear": 2, "Copper Wire": 2},
 	},
 	"Pipe" = {
 		Station = "Hand",
@@ -876,13 +879,8 @@ var craftings: Dictionary = {
 
 # Улучшения машин: предмет ставится в машину из её меню и возвращается при разборке.
 # Machines — каким постройкам подходит, Max — сколько штук, Speed и Power — прибавка
-# скорости и потребления за штуку, Sides — открывает настройку сторон (вход и выход к соседям)
+# скорости и потребления за штуку
 var upgrades: Dictionary = {
-	"Servo" = {
-		Machines = ["Stone Furnace", "Burner Generator", "Boiler", "Crusher", "Electric Drill", "Electric Furnace", "Assembler"],
-		Max = 1,
-		Sides = true,
-	},
 	"Motor" = {
 		Machines = ["Crusher", "Electric Drill", "Assembler"],
 		Max = 2,
@@ -913,6 +911,14 @@ func get_upgrades_for(machine_item: String) -> Array[String]:
 # освобождается раньше, чем кадр отрисуется, и рисуется белым квадратом
 var icon_cache: Dictionary[String, Texture2D] = {}
 
+# Сколько клеток занимает постройка: Size, а без него лента, рука, провод, труба и саженец —
+# одну клетку, остальные постройки — 2x2 (их картинки рисовались под клетку 32)
+func get_building_size(item: String) -> Vector2i:
+	var data: Dictionary = items[item]
+	if data.has("Size"):
+		return data["Size"]
+	return Vector2i.ONE if data.get("Walkable", false) or data.get("Directional", false) else Vector2i(2, 2)
+
 func get_item_icon(item: String) -> Texture2D:
 	if not icon_cache.has(item):
 		var icon_path = items.get(item, {}).get("Icon_Path")
@@ -921,6 +927,20 @@ func get_item_icon(item: String) -> Texture2D:
 		else:
 			icon_cache[item] = load(PLACEHOLDER_ICON)
 	return icon_cache[item]
+
+# Предметы из сохранения без тех, которых больше нет в игре (медный провод, Servo)
+func known_items(saved: Dictionary) -> Dictionary:
+	var result: Dictionary = {}
+	for item in saved:
+		if items.has(item):
+			result[item] = saved[item]
+	return result
+
+func station_makes_items(station: String) -> bool:
+	for recipe in craftings:
+		if craftings[recipe]["Station"] == station and get_recipe_result(recipe) != "":
+			return true
+	return false
 
 func get_recipe_result(recipe: String) -> String:
 	return craftings[recipe].get("Result", recipe)

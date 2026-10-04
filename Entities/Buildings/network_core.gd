@@ -10,13 +10,14 @@ func _ready() -> void:
 	if network_name != "":
 		return
 	# Второе ядро на готовой сети берёт её имя
-	var cable: Cable = GameManager.buildings.get_cable(cell)
-	if cable and cable.data_network and cable.data_network.get_network_name() != "":
-		network_name = cable.data_network.get_network_name()
-		return
+	for area_cell in get_cells():
+		var cable: Cable = GameManager.buildings.get_cable(area_cell)
+		if cable and cable.data_network and cable.data_network.get_network_name() != "":
+			network_name = cable.data_network.get_network_name()
+			return
 	# Новая сеть (и ядро из старого сохранения) — первое свободное имя «Network N»
 	var taken: Array[String] = []
-	for building in GameManager.buildings.buildings.values():
+	for building in GameManager.buildings.get_placed_buildings():
 		if building is NetworkCore and building != self:
 			taken.append(building.network_name)
 	var number: int = 1

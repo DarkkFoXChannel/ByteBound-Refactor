@@ -5,6 +5,10 @@ const GHOST_OK: Color = Color(0.6, 1.0, 0.6, 0.75)
 const GHOST_BLOCKED: Color = Color(1.0, 0.35, 0.35, 0.6)
 const RANGE_COLOR: Color = Color(0.3, 0.9, 0.95, 0.85)
 const REACH_COLOR: Color = Color(1.0, 1.0, 1.0, 0.45)
+# Метки руки: синий — импорт (откуда берёт), оранжевый — экспорт (куда кладёт)
+const TAKE_COLOR: Color = Color("4aa8ff")
+const PUT_COLOR: Color = Color("ff9a3c")
+const MARK_OUTLINE: Color = Color("2a1f3d")
 
 @onready var terrain: TileMapLayer = get_node("../Terrain")
 @onready var gather_layer: TileMapLayer = get_node("../GatherableLayer")
@@ -16,6 +20,7 @@ var buildings: Dictionary[Vector2i, Building] = {}
 var cables: Dictionary[Vector2i, Cable] = {}
 var pipes: Dictionary[Vector2i, Pipe] = {}
 var pipes_layer: Node2D = null
+var conveyors_layer: Node2D = null
 var networks: Array[PowerNetwork] = []
 var data_networks: Array[DataNetwork] = []
 var fluid_networks: Array[FluidNetwork] = []
@@ -23,27 +28,53 @@ var fluid_networks: Array[FluidNetwork] = []
 var build_item: String = ""
 var is_dragging: bool = false
 var last_placed_cell: Vector2i = Vector2i.MAX
+# Куда смотрит новый конвейер (R)
+var build_direction: Vector2i = Vector2i.RIGHT
+# Метки руки рисуются отдельным слоем поверх построек: у призрака и у руки под курсором
+var marks_layer: Node2D = null
+var hovered_arm: RobotArm = null
+# Как выглядит призрак постройки: [картинка, смещение] — по предмету
+var ghost_looks: Dictionary = {}
 
 func _ready() -> void:
 	GameManager.buildings = self
 	EventBus.build_mode_requested.connect(set_build_item)
 	ghost.visible = false
-	# Трубы лежат под проводами
+	marks_layer = Node2D.new()
+	marks_layer.name = "Marks"
+	marks_layer.z_index = 10
+	marks_layer.use_parent_material = true
+	add_child(marks_layer)
+	marks_layer.draw.connect(_draw_marks)
+	# Трубы лежат под проводами, конвейеры — над ними, но под машинами
 	pipes_layer = Node2D.new()
 	pipes_layer.name = "Pipes"
 	pipes_layer.use_parent_material = true
-	get_parent().add_child.call_deferred(pipes_layer)
-	get_parent().move_child.call_deferred(pipes_layer, cables_layer.get_index())
+	conveyors_layer = Node2D.new()
+	conveyors_layer.name = "Conveyors"
+	conveyors_layer.use_parent_material = true
+	_add_layers.call_deferred()
+
+func _add_layers() -> void:
+	get_parent().add_child(pipes_layer)
+	get_parent().move_child(pipes_layer, cables_layer.get_index())
+	get_parent().add_child(conveyors_layer)
+	get_parent().move_child(conveyors_layer, cables_layer.get_index() + 1)
 
 func _process(_delta: float) -> void:
+	hovered_arm = null
+	if build_item == "" and GameManager.is_mouse_over_world():
+		hovered_arm = buildings.get(get_mouse_cell()) as RobotArm
+	marks_layer.queue_redraw()
 	if build_item == "":
 		return
 	queue_redraw()
 	ghost.visible = GameManager.is_mouse_over_world()
-	var cell: Vector2i = get_mouse_cell()
+	var cell: Vector2i = get_build_cell()
 	var can_build: bool = can_place(build_item, cell)
-	ghost.position = terrain.map_to_local(cell)
+	ghost.position = get_center(cell, Database.get_building_size(build_item))
 	ghost.modulate = GHOST_OK if can_build else GHOST_BLOCKED
+	_update_ghost_look()
 
 	# Зажатая ЛКМ тянет постройку за курсором — удобно для проводов
 	if is_dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -63,9 +94,44 @@ func _draw() -> void:
 		return
 	var radius: float = Database.items[build_item]["Range"] * float(terrain.tile_set.tile_size.x)
 	_draw_dotted_circle(ghost.position, radius)
-	for building in buildings.values():
+	for building in get_placed_buildings():
 		if building.item_name == build_item:
 			_draw_dotted_circle(building.position, radius)
+
+func _draw_marks() -> void:
+	if build_item != "":
+		if ghost.visible and is_arm_item(build_item):
+			_draw_arm_marks(get_mouse_cell(), build_direction)
+	elif is_instance_valid(hovered_arm):
+		_draw_arm_marks(hovered_arm.cell, hovered_arm.direction)
+
+# Уголки на клетках источника и цели и стрелки на стыках: откуда рука берёт и куда кладёт
+func _draw_arm_marks(cell: Vector2i, direction: Vector2i) -> void:
+	_draw_corners(cell - direction, TAKE_COLOR)
+	_draw_corners(cell + direction, PUT_COLOR)
+	var center: Vector2 = terrain.map_to_local(cell)
+	_draw_arrow(center - Vector2(direction) * 8.0, direction, TAKE_COLOR)
+	_draw_arrow(center + Vector2(direction) * 8.0, direction, PUT_COLOR)
+
+func _draw_corners(cell: Vector2i, color: Color) -> void:
+	var center: Vector2 = terrain.map_to_local(cell)
+	var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for shade in [MARK_OUTLINE, color]:
+		var grow: float = 1.0 if shade == MARK_OUTLINE else 0.0
+		for corner in corners:
+			var tip: Vector2 = center + corner * 7.0
+			marks_layer.draw_rect(Rect2(tip, -corner * Vector2(4, 1)).abs().grow(grow), shade)
+			marks_layer.draw_rect(Rect2(tip, -corner * Vector2(1, 4)).abs().grow(grow), shade)
+
+# Треугольная стрелка остриём по направлению, с обводкой. Середина клетки — между пикселями,
+# поэтому высота стрелки чётная, а остриё в два пикселя: иначе она съезжает на полпикселя вбок
+func _draw_arrow(at: Vector2, direction: Vector2i, color: Color) -> void:
+	marks_layer.draw_set_transform(at, Vector2(direction).angle())
+	for column in 4:
+		marks_layer.draw_rect(Rect2(column - 3, column - 4, 1, 8 - column * 2), MARK_OUTLINE)
+	for column in 2:
+		marks_layer.draw_rect(Rect2(column - 2, column - 2, 1, 4 - column * 2), color)
+	marks_layer.draw_set_transform(Vector2.ZERO)
 
 func _draw_dotted_rect(rect: Rect2) -> void:
 	var corners: Array[Vector2] = [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
@@ -92,13 +158,19 @@ func _physics_process(delta: float) -> void:
 		fluid_network.update(delta)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+		_rotate()
+		get_viewport().set_input_as_handled()
+		return
 	if build_item == "":
 		return
 	var is_click: bool = event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]
 	if is_click:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			is_dragging = true
-			var cell: Vector2i = get_mouse_cell()
+			# Новая протяжка: прошлый конвейер не поворачивается к этому
+			last_placed_cell = Vector2i.MAX
+			var cell: Vector2i = get_build_cell()
 			if can_place(build_item, cell):
 				place(build_item, cell)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -108,19 +180,71 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_build_item("")
 		get_viewport().set_input_as_handled()
 
+# R: повернуть ленту или руку — призрак в режиме стройки или постройку под курсором
+func _rotate() -> void:
+	if build_item != "":
+		if is_directional_item(build_item):
+			build_direction = Vector2i(-build_direction.y, build_direction.x)
+		return
+	var cell: Vector2i = get_mouse_cell()
+	if not GameManager.is_mouse_over_world() or not GameManager.is_in_reach(terrain.map_to_local(cell)):
+		return
+	var building: Building = buildings.get(cell)
+	if building and building.has_method("rotate_clockwise"):
+		building.call("rotate_clockwise")
+
+# Призрак — картинка самой постройки: у ленты и руки своя на каждое направление, у постройки
+# с одной картинкой (спрайты пака) — её спрайт, стоящий на клетке, у остальных — иконка
+func _update_ghost_look() -> void:
+	var look: Array = []
+	if is_conveyor_item(build_item):
+		look = [Conveyor.get_ghost_texture(build_direction), Vector2.ZERO]
+	elif is_arm_item(build_item):
+		look = [RobotArm.get_ghost_texture(build_direction), Vector2.ZERO]
+	else:
+		look = _get_scene_look(build_item)
+	ghost.texture = look[0]
+	ghost.offset = look[1]
+
+func _get_scene_look(item: String) -> Array:
+	if not ghost_looks.has(item):
+		ghost_looks[item] = [Database.get_item_icon(item), Vector2.ZERO]
+		var building: Node = load(Database.items[item]["Scene"]).instantiate()
+		var sprite: Sprite2D = building.get_node_or_null("Sprite2D") as Sprite2D
+		if sprite and sprite.texture and sprite.hframes * sprite.vframes == 1 and not sprite.region_enabled:
+			ghost_looks[item] = [sprite.texture, sprite.offset]
+		building.free()
+	return ghost_looks[item]
+
 func set_build_item(item: String) -> void:
 	build_item = item
 	is_dragging = false
 	last_placed_cell = Vector2i.MAX
 	ghost.visible = item != ""
 	if item != "":
-		ghost.texture = Database.get_item_icon(item)
+		_update_ghost_look()
 	_update_cable_overlay()
 	queue_redraw()
 	EventBus.build_mode_changed.emit(item)
 
 func get_mouse_cell() -> Vector2i:
 	return terrain.local_to_map(terrain.get_local_mouse_position())
+
+# Левая верхняя клетка новой постройки: курсор у её середины (у 2x2 — в углу между клетками)
+func get_build_cell() -> Vector2i:
+	var half: Vector2 = Vector2(Database.get_building_size(build_item) - Vector2i.ONE) * terrain.tile_set.tile_size.x / 2.0
+	return terrain.local_to_map(terrain.get_local_mouse_position() - half)
+
+func get_center(cell: Vector2i, size: Vector2i) -> Vector2:
+	return terrain.map_to_local(cell) + Vector2(size - Vector2i.ONE) * terrain.tile_set.tile_size.x / 2.0
+
+# Каждая постройка один раз (в buildings она записана во всех своих клетках)
+func get_placed_buildings() -> Array[Building]:
+	var result: Array[Building] = []
+	for cell in buildings:
+		if buildings[cell].cell == cell:
+			result.append(buildings[cell])
+	return result
 
 # Верхняя постройка клетки, а если её нет — провод, потом труба
 func get_building(cell: Vector2i) -> Building:
@@ -139,6 +263,16 @@ func get_pipe(cell: Vector2i) -> Pipe:
 func is_cable_item(item: String) -> bool:
 	return Database.items[item].has("Cable")
 
+func is_conveyor_item(item: String) -> bool:
+	return Database.items[item].get("Conveyor", false)
+
+# Ставится в направлении build_direction и поворачивается на R: лента, рука
+func is_directional_item(item: String) -> bool:
+	return Database.items[item].get("Directional", false)
+
+func is_arm_item(item: String) -> bool:
+	return is_directional_item(item) and not is_conveyor_item(item)
+
 func is_pipe_item(item: String) -> bool:
 	return Database.items[item].get("Pipe", false)
 
@@ -150,7 +284,7 @@ func is_holding_pipe() -> bool:
 
 func get_beacons() -> Array[Beacon]:
 	var beacons: Array[Beacon] = []
-	for building in buildings.values():
+	for building in get_placed_buildings():
 		var beacon: Beacon = building as Beacon
 		if beacon:
 			beacons.append(beacon)
@@ -161,7 +295,7 @@ func get_linked_access_point() -> WirelessAccessPoint:
 	var player: CharacterBody2D = GameManager.player
 	if not player.equipment.is_equipped("Network Link"):
 		return null
-	for building in buildings.values():
+	for building in get_placed_buildings():
 		var access_point: WirelessAccessPoint = building as WirelessAccessPoint
 		if access_point and access_point.is_data_online() and access_point.is_in_range(player.global_position):
 			return access_point
@@ -172,7 +306,7 @@ func get_crafting_network() -> DataNetwork:
 	var access_point: WirelessAccessPoint = get_linked_access_point()
 	if access_point:
 		return access_point.data_network
-	for building in buildings.values():
+	for building in get_placed_buildings():
 		var terminal: NetworkTerminal = building as NetworkTerminal
 		if terminal and terminal.is_data_online() and GameManager.is_in_reach(terminal.global_position):
 			return terminal.data_network
@@ -180,8 +314,13 @@ func get_crafting_network() -> DataNetwork:
 
 # is_drag — протяжка: заменяет только провод уровнем ниже, чтобы не перерезать дата-линии медью
 func can_place(item: String, cell: Vector2i, is_drag: bool = false) -> bool:
-	if not GameManager.is_in_reach(terrain.map_to_local(cell)):
+	var size: Vector2i = Database.get_building_size(item)
+	if not GameManager.is_in_reach(get_center(cell, size)):
 		return false
+	var area: Array[Vector2i] = []
+	for y in size.y:
+		for x in size.x:
+			area.append(cell + Vector2i(x, y))
 	if is_cable_item(item):
 		var old_cable: Cable = cables.get(cell)
 		if old_cable:
@@ -190,40 +329,55 @@ func can_place(item: String, cell: Vector2i, is_drag: bool = false) -> bool:
 			if old_level == new_level or (is_drag and new_level < old_level):
 				return false
 			return GameManager.player.inventory.can_exchange({item: 1}, {old_cable.item_name: 1})
-		# Под машину провод можно, под саженец — нет
+		# Под машину и конвейер провод можно, под саженец — нет
 		if buildings.has(cell):
-			return not Database.items[buildings[cell].item_name].get("Walkable", false)
+			return not _is_sapling_like(buildings[cell].item_name)
 	elif is_pipe_item(item):
 		if pipes.has(cell):
 			return false
 		if buildings.has(cell):
-			return not Database.items[buildings[cell].item_name].get("Walkable", false)
-	# Машина на провод или трубу — можно (дальше обычные проверки), саженец — нет
-	elif buildings.has(cell) or ((cables.has(cell) or pipes.has(cell)) and Database.items[item].get("Walkable", false)):
-		return false
-	var tile_data: TileData = terrain.get_cell_tile_data(cell)
-	if tile_data == null or tile_data.terrain != 0:
-		return false
+			return not _is_sapling_like(buildings[cell].item_name)
+	else:
+		# Машина и конвейер на провод или трубу — можно (дальше обычные проверки), саженец — нет
+		for area_cell in area:
+			if buildings.has(area_cell) or ((cables.has(area_cell) or pipes.has(area_cell)) and _is_sapling_like(item)):
+				return false
+	var objects: Array[String] = []
+	for area_cell in area:
+		if not get_parent().is_land(area_cell):
+			return false
+		if get_parent().get_object_at(area_cell) != "":
+			objects.append(get_parent().get_object_at(area_cell))
 
 	var item_data: Dictionary = Database.items[item]
-	var object: String = get_parent().get_object_at(cell)
+	# Бур — на руду или камень: под ним хоть одна такая плитка и ничего другого
 	if item_data.get("Place_On", "") == "Deposit":
-		return object != "" and Database.objects[object].get("Drillable", false)
-	if object != "":
+		if objects.is_empty():
+			return false
+		for object in objects:
+			if not Database.objects[object].get("Drillable", false):
+				return false
+	elif not objects.is_empty():
 		return false
 	# Насос — только на берегу: рядом должна быть вода
-	if item_data.get("Place_On", "") == "Shore" and not _is_shore(cell):
+	if item_data.get("Place_On", "") == "Shore" and not _is_shore(cell, size):
 		return false
-	return item_data.get("Walkable", false) or not _is_player_in_cell(cell)
+	return item_data.get("Walkable", false) or not _is_player_in_area(cell, size)
 
-func _is_shore(cell: Vector2i) -> bool:
-	for direction in DIRECTIONS:
-		if not get_parent().is_land(cell + direction):
-			return true
+# По ней ходят, и провод с ней клетку не делит (саженец). Конвейер — не такой: под него кладут провод
+func _is_sapling_like(item: String) -> bool:
+	return Database.items[item].get("Walkable", false) and not is_conveyor_item(item)
+
+func _is_shore(cell: Vector2i, size: Vector2i = Vector2i.ONE) -> bool:
+	for y in range(-1, size.y + 1):
+		for x in range(-1, size.x + 1):
+			if not get_parent().is_land(cell + Vector2i(x, y)):
+				return true
 	return false
 
-func _is_player_in_cell(cell: Vector2i) -> bool:
-	var cell_rect: Rect2 = Rect2(terrain.map_to_local(cell) - Vector2(16.0, 16.0), Vector2(32.0, 32.0))
+func _is_player_in_area(cell: Vector2i, size: Vector2i) -> bool:
+	var tile_size: Vector2 = Vector2(terrain.tile_set.tile_size)
+	var cell_rect: Rect2 = Rect2(terrain.map_to_local(cell) - tile_size / 2.0, Vector2(size) * tile_size)
 	# Ноги игрока — капсула коллизии из player.tscn
 	var feet_rect: Rect2 = Rect2(GameManager.player.global_position - Vector2(4.0, 0.0), Vector2(8.0, 8.0))
 	return cell_rect.intersects(feet_rect)
@@ -232,7 +386,8 @@ func create_building(item: String, cell: Vector2i) -> Building:
 	var building: Building = load(Database.items[item]["Scene"]).instantiate()
 	building.item_name = item
 	building.cell = cell
-	building.position = terrain.map_to_local(cell)
+	building.size = Database.get_building_size(item)
+	building.position = get_center(cell, building.size)
 	return building
 
 func _add_building(building: Building) -> void:
@@ -243,18 +398,35 @@ func _add_building(building: Building) -> void:
 		pipes[building.cell] = building
 		pipes_layer.add_child(building)
 	else:
-		buildings[building.cell] = building
-		add_child(building)
+		for cell in building.get_cells():
+			buildings[cell] = building
+		if building is Conveyor:
+			conveyors_layer.add_child(building)
+		else:
+			add_child(building)
 
 func place(item: String, cell: Vector2i) -> void:
 	var building: Building = create_building(item, cell)
 
-	# Бур забирает плитку руды себе и рисует её под собой
+	# Бур забирает плитки руды под собой и рисует их под собой
 	var drill: Drill = building as Drill
 	if drill:
-		drill.deposit = get_parent().get_object_at(cell)
-		drill.deposit_atlas = gather_layer.get_cell_atlas_coords(cell)
-		gather_layer.set_cell(cell, -1)
+		for area_cell in building.get_cells():
+			if get_parent().get_object_at(area_cell) != "":
+				drill.deposit = get_parent().get_object_at(area_cell)
+				drill.deposit_tiles[area_cell - cell] = gather_layer.get_cell_atlas_coords(area_cell)
+				gather_layer.set_cell(area_cell, -1)
+
+	if building is Conveyor:
+		# Протяжка: лента смотрит туда, куда тянут, а предыдущая поворачивается к новой
+		if is_dragging and (cell - last_placed_cell).length_squared() == 1:
+			build_direction = cell - last_placed_cell
+			var previous: Conveyor = buildings.get(last_placed_cell) as Conveyor
+			if previous:
+				previous.direction = build_direction
+		building.direction = build_direction
+	elif building is RobotArm:
+		building.direction = build_direction
 
 	EventBus.remove_item_from_inventory.emit(item, 1)
 	# Провод поверх другого провода заменяет его, старый возвращается в инвентарь
@@ -295,19 +467,21 @@ func dismantle(cell: Vector2i) -> void:
 		machine.release_owned_jobs()
 	var drill: Drill = building as Drill
 	if drill:
-		gather_layer.set_cell(cell, 0, drill.deposit_atlas)
+		for offset in drill.deposit_tiles:
+			gather_layer.set_cell(drill.cell + offset, 0, drill.deposit_tiles[offset])
 	if building is Cable:
 		cables.erase(cell)
 	elif building is Pipe:
 		pipes.erase(cell)
 	else:
-		buildings.erase(cell)
+		for area_cell in building.get_cells():
+			buildings.erase(area_cell)
 	building.queue_free()
 	rebuild_networks()
 
 # Саженец дорос: на его месте появляется дерево
 func grow_tree(sapling: Sapling) -> void:
-	if _is_player_in_cell(sapling.cell):
+	if _is_player_in_area(sapling.cell, sapling.size):
 		return
 	buildings.erase(sapling.cell)
 	sapling.queue_free()
@@ -334,38 +508,16 @@ func _update_cable_overlay() -> void:
 			layer[cell].z_index = 1 if is_covered else 0
 			layer[cell].modulate.a = 0.85 if is_covered else 1.0
 
-# Энергосеть — провода по соседним клеткам и постройки, под которыми лежит провод.
-# Постройка без провода ни с чем не соединяется, даже если стоит вплотную
+# Энергия общая на весь мир, как в Captain of Industry: всё, что делает, тратит или хранит
+# энергию, — в одной сети, провода не нужны
 func _rebuild_power_networks() -> void:
 	networks.clear()
+	var network: PowerNetwork = PowerNetwork.new()
 	for building in _get_all_buildings():
 		building.network = null
-
-	var visited: Dictionary[Vector2i, bool] = {}
-	for start in cables:
-		if visited.has(start):
-			continue
-		var network: PowerNetwork = PowerNetwork.new()
-		var stack: Array[Vector2i] = [start]
-		visited[start] = true
-		while not stack.is_empty():
-			var current: Vector2i = stack.pop_back()
-			_join_power_network(network, cables[current])
-			if buildings.has(current) and buildings[current].is_power_node:
-				_join_power_network(network, buildings[current])
-			for direction in DIRECTIONS:
-				var next: Vector2i = current + direction
-				if not visited.has(next) and cables.has(next) and cables[current].connects_power(cables[next]):
-					visited[next] = true
-					stack.append(next)
-		networks.append(network)
-
-	# Без провода постройка сама по себе: генератор вхолостую, машина без энергии
-	for building in buildings.values():
-		if building.is_power_node and building.network == null:
-			var network: PowerNetwork = PowerNetwork.new()
+		if building.is_power_node:
 			_join_power_network(network, building)
-			networks.append(network)
+	networks.append(network)
 
 func _join_power_network(network: PowerNetwork, building: Building) -> void:
 	building.network = network
@@ -388,11 +540,12 @@ func _rebuild_data_networks() -> void:
 			var current: Vector2i = stack.pop_back()
 			cables[current].data_network = data_network
 			data_network.nodes.append(cables[current])
+			# Постройку 2x2 провод может пройти не одной клеткой: в сеть она входит один раз
 			var building: Building = buildings.get(current)
-			if building and building.is_data_node:
+			if building and building.is_data_node and not data_network.nodes.has(building):
 				building.data_network = data_network
 				data_network.nodes.append(building)
-			elif building and building.is_data_endpoint:
+			elif building and building.is_data_endpoint and not data_network.endpoints.has(building):
 				building.data_network = data_network
 				data_network.endpoints.append(building)
 			for direction in DIRECTIONS:
@@ -424,7 +577,7 @@ func _rebuild_fluid_networks() -> void:
 			fluid_network.pipes.append(pipe)
 			for fluid in pipe.fluids:
 				fluid_network.fluids[fluid] = fluid_network.get_amount(fluid) + pipe.fluids[fluid]
-			if buildings.has(current) and buildings[current].is_fluid_node:
+			if buildings.has(current) and buildings[current].is_fluid_node and not fluid_network.members.has(buildings[current]):
 				buildings[current].fluid_network = fluid_network
 				fluid_network.members.append(buildings[current])
 			for direction in DIRECTIONS:
@@ -440,7 +593,7 @@ func _store_fluids_to_pipes() -> void:
 
 func _get_all_buildings() -> Array[Building]:
 	var result: Array[Building] = []
-	result.assign(buildings.values() + cables.values() + pipes.values())
+	result.assign(get_placed_buildings() + cables.values() + pipes.values())
 	return result
 
 func get_save_data() -> Array:
@@ -450,8 +603,7 @@ func get_save_data() -> Array:
 		data.append({Item = building.item_name, Cell = building.cell, Data = building.get_save_data()})
 	return data
 
-# is_old_layout — сохранение из версии, где постройки подключались соседством
-func load_save_data(data: Array, is_old_layout: bool = false) -> void:
+func load_save_data(data: Array) -> void:
 	for entry in data:
 		# Постройку могли убрать из Database после сохранения
 		if not Database.items.has(entry["Item"]):
@@ -459,26 +611,5 @@ func load_save_data(data: Array, is_old_layout: bool = false) -> void:
 		var building: Building = create_building(entry["Item"], entry["Cell"])
 		building.load_save_data(entry["Data"])
 		_add_building(building)
-	if is_old_layout:
-		_add_cables_under_old_layout()
 	rebuild_networks()
 
-# Раньше постройка подключалась, если рядом провод (или для энергии — соседняя машина).
-# Подкладываем провод под всё, что было подключено, чтобы база работала как раньше
-func _add_cables_under_old_layout() -> void:
-	var added: Dictionary[Vector2i, String] = {}
-	for cell in buildings:
-		var building: Building = buildings[cell]
-		if cables.has(cell):
-			continue
-		for direction in DIRECTIONS:
-			var neighbour: Building = get_building(cell + direction)
-			if neighbour == null:
-				continue
-			if building.connects_data(neighbour):
-				added[cell] = "Data Cable"
-				break
-			if building.connects_power(neighbour):
-				added[cell] = "Copper Cable"
-	for cell in added:
-		_add_building(create_building(added[cell], cell))

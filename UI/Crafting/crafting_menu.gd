@@ -135,6 +135,7 @@ func open(new_machine: Machine) -> void:
 	GameManager.beacon_panel.close()
 	GameManager.list_panel.close()
 	GameManager.network_panel.close()
+	GameManager.robot_arm_panel.close()
 	GameManager.disk_workbench_panel.close()
 	station_name_label.text = machine.item_name if machine else "Crafting"
 	machine_status.visible = machine != null

@@ -1,6 +1,6 @@
 extends Label
 
-const DEFAULT_HINT: String = "LMB  break    F  use    C  craft    Q  drop    X  dismantle    M  map    Esc  menu"
+const DEFAULT_HINT: String = "LMB  break    F  use    R  turn    C  craft    Q  drop    X  dismantle    M  map    Esc  menu"
 const MAP_HINT: String = "Map    M / Esc  back"
 const BUILD_HINT: String = "LMB  place (hold to drag)    RMB / Esc  cancel"
 const LINK_HINT: String = "    T  network"
@@ -38,6 +38,8 @@ func _update_text() -> void:
 			cable_hint = "    X  remove cable"
 		elif GameManager.buildings.is_pipe_item(build_item):
 			cable_hint = "    X  remove pipe"
+		elif GameManager.buildings.is_directional_item(build_item):
+			cable_hint = "    R  turn"
 		text = "Building: %s    %s%s" % [build_item, BUILD_HINT, cable_hint]
 	elif GameManager.buildings and GameManager.buildings.get_linked_access_point():
 		text = DEFAULT_HINT + LINK_HINT

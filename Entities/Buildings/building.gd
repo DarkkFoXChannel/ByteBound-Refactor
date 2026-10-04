@@ -13,10 +13,30 @@ extends StaticBody2D
 @export var is_fluid_node: bool = false
 
 var item_name: String = ""
+# Левая верхняя клетка постройки и сколько клеток она занимает
 var cell: Vector2i = Vector2i.ZERO
+var size: Vector2i = Vector2i.ONE
 var network: PowerNetwork = null
 var data_network: DataNetwork = null
 var fluid_network: FluidNetwork = null
+
+func get_cells() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for y in size.y:
+		for x in size.x:
+			result.append(cell + Vector2i(x, y))
+	return result
+
+# Клетки вокруг постройки и направление от неё к каждой: [[клетка, направление], ...]
+func get_neighbors() -> Array:
+	var result: Array = []
+	for x in size.x:
+		result.append([cell + Vector2i(x, -1), Vector2i.UP])
+		result.append([cell + Vector2i(x, size.y), Vector2i.DOWN])
+	for y in size.y:
+		result.append([cell + Vector2i(-1, y), Vector2i.LEFT])
+		result.append([cell + Vector2i(size.x, y), Vector2i.RIGHT])
+	return result
 
 func get_power_supply() -> float:
 	return 0.0
@@ -43,7 +63,12 @@ func get_info() -> String:
 func get_storage_cells() -> Array[StorageCell]:
 	return []
 
-# Обмен предметами с соседней машиной через Servo: сколько можно забрать, забрать, положить
+# Принимает ли предметы от соседа с этой стороны (направление — от себя к соседу).
+# Ящики берут с любой стороны, машины — только на вход, конвейер — не с конца
+func accepts_items_from(_direction: Vector2i) -> bool:
+	return false
+
+# Обмен предметами с соседями (выход машины, конвейер, вход машины): сколько можно забрать, забрать, положить
 func get_extractable(_item: String) -> int:
 	return 0
 
@@ -53,9 +78,22 @@ func extract_item(_item: String, _amount: int) -> int:
 func insert_item(_item: String, _amount: int) -> int:
 	return 0
 
-# Соединение соседей: для проводов между собой (и для переноса старых сохранений)
-func connects_power(other: Building) -> bool:
-	return is_power_node and other.is_power_node
+# Для рук: что из постройки можно забрать (готовое у машины, содержимое ящика, предметы на ленте),
+# сколько штук этого предмета она примет сейчас и сколько его уже лежит (для Keep amount)
+func get_takeable_items() -> Array[String]:
+	return []
+
+func get_insert_space(_item: String) -> int:
+	return 0
+
+# Нести ли руке этот предмет сюда. Обычно — только если место есть сейчас: рука с углём, ждущая
+# места у печи, где буфер угля полон, а руды нет, ждала бы вечно. Лента берёт любой предмет —
+# рука несёт его заранее и кладёт в первый же пробел
+func can_accept_item(item: String) -> bool:
+	return get_insert_space(item) > 0
+
+func get_stock(_item: String) -> int:
+	return 0
 
 func connects_data(other: Building) -> bool:
 	if is_data_node:

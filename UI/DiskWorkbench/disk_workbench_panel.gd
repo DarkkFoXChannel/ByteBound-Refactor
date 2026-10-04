@@ -89,6 +89,7 @@ func open(new_workbench: DiskWorkbench) -> void:
 	GameManager.beacon_panel.close()
 	GameManager.list_panel.close()
 	GameManager.network_panel.close()
+	GameManager.robot_arm_panel.close()
 	shown_key = ""
 	_refresh()
 

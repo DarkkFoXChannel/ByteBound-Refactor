@@ -3,7 +3,8 @@ extends Node
 # Одно сохранение: мир, игрок и постройки. Формат — текстовый Variant Godot (var_to_str)
 # 2 — провода под машинами (в версии 1 постройки подключались соседством)
 # 3 — диски сети: накопитель хранит диски, а не предметы (старые накопители получают диски сами)
-const SAVE_VERSION: int = 3
+# 4 — клетка 16 пикселей и мир из пака Tiny Factory: старые миры не переносятся
+const SAVE_VERSION: int = 4
 const AUTOSAVE_INTERVAL: float = 60.0
 
 var save_path: String = "user://savegame.sav"
@@ -57,14 +58,14 @@ func load_game() -> bool:
 	if not has_save():
 		return false
 	var data = str_to_var(FileAccess.get_file_as_string(save_path))
-	if not data is Dictionary or not data.get("Version") in [1, 2, SAVE_VERSION]:
+	if not data is Dictionary or data.get("Version") != SAVE_VERSION:
 		push_warning("Сохранение не подходит к этой версии игры, создаётся новый мир")
 		return false
 
 	# Диски первыми: предметы на земле, в постройках и в инвентаре ищутся по имени в Database
 	GameManager.disks.load_save_data(data.get("Disks", {}))
 	GameManager.world.load_save_data(data["World"])
-	GameManager.buildings.load_save_data(data["Buildings"], data["Version"] == 1)
+	GameManager.buildings.load_save_data(data["Buildings"])
 
 	var player: CharacterBody2D = GameManager.player
 	var player_data: Dictionary = data["Player"]
@@ -73,7 +74,7 @@ func load_game() -> bool:
 	for slot in player_data["Equipment"]:
 		if player_data["Equipment"][slot] != "":
 			player.equipment.equip(player_data["Equipment"][slot])
-	player.inventory.discovered_items.assign(player_data["Discovered"])
+	player.inventory.discovered_items.assign(Database.known_items(player_data["Discovered"]))
 	for item in player_data["Inventory"]:
 		if Database.items.has(item):
 			EventBus.add_item_to_inventory.emit(item, player_data["Inventory"][item])

@@ -206,7 +206,7 @@ interact={
 "keycode": 0,
 "physical_keycode": 70,
 "key_label": 0,
-"unicode": 102,
+"unicode": 1072,
 "location": 0,
 "echo": false,
 "script": null

@@ -8,19 +8,10 @@ const LED_NO_POWER: Color = Color("ff4a4a")
 const BADGE_BACKGROUND: Color = Color(0.075, 0.075, 0.15, 0.85)
 # Задание не от вычислительного ядра (обычное: вручную или Auto)
 const NO_OWNER: Vector2i = Vector2i.MIN
-# Стороны (Servo): обход по часовой стрелке, режимы и метки на краях клетки
-const SIDE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
-const SIDE_OFF: int = 0
-const SIDE_INPUT: int = 1
-const SIDE_OUTPUT: int = 2
-const SIDE_INPUT_COLOR: Color = Color("4aa8ff")
-const SIDE_OUTPUT_COLOR: Color = Color("ff9a3c")
-const INPUT_ROUND_ROBIN: int = 0
-const INPUT_SMALLEST_FIRST: int = 1
-const TRANSFER_INTERVAL: float = 0.5
-const TRANSFER_AMOUNT: int = 8
+# Как часто машина кладёт готовое на уходящие ленты: чаще шага лент, чтобы не пропускать свободное место
+const TRANSFER_INTERVAL: float = 0.05
 # Сколько крафтов сырья для авторецепта машина держит во входном буфере
-const INPUT_CRAFTS: int = 4
+const INPUT_CRAFTS: int = 2
 
 # Имя станции в Database.craftings: какие рецепты умеет машина ("" — меню нет)
 @export var station: String = ""
@@ -29,6 +20,11 @@ const INPUT_CRAFTS: int = 4
 @export var speed: float = 1.0
 # Индикатор работы (2x2 пикселя) относительно центра. Vector2.ZERO — без индикатора
 @export var led_position: Vector2 = Vector2.ZERO
+# Спрайты пака Tiny Factory: в простое — картинка из сцены, при работе — этот лист кадров.
+# Без листа — кадры 1 и 2 основной картинки. Спрайт стоит низом на нижнем крае клетки
+@export var work_sheet: Texture2D = null
+@export var work_frames: int = 1
+@export var work_fps: float = 8.0
 
 @onready var sprite: Sprite2D = get_node("Sprite2D")
 
@@ -43,18 +39,14 @@ var is_working: bool = false
 var animation_time: float = 0.0
 # Установленные улучшения: {"Motor": 2}. Что они дают — Database.upgrades
 var upgrades: Dictionary[String, int] = {}
-# Настройка сторон: направление -> SIDE_INPUT / SIDE_OUTPUT. Работает, пока стоит Servo
-var sides: Dictionary[Vector2i, int] = {}
-var input_mode: int = INPUT_ROUND_ROBIN
-# Сырьё для авторецепта: его кладут соседи или забирает Servo
+# Сырьё для авторецепта, которое привезли ленты
 var input: Dictionary[String, int] = {}
 var transfer_timer: float = 0.0
-var next_output_side: int = 0
-var next_input_side: int = 0
+var idle_texture: Texture2D = null
 
 func _physics_process(delta: float) -> void:
 	_exchange_with_network()
-	_transfer_sides(delta)
+	_transfer_ports(delta)
 	_enqueue_from_input()
 	is_working = false
 	if queue.is_empty():
@@ -70,13 +62,31 @@ func _physics_process(delta: float) -> void:
 		_finish_job(recipe)
 
 func _process(delta: float) -> void:
+	if work_sheet:
+		_show_sheet_frame(delta)
 	# Кадр 0 — простой, кадры 1 и 2 — работа
-	if is_working:
+	elif is_working:
 		animation_time += delta
 		sprite.frame = 1 + int(animation_time * 6.0) % 2
 	else:
 		sprite.frame = 0
 	queue_redraw()
+
+func _show_sheet_frame(delta: float) -> void:
+	if idle_texture == null:
+		idle_texture = sprite.texture
+	var texture: Texture2D = work_sheet if is_working else idle_texture
+	if sprite.texture != texture:
+		sprite.texture = texture
+		# Кадр листа вырезается регионом с обрезкой по краю: иначе, пока камера сдвигается на доли
+		# пикселя, сглаживающий шейдер подмешивает к краю спрайта полоску соседнего кадра
+		sprite.region_enabled = is_working
+		sprite.region_filter_clip_enabled = true
+		sprite.offset.y = 16.0 - texture.get_height() / 2.0
+	if is_working:
+		animation_time += delta
+		var width: float = float(work_sheet.get_width()) / work_frames
+		sprite.region_rect = Rect2(width * (int(animation_time * work_fps) % work_frames), 0, width, work_sheet.get_height())
 
 func _draw() -> void:
 	# Готовая продукция — значок в левом верхнем углу клетки, чтобы не налезать на соседей
@@ -85,21 +95,6 @@ func _draw() -> void:
 		draw_texture_rect(Database.get_item_icon(output.keys()[0]), Rect2(-17, -18, 16, 16), false)
 	if led_position != Vector2.ZERO:
 		draw_rect(Rect2(led_position, Vector2(2, 2)), get_led_color())
-	if has_sides():
-		for direction in sides:
-			draw_rect(_get_side_mark(direction), SIDE_INPUT_COLOR if sides[direction] == SIDE_INPUT else SIDE_OUTPUT_COLOR)
-
-# Метка стороны у края клетки
-func _get_side_mark(direction: Vector2i) -> Rect2:
-	match direction:
-		Vector2i.UP:
-			return Rect2(-3, -16, 6, 2)
-		Vector2i.DOWN:
-			return Rect2(-3, 14, 6, 2)
-		Vector2i.LEFT:
-			return Rect2(-16, -3, 2, 6)
-		_:
-			return Rect2(14, -3, 2, 6)
 
 func _finish_job(recipe: String) -> void:
 	var result: String = Database.get_recipe_result(recipe)
@@ -119,8 +114,8 @@ func _finish_job(recipe: String) -> void:
 func _exchange_with_network() -> void:
 	if not is_data_online():
 		return
-	# Выход в сторону важнее сети: тогда продукция идёт соседям
-	if not has_side(SIDE_OUTPUT):
+	# Ленты важнее сети: если от машины уходит лента, продукция идёт на неё
+	if _get_output_belts().is_empty():
 		for item in output.keys():
 			_remove_output(item, data_network.put(item, output[item]))
 	if auto_recipe != "" and _get_jobs_left() < 2:
@@ -130,7 +125,7 @@ func _exchange_with_network() -> void:
 				data_network.take(item, ingredients[item])
 			enqueue(auto_recipe, 1)
 
-# ---------- улучшения и стороны ----------
+# ---------- улучшения ----------
 
 func get_upgrade_level(upgrade: String) -> int:
 	return upgrades.get(upgrade, 0)
@@ -158,75 +153,69 @@ func get_speed() -> float:
 func get_power_use() -> float:
 	return power_use * (1.0 + _get_upgrade_bonus("Power"))
 
-func has_sides() -> bool:
-	return upgrades.has("Servo")
+# ---------- вход и выход ----------
 
-func has_side(mode: int) -> bool:
-	return has_sides() and sides.values().has(mode)
+# Принимают сырьё машины с рецептами (печи, дробилка, ассемблер, генератор, котёл),
+# отдают продукцию те, чьи рецепты что-то делают (генератор и котёл только жгут топливо)
+func has_input_port() -> bool:
+	return station != ""
 
-# Выключено -> вход -> выход -> выключено
-func cycle_side(direction: Vector2i) -> void:
-	sides[direction] = (sides.get(direction, SIDE_OFF) + 1) % 3
-	if sides[direction] == SIDE_OFF:
-		sides.erase(direction)
+func has_output_port() -> bool:
+	return station != "" and Database.station_makes_items(station)
 
-func _get_side_buildings(mode: int) -> Array[Building]:
-	var result: Array[Building] = []
-	for direction in SIDE_DIRECTIONS:
-		if sides.get(direction, SIDE_OFF) == mode:
-			var neighbour: Building = GameManager.buildings.get_building(cell + direction)
-			if neighbour:
-				result.append(neighbour)
-	return result
+func accepts_items_from(_direction: Vector2i) -> bool:
+	return has_input_port()
 
-func _transfer_sides(delta: float) -> void:
-	if not has_sides():
-		return
+# Вход и выход, как в Mindustry: сторон у машины нет. Лента, которая смотрит в машину, привозит
+# сырьё, а лента, которая уходит от машины, забирает продукцию — у любой клетки её края.
+# Ленты, которые уходят от машины: на них идёт продукция
+func _get_output_belts() -> Array[Conveyor]:
+	var belts: Array[Conveyor] = []
+	if not has_output_port():
+		return belts
+	for neighbor in get_neighbors():
+		var belt: Conveyor = GameManager.buildings.get_building(neighbor[0]) as Conveyor
+		if belt and belt.direction == neighbor[1]:
+			belts.append(belt)
+	return belts
+
+# Лента или рука, которые смотрят в машину
+func _has_input_belt() -> bool:
+	for neighbor in get_neighbors():
+		var building: Building = GameManager.buildings.get_building(neighbor[0])
+		var belt: Conveyor = building as Conveyor
+		var arm: RobotArm = building as RobotArm
+		if (belt and belt.direction == -neighbor[1]) or (arm and arm.direction == -neighbor[1]):
+			return true
+	return false
+
+func _transfer_ports(delta: float) -> void:
 	transfer_timer += delta
 	if transfer_timer < TRANSFER_INTERVAL:
 		return
 	transfer_timer = 0.0
 	_push_output()
-	_pull_input()
 
-# Готовое — в стороны «выход» по очереди: каждый раз следующей стороне
+# Каждой уходящей ленте — по предмету, так продукция делится между ними поровну
 func _push_output() -> void:
-	var targets: Array[Building] = _get_side_buildings(SIDE_OUTPUT)
-	if targets.is_empty():
-		return
-	for item in output.keys():
-		for attempt in targets.size():
-			next_output_side = (next_output_side + 1) % targets.size()
-			var moved: int = targets[next_output_side].insert_item(item, mini(output[item], TRANSFER_AMOUNT))
-			if moved > 0:
-				_remove_output(item, moved)
+	for belt in _get_output_belts():
+		for item in output.keys():
+			if belt.insert_item(item, 1) == 1:
+				_remove_output(item, 1)
 				break
 
-# Сырьё для авторецепта — со сторон «вход»: по очереди или сначала оттуда, где его меньше
-func _pull_input() -> void:
-	var sources: Array[Building] = _get_side_buildings(SIDE_INPUT)
-	if sources.is_empty() or auto_recipe == "":
-		return
-	var ingredients: Dictionary = Database.craftings[auto_recipe]["Ingredients"]
-	for item in ingredients:
-		var wanted: int = mini(ingredients[item] * INPUT_CRAFTS - input.get(item, 0), TRANSFER_AMOUNT)
-		var source: Building = _pick_source(sources, item) if wanted > 0 else null
-		if source:
-			input[item] = input.get(item, 0) + source.extract_item(item, wanted)
-
-func _pick_source(sources: Array[Building], item: String) -> Building:
-	if input_mode == INPUT_SMALLEST_FIRST:
-		var smallest: Building = null
-		for source in sources:
-			var amount: int = source.get_extractable(item)
-			if amount > 0 and (smallest == null or amount < smallest.get_extractable(item)):
-				smallest = source
-		return smallest
-	for attempt in sources.size():
-		next_input_side = (next_input_side + 1) % sources.size()
-		if sources[next_input_side].get_extractable(item) > 0:
-			return sources[next_input_side]
-	return null
+# Единственный рецепт станции, в котором есть этот предмет: руда в печи — её слиток, уголь
+# в генераторе — сжечь уголь. Уголь в печи подходит ко всем плавкам — его рецепт не выбирает
+func _find_recipe_for(item: String) -> String:
+	var found: String = ""
+	for recipe in Database.craftings:
+		var data: Dictionary = Database.craftings[recipe]
+		if data["Station"] != station or not data["Ingredients"].has(item):
+			continue
+		if found != "":
+			return ""
+		found = recipe
+	return found
 
 # Сырьё из буфера превращается в задания авторецепта, как сырьё из сети
 func _enqueue_from_input() -> void:
@@ -242,7 +231,6 @@ func _enqueue_from_input() -> void:
 			input.erase(item)
 	enqueue(auto_recipe, 1)
 
-# Соседи с Servo забирают готовое из выхода
 func get_extractable(item: String) -> int:
 	return output.get(item, 0)
 
@@ -251,17 +239,40 @@ func extract_item(item: String, amount: int) -> int:
 	_remove_output(item, taken)
 	return taken
 
-# и кладут во входной буфер то, что нужно авторецепту
+# Сырьё на вход — во входной буфер, только то, что нужно рецепту. Рецепта нет (или машина пуста,
+# а пришло другое) — машина выбирает его сама, как печь в Factorio: сырое железо — плавит железо
 func insert_item(item: String, amount: int) -> int:
-	if auto_recipe == "":
+	var recipe: String = _get_recipe_for_input(item)
+	if recipe == "":
 		return 0
-	var ingredients: Dictionary = Database.craftings[auto_recipe]["Ingredients"]
-	if not ingredients.has(item):
-		return 0
-	var accepted: int = clampi(ingredients[item] * INPUT_CRAFTS - input.get(item, 0), 0, amount)
+	auto_recipe = recipe
+	var accepted: int = mini(get_insert_space(item), amount)
 	if accepted > 0:
 		input[item] = input.get(item, 0) + accepted
 	return accepted
+
+func _get_recipe_for_input(item: String) -> String:
+	if not has_input_port():
+		return ""
+	if auto_recipe != "" and Database.craftings[auto_recipe]["Ingredients"].has(item):
+		return auto_recipe
+	if auto_recipe == "" or (queue.is_empty() and input.is_empty()):
+		return _find_recipe_for(item)
+	return ""
+
+func get_insert_space(item: String) -> int:
+	var recipe: String = _get_recipe_for_input(item)
+	if recipe == "":
+		return 0
+	return maxi(Database.craftings[recipe]["Ingredients"][item] * INPUT_CRAFTS - input.get(item, 0), 0)
+
+func get_takeable_items() -> Array[String]:
+	var result: Array[String] = []
+	result.assign(output.keys())
+	return result
+
+func get_stock(item: String) -> int:
+	return input.get(item, 0)
 
 func _remove_output(item: String, amount: int) -> void:
 	if amount <= 0:
@@ -391,19 +402,11 @@ func get_status_text() -> String:
 func get_info() -> String:
 	return item_name + "\n" + get_status_text()
 
-# Сырьё для авторецепта приходит из сети, со сторон или от соседей — иначе подсказка
+# Сырьё для авторецепта привозят ленты или даёт сеть — иначе подсказка
 func _get_auto_source_note() -> String:
-	if is_data_online() or has_side(SIDE_INPUT) or not input.is_empty() or _is_fed_by_neighbour():
+	if is_data_online() or not input.is_empty() or _has_input_belt():
 		return ""
-	return "  (no network or input side)"
-
-# Сосед с Servo отдаёт сюда свой выход
-func _is_fed_by_neighbour() -> bool:
-	for direction in SIDE_DIRECTIONS:
-		var neighbour: Machine = GameManager.buildings.get_building(cell + direction) as Machine
-		if neighbour and neighbour.has_sides() and neighbour.sides.get(-direction, SIDE_OFF) == SIDE_OUTPUT:
-			return true
-	return false
+	return "  (no belt brings items)"
 
 func _get_items_text(items: Dictionary) -> String:
 	var parts: PackedStringArray = []
@@ -423,14 +426,17 @@ func _get_power_text() -> String:
 	return "Power %d%%  (%d W)" % [roundi(get_power_ratio() * 100.0), roundi(get_power_use())]
 
 func get_save_data() -> Dictionary:
-	return {Queue = queue, Progress = progress, Output = output, Auto = auto_recipe, Upgrades = upgrades, Sides = sides, Input_Mode = input_mode, Input = input}
+	return {Queue = queue, Progress = progress, Output = output, Auto = auto_recipe, Upgrades = upgrades, Input = input}
 
 func load_save_data(data: Dictionary) -> void:
-	queue.assign(data.get("Queue", []))
+	# Рецепты и улучшения, которых больше нет в игре (медный провод, Servo), пропускаются
+	queue.assign(data.get("Queue", []).filter(func(job: Dictionary) -> bool: return Database.craftings.has(job["Recipe"])))
 	progress = data.get("Progress", 0.0)
-	output.assign(data.get("Output", {}))
+	output.assign(Database.known_items(data.get("Output", {})))
 	auto_recipe = data.get("Auto", "")
-	upgrades.assign(data.get("Upgrades", {}))
-	sides.assign(data.get("Sides", {}))
-	input_mode = data.get("Input_Mode", INPUT_ROUND_ROBIN)
-	input.assign(data.get("Input", {}))
+	if not Database.craftings.has(auto_recipe):
+		auto_recipe = ""
+	for upgrade in data.get("Upgrades", {}):
+		if Database.upgrades.has(upgrade):
+			upgrades[upgrade] = data["Upgrades"][upgrade]
+	input.assign(Database.known_items(data.get("Input", {})))

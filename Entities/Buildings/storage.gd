@@ -42,6 +42,9 @@ func add(item: String, amount: int) -> void:
 func remove(item: String, amount: int) -> void:
 	storage_cell.remove(item, amount)
 
+func accepts_items_from(_direction: Vector2i) -> bool:
+	return true
+
 func get_extractable(item: String) -> int:
 	return storage_cell.contents.get(item, 0)
 
@@ -57,6 +60,17 @@ func insert_item(item: String, amount: int) -> int:
 		add(item, stored)
 	return stored
 
+func get_takeable_items() -> Array[String]:
+	var result: Array[String] = []
+	result.assign(storage_cell.contents.keys())
+	return result
+
+func get_insert_space(item: String) -> int:
+	return get_free_space(item)
+
+func get_stock(item: String) -> int:
+	return storage_cell.contents.get(item, 0)
+
 func get_limits_text() -> String:
 	return storage_cell.get_limits_text()
 
@@ -67,4 +81,4 @@ func get_save_data() -> Dictionary:
 	return {Contents = storage_cell.contents}
 
 func load_save_data(data: Dictionary) -> void:
-	storage_cell.contents.assign(data.get("Contents", {}))
+	storage_cell.contents.assign(Database.known_items(data.get("Contents", {})))

@@ -45,6 +45,7 @@ func open(new_core: NetworkCore) -> void:
 	GameManager.beacon_panel.close()
 	GameManager.list_panel.close()
 	GameManager.disk_workbench_panel.close()
+	GameManager.robot_arm_panel.close()
 	name_edit.text = core.network_name
 	_refresh_status()
 

@@ -30,6 +30,8 @@ signal network_core_opened(core: Node)
 signal list_panel_opened(building: Node)
 # Верстак дисков (UI/DiskWorkbench)
 signal disk_workbench_opened(workbench: Node)
+# Окно руки: Keep amount
+signal robot_arm_opened(arm: Node)
 # Сети пересобраны (поставили или разобрали постройку): старые объекты сетей больше не годятся
 signal networks_rebuilt
 

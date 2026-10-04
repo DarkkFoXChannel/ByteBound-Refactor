@@ -4,7 +4,7 @@ extends NetworkTerminal
 # Антенна сети данных: Network Link на игроке видит склад сети в её радиусе.
 # Окно хранилища работает через неё так же, как через терминал
 
-const CELL_SIZE: float = 32.0
+const CELL_SIZE: float = 16.0
 
 func get_range() -> float:
 	return Database.items[item_name]["Range"] * CELL_SIZE

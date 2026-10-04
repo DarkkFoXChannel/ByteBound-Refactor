@@ -114,7 +114,10 @@ func get_info() -> String:
 			lines.append("%s   %d / %d" % [disk, disk_cell.get_total_amount(), disk_cell.capacity])
 	return "\n".join(lines)
 
-# ---------- обмен с соседями через Servo: диски накопителя как один склад ----------
+# ---------- обмен с соседями (выход машины, конвейер): диски накопителя как один склад ----------
+
+func accepts_items_from(_direction: Vector2i) -> bool:
+	return true
 
 func get_extractable(item: String) -> int:
 	return StorageCell.count_in(get_storage_cells(), item)
@@ -124,6 +127,20 @@ func extract_item(item: String, amount: int) -> int:
 
 func insert_item(item: String, amount: int) -> int:
 	return StorageCell.put_into(get_storage_cells(), item, amount)
+
+func get_takeable_items() -> Array[String]:
+	var result: Array[String] = []
+	for disk_cell in get_storage_cells():
+		for item in disk_cell.contents:
+			if not result.has(item):
+				result.append(item)
+	return result
+
+func get_insert_space(item: String) -> int:
+	return StorageCell.free_space_in(get_storage_cells(), item)
+
+func get_stock(item: String) -> int:
+	return get_extractable(item)
 
 # ---------- сохранение ----------
 

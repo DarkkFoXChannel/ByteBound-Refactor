@@ -75,6 +75,7 @@ func open(new_storage: Building) -> void:
 	GameManager.beacon_panel.close()
 	GameManager.list_panel.close()
 	GameManager.network_panel.close()
+	GameManager.robot_arm_panel.close()
 	GameManager.disk_workbench_panel.close()
 	title_label.text = "Network Storage" if storage is NetworkTerminal else storage.item_name
 	_clear_slots()

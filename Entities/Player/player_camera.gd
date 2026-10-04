@@ -4,7 +4,7 @@ extends Camera2D
 @export_range(1, 15) var camera_smoothness: float = 6.0
 # Ступени зума колесом мыши: меньше — дальше
 @export var zoom_levels: Array[float] = [1.5, 2.0, 2.5, 3.0, 4.0, 5.0]
-@export var default_zoom_level: int = 3
+@export var default_zoom_level: int = 0
 @export var zoom_smoothness: float = 10.0
 
 var zoom_level: int = 0
@@ -16,18 +16,20 @@ func _ready() -> void:
 	zoom_level = default_zoom_level
 	zoom = Vector2.ONE * zoom_levels[zoom_level]
 
-func _process(_delta: float) -> void:
+# Камера догоняет игрока на шагах физики, как и сам игрок: с интерполяцией физики Godot сглаживает
+# обоих между шагами одинаково. Если двигать камеру в _process, мир на экране сдвигается рывком
+# раз в шаг физики, а игрок плавно — на мониторе чаще 60 Гц это видно как дрожание
+func _physics_process(delta: float) -> void:
 	if not player:
 		return
+	var target_position: Vector2 = GameManager.world.map_rect.get_center() if is_map_view else player.global_position
+	global_position = global_position.lerp(target_position, minf(camera_smoothness * delta, 1.0))
 
-	var target_position: Vector2 = player.global_position
-	var target_zoom: float = zoom_levels[zoom_level]
-	if is_map_view:
-		var map_rect: Rect2 = GameManager.world.map_rect
-		target_position = map_rect.get_center()
-		target_zoom = _get_map_zoom(map_rect)
-	global_position = global_position.lerp(target_position, camera_smoothness * _delta)
-	zoom = zoom.lerp(Vector2.ONE * target_zoom, minf(zoom_smoothness * _delta, 1.0))
+func _process(delta: float) -> void:
+	if not player:
+		return
+	var target_zoom: float = _get_map_zoom(GameManager.world.map_rect) if is_map_view else zoom_levels[zoom_level]
+	zoom = zoom.lerp(Vector2.ONE * target_zoom, minf(zoom_smoothness * delta, 1.0))
 
 func _input(event: InputEvent) -> void:
 	# Esc на карте закрывает карту, а не открывает меню паузы

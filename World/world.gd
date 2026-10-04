@@ -5,8 +5,8 @@ extends Node2D
 # Раз в сколько секунд на свободной траве вырастает дерево или камень
 @export var respawn_interval: float = 30.0
 
-# Удар (ЛКМ) достаёт до соседних клеток вокруг игрока — как размах анимации
-const HIT_REACH: int = 1
+# Удар (ЛКМ) достаёт на две клетки вокруг игрока — как размах анимации
+const HIT_REACH: int = 2
 # Обычный удар — короткая вспышка с лёгким покраснением, последний — красный, как в первой ByteBound
 const HIT_FLASH: Color = Color(1.5, 1.15, 1.15)
 const BREAK_FLASH: Color = Color(0.686, 0.237, 0.147)
@@ -17,7 +17,11 @@ const LOOT_SPREAD: float = 12.0
 # Q роняет рядом с игроком вразброс на таком расстоянии
 const DROP_RADIUS: Vector2 = Vector2(14.0, 22.0)
 
+# Земля под всем, трава с проплешинами, украшения и вода поверх — плитки пака Tiny Factory
 @onready var terrain: TileMapLayer = get_node("Terrain")
+@onready var grass_layer: TileMapLayer = get_node("Grass")
+@onready var decor_layer: TileMapLayer = get_node("Decor")
+@onready var water_layer: TileMapLayer = get_node("Water")
 @onready var gather_layer: TileMapLayer = get_node("GatherableLayer")
 @onready var buildings: Node2D = get_node("Buildings")
 
@@ -50,15 +54,19 @@ func _start_game() -> void:
 	if not GameManager.save_manager.load_game():
 		if use_generated_map:
 			map_seed = randi()
-			var spawn: Vector2i = MapGenerator.new().generate(map_seed, terrain, gather_layer)
+			var spawn: Vector2i = MapGenerator.new().generate(map_seed, get_layers())
 			GameManager.player.global_position = terrain.map_to_local(spawn)
 		object_limit = gather_layer.get_used_cells().size()
 	_setup_water()
+	# Остров — клетки с землёй, море вокруг в карту не входит
 	var used_rect: Rect2i = terrain.get_used_rect()
 	var tile_size: Vector2 = terrain.tile_set.tile_size
 	map_rect = Rect2(Vector2(used_rect.position) * tile_size, Vector2(used_rect.size) * tile_size)
 	GameManager.camera.snap_to_player()
 	is_started = true
+
+func get_layers() -> Dictionary:
+	return {Ground = terrain, Grass = grass_layer, Decor = decor_layer, Water = water_layer, Objects = gather_layer}
 
 func _physics_process(delta: float) -> void:
 	if not is_started:
@@ -114,9 +122,11 @@ func _flash_object(cell: Vector2i, color: Color, duration: float) -> void:
 	flash.texture = source.texture
 	flash.region_enabled = true
 	flash.region_rect = source.get_tile_texture_region(gather_layer.get_cell_atlas_coords(cell))
-	# На полпикселя ниже плитки — рисуется сразу после неё, но под тем, кто стоит ниже
-	flash.position = gather_layer.map_to_local(cell) + Vector2(0.0, 0.5)
-	flash.offset = Vector2(0.0, -0.5)
+	# На полпикселя ниже плитки — рисуется сразу после неё, но под тем, кто стоит ниже.
+	# Дерево выше своей клетки: его картинка сдвинута вверх, как у плитки
+	var tile_data: TileData = gather_layer.get_cell_tile_data(cell)
+	flash.position = gather_layer.map_to_local(cell) + Vector2(0.0, tile_data.y_sort_origin + 0.5)
+	flash.offset = Vector2(0.0, -tile_data.y_sort_origin - 0.5) - Vector2(tile_data.texture_origin)
 	flash.use_parent_material = true
 	flash.modulate = color
 	gather_layer.add_child(flash)
@@ -194,9 +204,9 @@ func get_object_at(cell: Vector2i) -> String:
 			return object
 	return ""
 
+# Суша — клетка с землёй, на которую не заходит вода
 func is_land(cell: Vector2i) -> bool:
-	var tile_data: TileData = terrain.get_cell_tile_data(cell)
-	return tile_data != null and tile_data.terrain == 0
+	return terrain.get_cell_source_id(cell) != -1 and water_layer.get_cell_source_id(cell) == -1
 
 func _respawn_object() -> void:
 	if gather_layer.get_used_cells().size() >= object_limit:
@@ -207,16 +217,26 @@ func _respawn_object() -> void:
 		var cell: Vector2i = cells.pick_random()
 		if not is_land(cell) or get_object_at(cell) != "" or buildings.get_building(cell):
 			continue
-		if absi(cell.x - player_cell.x) <= 2 and absi(cell.y - player_cell.y) <= 2:
+		if absi(cell.x - player_cell.x) <= 4 and absi(cell.y - player_cell.y) <= 4:
 			continue
 		var object: String = "Tree" if randf() < 0.7 else "Rock"
 		gather_layer.set_cell(cell, 0, Database.objects[object]["Atlas_Coords"].pick_random())
 		return
 
-# Океан — цвет фона (цвет воды берём из тайла берега), по воде ходить нельзя
+# Океан за краем плиток воды — цвет фона (самый частый цвет плитки воды), по воде ходить нельзя
 func _setup_water() -> void:
-	var atlas: TileSetAtlasSource = terrain.tile_set.get_source(0)
-	RenderingServer.set_default_clear_color(atlas.texture.get_image().get_pixel(2, 2))
+	var atlas: TileSetAtlasSource = water_layer.tile_set.get_source(MapGenerator.ENVIRONMENT_SOURCE)
+	var region: Rect2i = atlas.get_tile_texture_region(MapGenerator.WATER_ORIGIN + MapGenerator.CORNER_TILES[15])
+	var water: Image = atlas.texture.get_image().get_region(region)
+	var counts: Dictionary[Color, int] = {}
+	for y in water.get_height():
+		for x in water.get_width():
+			counts[water.get_pixel(x, y)] = counts.get(water.get_pixel(x, y), 0) + 1
+	var sea_color: Color = counts.keys()[0]
+	for color in counts:
+		if counts[color] > counts[sea_color]:
+			sea_color = color
+	RenderingServer.set_default_clear_color(sea_color)
 
 	if water_body:
 		water_body.queue_free()
@@ -224,7 +244,7 @@ func _setup_water() -> void:
 	add_child(water_body)
 	# Прямоугольник на каждый отрезок воды в строке
 	var tile_size: Vector2 = terrain.tile_set.tile_size
-	var rect: Rect2i = terrain.get_used_rect().grow(2)
+	var rect: Rect2i = terrain.get_used_rect().grow(4)
 	for y in range(rect.position.y, rect.end.y):
 		var run_start: int = -1
 		for x in range(rect.position.x, rect.end.x + 1):
@@ -244,6 +264,9 @@ func get_save_data() -> Dictionary:
 	return {
 		Seed = map_seed,
 		Terrain = terrain.tile_map_data,
+		Grass = grass_layer.tile_map_data,
+		Decor = decor_layer.tile_map_data,
+		Water = water_layer.tile_map_data,
 		Objects = gather_layer.tile_map_data,
 		Object_Limit = object_limit,
 		Drops = drops.get_children().map(func(world_item: WorldItem) -> Dictionary: return world_item.get_save_data()),
@@ -252,6 +275,9 @@ func get_save_data() -> Dictionary:
 func load_save_data(data: Dictionary) -> void:
 	map_seed = data["Seed"]
 	terrain.tile_map_data = data["Terrain"]
+	grass_layer.tile_map_data = data["Grass"]
+	decor_layer.tile_map_data = data["Decor"]
+	water_layer.tile_map_data = data["Water"]
 	gather_layer.tile_map_data = data["Objects"]
 	object_limit = data["Object_Limit"]
 	for drop in data.get("Drops", []):

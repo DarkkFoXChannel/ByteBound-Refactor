@@ -4,8 +4,8 @@ const TEXT_GOOD: Color = Color("8cf08c")
 const TEXT_BAD: Color = Color("ff6b6b")
 # Нет в наличии, но сеть скрафтит сама
 const TEXT_CRAFTABLE: Color = Color("f2c224")
-# Дотягивание: квадрат 9x9 клеток вокруг игрока
-const REACH: int = 4
+# Дотягивание: квадрат 17x17 клеток вокруг игрока
+const REACH: int = 8
 
 var world: Node2D = null
 var player: CharacterBody2D = null
@@ -18,6 +18,7 @@ var beacon_panel: Control = null
 var list_panel: Control = null
 var network_panel: Control = null
 var disk_workbench_panel: Control = null
+var robot_arm_panel: Control = null
 # Перенос стопок мышью (UI/Inventory/item_transfer.gd)
 var item_transfer: Control = null
 var save_manager: Node = null

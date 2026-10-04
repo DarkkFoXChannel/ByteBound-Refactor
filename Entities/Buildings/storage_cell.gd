@@ -111,5 +111,5 @@ func get_save_data() -> Dictionary:
 	return {Contents = contents, Filter = filter}
 
 func load_save_data(data: Dictionary) -> void:
-	contents.assign(data.get("Contents", {}))
+	contents.assign(Database.known_items(data.get("Contents", {})))
 	filter.assign(data.get("Filter", []))

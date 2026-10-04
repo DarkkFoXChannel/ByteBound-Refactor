@@ -1,28 +1,26 @@
 [gd_scene format=3 uid="uid://cpndadq6jh0v7"]
 
 [ext_resource type="Script" uid="uid://b77wowi2021ra" path="res://Entities/Player/player.gd" id="1_3uyv8"]
-[ext_resource type="Texture2D" uid="uid://bynu2plk5v45k" path="res://Entities/Player/Art/Player.png" id="1_mv1ah"]
 [ext_resource type="Script" uid="uid://d3a8h4qanrm2l" path="res://Entities/Player/Inventory/player_inventory_list.gd" id="3_lu8i8"]
 [ext_resource type="Script" uid="uid://jymi6jk111d6" path="res://Entities/Player/Inventory/equipment_list.gd" id="4_tekja"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_3uyv8"]
-radius = 8.0
-height = 16.0
+radius = 4.0
+height = 8.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_3uyv8"]
-radius = 24.0
+radius = 12.0
 
 [node name="Player" type="CharacterBody2D" unique_id=974748004]
 y_sort_enabled = true
-scale = Vector2(0.5, 0.5)
 script = ExtResource("1_3uyv8")
 
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1153358874]
+[node name="Body" type="AnimatedSprite2D" parent="." unique_id=1153358874]
 use_parent_material = true
-texture = ExtResource("1_mv1ah")
+offset = Vector2(0, -1)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=946437699]
-position = Vector2(0, 8)
+position = Vector2(0, 4)
 shape = SubResource("CapsuleShape2D_3uyv8")
 
 [node name="PickupArea" type="Area2D" parent="." unique_id=571055729]

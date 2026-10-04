@@ -7,6 +7,18 @@ extends Machine
 
 var pumped_rate: float = 0.0
 
+# Труба забора у спрайта пака слева и висит над соседней клеткой. Если вода только справа —
+# насос отражается, чтобы труба смотрела в воду
+func _ready() -> void:
+	var water_left: bool = false
+	var water_right: bool = false
+	for y in size.y:
+		water_left = water_left or not GameManager.world.is_land(cell + Vector2i(-1, y))
+		water_right = water_right or not GameManager.world.is_land(cell + Vector2i(size.x, y))
+	water_right = water_right and not water_left
+	sprite.flip_h = water_right
+	sprite.offset.x = 8.0 if water_right else -8.0
+
 func _physics_process(delta: float) -> void:
 	is_working = false
 	pumped_rate = 0.0

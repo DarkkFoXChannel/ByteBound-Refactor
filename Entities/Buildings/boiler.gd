@@ -13,7 +13,7 @@ var steam_rate: float = 0.0
 
 func _physics_process(delta: float) -> void:
 	_exchange_with_network()
-	_transfer_sides(delta)
+	_transfer_ports(delta)
 	_enqueue_from_input()
 	_exchange_fluids()
 	is_working = false

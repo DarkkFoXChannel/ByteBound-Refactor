@@ -7,7 +7,6 @@ use_parent_material = true
 collision_layer = 0
 collision_mask = 0
 script = ExtResource("1_script")
-is_power_node = true
 is_data_node = true
 color_main = Color(0.18431373, 0.654902, 0.70980394, 1)
 color_light = Color(0.61960787, 0.9098039, 0.93333334, 1)

@@ -48,6 +48,7 @@ func open(new_building: Building) -> void:
 	GameManager.storage_panel.close()
 	GameManager.beacon_panel.close()
 	GameManager.network_panel.close()
+	GameManager.robot_arm_panel.close()
 	GameManager.disk_workbench_panel.close()
 	shown_rows.clear()
 	_refresh()

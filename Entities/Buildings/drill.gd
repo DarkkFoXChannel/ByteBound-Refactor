@@ -4,18 +4,27 @@ extends Machine
 @export var mine_time: float = 3.0
 @export var output_limit: int = 50
 
-# Объект под буром ("Copper Ore") и его плитка: вернётся на место при разборке
+# Объект под буром ("Copper Ore") и плитки руды из-под него: смещение от левой верхней клетки ->
+# плитка атласа объектов. Вернутся на место при разборке
 var deposit: String = ""
-var deposit_atlas: Vector2i = Vector2i(-1, -1)
+var deposit_tiles: Dictionary = {}
 
-@onready var deposit_sprite: Sprite2D = get_node("Deposit")
+@onready var deposit_layer: Node2D = get_node("Deposit")
 
 func _ready() -> void:
-	deposit_sprite.region_rect = Rect2(Vector2(deposit_atlas) * 32.0, Vector2(32.0, 32.0))
+	deposit_layer.draw.connect(_draw_deposit)
+
+# Руда под буром — плитки атласа объектов на своих клетках
+func _draw_deposit() -> void:
+	var atlas: TileSetAtlasSource = GameManager.world.gather_layer.tile_set.get_source(0)
+	var tile_size: Vector2 = Vector2(atlas.texture_region_size)
+	for offset in deposit_tiles:
+		var corner: Vector2 = Vector2(offset) * tile_size - Vector2(size) * tile_size / 2.0
+		deposit_layer.draw_texture_rect_region(atlas.texture, Rect2(corner, tile_size), atlas.get_tile_texture_region(deposit_tiles[offset]))
 
 func _physics_process(delta: float) -> void:
 	_exchange_with_network()
-	_transfer_sides(delta)
+	_transfer_ports(delta)
 	is_working = false
 	if not has_job():
 		return
@@ -29,6 +38,10 @@ func _physics_process(delta: float) -> void:
 		var ore: String = get_ore()
 		output[ore] = output.get(ore, 0) + 1
 		GameManager.discover(ore)
+
+# У бура нет рецептов, но руду он отдаёт на ленты, которые от него уходят
+func has_output_port() -> bool:
+	return true
 
 func get_ore() -> String:
 	return Database.objects[deposit]["Drop"]
@@ -46,8 +59,8 @@ func get_status_text() -> String:
 	lines.append("Ready: %d / %d" % [output.get(get_ore(), 0), output_limit])
 	if get_speed() != speed:
 		lines.append("Speed %d%%" % roundi(get_speed() / speed * 100.0))
-	if has_side(SIDE_OUTPUT):
-		lines.append("Sends ore to the output sides")
+	if not _get_output_belts().is_empty():
+		lines.append("Sends ore to a belt")
 	elif is_data_online():
 		lines.append("Sends ore to the network")
 	return "\n".join(lines)
@@ -55,10 +68,10 @@ func get_status_text() -> String:
 func get_save_data() -> Dictionary:
 	var data: Dictionary = super()
 	data["Deposit"] = deposit
-	data["Deposit_Atlas"] = deposit_atlas
+	data["Deposit_Tiles"] = deposit_tiles
 	return data
 
 func load_save_data(data: Dictionary) -> void:
 	super(data)
 	deposit = data["Deposit"]
-	deposit_atlas = data["Deposit_Atlas"]
+	deposit_tiles = data.get("Deposit_Tiles", {})

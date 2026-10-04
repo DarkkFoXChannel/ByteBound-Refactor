@@ -62,4 +62,5 @@ func get_save_data() -> Dictionary:
 	return {Patterns = patterns}
 
 func load_save_data(data: Dictionary) -> void:
-	patterns.assign(data.get("Patterns", []))
+	# Рецепт могли убрать из игры (Servo) — его шаблон пропадает
+	patterns.assign(data.get("Patterns", []).filter(func(recipe: String) -> bool: return Database.craftings.has(recipe)))
