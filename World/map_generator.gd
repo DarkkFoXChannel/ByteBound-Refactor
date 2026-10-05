@@ -11,15 +11,17 @@ const BORDER: int = 8
 # Море вокруг острова рисуется плитками воды на столько клеток, дальше — цвет фона
 const SEA_MARGIN: int = 40
 const SPAWN_CLEAR_RADIUS: int = 6
-# Жилы: [сколько, мин. размер, макс. размер, расстояние от старта до первой жилы]
+# Залежи (Database.deposits): [сколько, мин. размер, макс. размер, расстояние от старта до первой].
+# Поверх части клеток залежи — глыбы той же руды (BOULDER_CHANCE): их ломают руками, бур на них не встанет
 const VEINS: Dictionary = {
-	"Coal Ore": [5, 10, 18, 8],
-	"Copper Ore": [4, 10, 18, 10],
-	"Rock": [8, 5, 12, 6],
-	"Tin Ore": [3, 8, 14, 14],
-	"Iron Ore": [4, 10, 18, 18],
-	"Gold Ore": [2, 8, 12, 30],
+	"Coal Deposit": [5, 24, 40, 8],
+	"Copper Deposit": [4, 24, 40, 10],
+	"Stone Deposit": [5, 16, 30, 6],
+	"Tin Deposit": [3, 20, 32, 14],
+	"Iron Deposit": [4, 24, 40, 18],
+	"Gold Deposit": [2, 16, 26, 30],
 }
+const BOULDER_CHANCE: float = 0.35
 # Плитки Environment_Tileset: начало набора травы и воды; маска углов (1 — левый верхний,
 # 2 — правый верхний, 4 — левый нижний, 8 — правый нижний) -> плитка в наборе
 const GRASS_ORIGIN: Vector2i = Vector2i(0, 0)
@@ -40,6 +42,8 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var land: Dictionary[Vector2i, bool] = {}
 var dirt: Dictionary[Vector2i, bool] = {}
 var occupied: Dictionary[Vector2i, bool] = {}
+# Залежи: клетка -> название из Database.deposits; их кладёт на свой слой мир (World/Deposits)
+var deposits: Dictionary[Vector2i, String] = {}
 var center: Vector2i = Vector2i(floori(WIDTH / 2.0), floori(HEIGHT / 2.0))
 var decor_chance: float = 0.0
 
@@ -170,14 +174,14 @@ func is_land_cell(cell: Vector2i) -> bool:
 	return true
 
 func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
-	# Жилы руды: первая — недалеко от старта, следующие всё дальше
-	for object in VEINS:
-		var vein: Array = VEINS[object]
+	# Залежи руды: первая — недалеко от старта, следующие всё дальше
+	for deposit in VEINS:
+		var vein: Array = VEINS[deposit]
 		for n in vein[0]:
 			var min_distance: float = vein[3] + n * 10.0
 			var start: Vector2i = _find_free_cell(min_distance, min_distance + 16.0)
 			if start != Vector2i(-1, -1):
-				_grow_vein(objects, object, start, rng.randi_range(vein[1], vein[2]))
+				_grow_vein(objects, deposit, start, rng.randi_range(vein[1], vein[2]))
 
 	# Леса по второму шуму и редкие одиночные деревья и камни
 	var forest: FastNoiseLite = FastNoiseLite.new()
@@ -203,17 +207,28 @@ func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
 		_put_object(objects, "Tree", cell)
 		near_trees += 1
 
-func _grow_vein(objects: TileMapLayer, object: String, start: Vector2i, size: int) -> void:
+# Пятно залежи растёт от начальной клетки, но не дальше радиуса круга такой площади (с запасом) —
+# получается плотное пятно с рваным краем, а не полоска. На части клеток — глыбы той же руды
+func _grow_vein(objects: TileMapLayer, deposit: String, start: Vector2i, size: int) -> void:
 	var vein: Array[Vector2i] = [start]
-	_put_object(objects, object, start)
+	_put_deposit(objects, deposit, start)
+	var radius: float = sqrt(size / PI) * 1.3
 	var attempts: int = 0
-	while vein.size() < size and attempts < 80:
+	while vein.size() < size and attempts < size * 8:
 		attempts += 1
 		var directions: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 		var next: Vector2i = vein[rng.randi_range(0, vein.size() - 1)] + directions[rng.randi_range(0, 3)]
+		if Vector2(next - start).length() > radius:
+			continue
 		if is_land_cell(next) and not occupied.has(next) and not _is_near_spawn(next):
 			vein.append(next)
-			_put_object(objects, object, next)
+			_put_deposit(objects, deposit, next)
+
+func _put_deposit(objects: TileMapLayer, deposit: String, cell: Vector2i) -> void:
+	deposits[cell] = deposit
+	occupied[cell] = true
+	if rng.randf() < BOULDER_CHANCE:
+		_put_object(objects, Database.deposits[deposit]["Boulder"], cell)
 
 func _find_free_cell(min_distance: float, max_distance: float) -> Vector2i:
 	for attempt in 200:

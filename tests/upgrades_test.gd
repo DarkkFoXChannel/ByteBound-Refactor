@@ -160,7 +160,7 @@ func run() -> void:
 
 	print("== Бур -> жёлоб -> лента -> рука -> дробилка -> рука -> ящик (без сети)")
 	var ore_cell := Vector2i(36, 26)
-	gm.world.gather_layer.set_cell(ore_cell, 0, db.objects["Copper Ore"]["Atlas_Coords"][0])
+	gm.world.deposits.set_deposit(ore_cell, "Copper Deposit", 1000)
 	var gen3 = put("Burner Generator", Vector2i(34, 30))
 	gen3.enqueue("Burn Coal", 50)
 	var drill = put("Electric Drill", ore_cell)
@@ -170,7 +170,7 @@ func run() -> void:
 	var crusher2 = put("Crusher", Vector2i(40, 27))
 	put("Robot Arm", Vector2i(42, 28))
 	var crate_dust = put("Storage Crate", Vector2i(43, 27))
-	check(drill != null and drill.deposit == "Copper Ore", "бур на медной руде")
+	check(drill != null and drill.get_ore() == "Raw Copper", "бур на медной залежи")
 	await open_menu(drill)
 	check(gm.crafting_menu.visible and panel.visible and gm.crafting_menu.empty_label.text == "Works on its own", "у бура открылось меню с улучшениями")
 	gm.crafting_menu.close()
@@ -189,7 +189,7 @@ func run() -> void:
 	check(net_crusher.output.is_empty() and net_crate.get_items().get("Crushed Copper", 0) == 6 and side_crate.get_items().is_empty(), "дробилка отдала всё в сеть, лента пустая: %s" % net_crate.get_items())
 
 	print("== Жёлоб бура важнее сети")
-	gm.world.gather_layer.set_cell(Vector2i(40, 10), 0, db.objects["Copper Ore"]["Atlas_Coords"][0])
+	gm.world.deposits.set_deposit(Vector2i(40, 10), "Copper Deposit", 1000)
 	var net_drill = put("Electric Drill", Vector2i(40, 10), "Data Cable")
 	var ore: String = net_drill.get_ore()
 	net_drill.output[ore] = 3

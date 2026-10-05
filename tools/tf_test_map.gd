@@ -26,8 +26,8 @@ const OLD_ROWS: Array[String] = [
 	"sssssssssssssssssssssssss",
 ]
 const OBJECT_TILES: Dictionary = {
-	"T": Vector2i(3, 0), "R": Vector2i(0, 0), "C": Vector2i(0, 1), "u": Vector2i(0, 3),
-	"n": Vector2i(1, 4), "i": Vector2i(0, 2), "g": Vector2i(0, 4),
+	"T": Vector2i(3, 0), "R": Vector2i(0, 0), "C": Vector2i(3, 4), "u": Vector2i(2, 4),
+	"n": Vector2i(1, 4), "i": Vector2i(4, 4), "g": Vector2i(0, 4),
 }
 
 func _initialize() -> void:

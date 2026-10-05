@@ -131,6 +131,11 @@ func _get_hover_content() -> Dictionary:
 		if health < max_health:
 			content["Body"] = "Health: %d / %d" % [ceili(health), roundi(max_health)]
 		return content
+	# Залежь руками не добывается — только буром
+	var deposits: Deposits = buildings.get_parent().deposits
+	if object == "" and is_near and deposits and deposits.get_deposit(cell) != "":
+		var drop: String = Database.deposits[deposits.get_deposit(cell)]["Drop"]
+		return {Title = deposits.get_deposit(cell), Icon = Database.get_item_icon(drop), Body = "%s: %d\nMined only by a drill" % [drop, deposits.get_amount(cell)]}
 	return {}
 
 # Предмет в инвентаре или окне. У дисков ниже названия — заполнение, фильтр и содержимое

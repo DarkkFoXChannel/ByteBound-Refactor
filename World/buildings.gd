@@ -9,6 +9,9 @@ const REACH_COLOR: Color = Color(1.0, 1.0, 1.0, 0.45)
 const TAKE_COLOR: Color = Color("4aa8ff")
 const PUT_COLOR: Color = Color("ff9a3c")
 const MARK_OUTLINE: Color = Color("2a1f3d")
+# Белые уголки — основание постройки на залежи (бура): клетки, которые она занимает и копает
+const BASE_COLOR: Color = Color.WHITE
+const BASE_CORNER: float = 7.0
 
 @onready var terrain: TileMapLayer = get_node("../Terrain")
 @onready var gather_layer: TileMapLayer = get_node("../GatherableLayer")
@@ -32,7 +35,7 @@ var last_placed_cell: Vector2i = Vector2i.MAX
 var build_direction: Vector2i = Vector2i.RIGHT
 # Отражена ли новая несимметричная машина (R)
 var build_mirrored: bool = false
-# Метки руки и жёлоба бура рисуются отдельным слоем поверх построек: у призрака и у постройки
+# Метки руки, жёлоба и основания бура рисуются отдельным слоем поверх построек: у призрака и у постройки
 # под курсором
 var marks_layer: Node2D = null
 var hovered: Building = null
@@ -105,13 +108,19 @@ func _draw_marks() -> void:
 	if build_item != "":
 		if ghost.visible and is_arm_item(build_item):
 			_draw_arm_marks(get_mouse_cell(), build_direction)
-		elif ghost.visible and Database.items[build_item].get("Chute", false):
+		elif ghost.visible:
 			var size: Vector2i = Database.get_building_size(build_item)
-			_draw_chute_mark(get_build_cell() + Vector2i(0 if build_mirrored else size.x - 1, size.y))
-	elif is_instance_valid(hovered) and hovered is RobotArm:
-		_draw_arm_marks(hovered.cell, hovered.direction)
-	elif is_instance_valid(hovered) and hovered is Drill:
-		_draw_chute_mark(hovered.get_chute_cell())
+			if Database.items[build_item].get("Place_On", "") == "Deposit":
+				_draw_corners(get_build_cell(), BASE_COLOR, size, BASE_CORNER)
+			if Database.items[build_item].get("Chute", false):
+				_draw_chute_mark(get_build_cell() + Vector2i(0 if build_mirrored else size.x - 1, size.y))
+	elif is_instance_valid(hovered):
+		if hovered is RobotArm:
+			_draw_arm_marks(hovered.cell, hovered.direction)
+		if Database.items[hovered.item_name].get("Place_On", "") == "Deposit":
+			_draw_corners(hovered.cell, BASE_COLOR, hovered.size, BASE_CORNER)
+		if hovered is Drill:
+			_draw_chute_mark(hovered.get_chute_cell())
 
 # Клетка под жёлобом бура: туда падает руда, ленту ставить сюда
 func _draw_chute_mark(cell: Vector2i) -> void:
@@ -126,15 +135,17 @@ func _draw_arm_marks(cell: Vector2i, direction: Vector2i) -> void:
 	_draw_arrow(center - Vector2(direction) * 8.0, direction, TAKE_COLOR)
 	_draw_arrow(center + Vector2(direction) * 8.0, direction, PUT_COLOR)
 
-func _draw_corners(cell: Vector2i, color: Color) -> void:
-	var center: Vector2 = terrain.map_to_local(cell)
+# Уголки по краям клеток от cell размером size (по умолчанию одна клетка), arm — длина уголка
+func _draw_corners(cell: Vector2i, color: Color, size: Vector2i = Vector2i.ONE, arm: float = 4.0) -> void:
+	var half: Vector2 = Vector2(size * terrain.tile_set.tile_size) / 2.0
+	var center: Vector2 = terrain.map_to_local(cell) - Vector2(terrain.tile_set.tile_size) / 2.0 + half
 	var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 	for shade in [MARK_OUTLINE, color]:
 		var grow: float = 1.0 if shade == MARK_OUTLINE else 0.0
 		for corner in corners:
-			var tip: Vector2 = center + corner * 7.0
-			marks_layer.draw_rect(Rect2(tip, -corner * Vector2(4, 1)).abs().grow(grow), shade)
-			marks_layer.draw_rect(Rect2(tip, -corner * Vector2(1, 4)).abs().grow(grow), shade)
+			var tip: Vector2 = center + corner * (half - Vector2.ONE)
+			marks_layer.draw_rect(Rect2(tip, -corner * Vector2(arm, 1)).abs().grow(grow), shade)
+			marks_layer.draw_rect(Rect2(tip, -corner * Vector2(1, arm)).abs().grow(grow), shade)
 
 # Треугольная стрелка остриём по направлению, с обводкой. Середина клетки — между пикселями,
 # поэтому высота стрелки чётная, а остриё в два пикселя: иначе она съезжает на полпикселя вбок
@@ -213,7 +224,8 @@ func _rotate() -> void:
 		(building as Machine).set_mirrored(not building.mirrored)
 
 # Призрак — картинка самой постройки: у ленты и руки своя на каждое направление, у постройки
-# с одной картинкой (спрайты пака) — её спрайт, стоящий на клетке, у остальных — иконка
+# с одной картинкой (спрайты пака) — её спрайт, стоящий на клетке, у остальных — иконка. Если иконка
+# крупнее постройки (саженец на одной клетке), — первый кадр её листа, иначе призрак вышел бы вдвое больше
 func _update_ghost_look() -> void:
 	var look: Array = []
 	if is_conveyor_item(build_item):
@@ -230,11 +242,20 @@ func _update_ghost_look() -> void:
 
 func _get_scene_look(item: String) -> Array:
 	if not ghost_looks.has(item):
-		ghost_looks[item] = [Database.get_item_icon(item), Vector2.ZERO]
+		var icon: Texture2D = Database.get_item_icon(item)
+		ghost_looks[item] = [icon, Vector2.ZERO]
 		var building: Node = load(Database.items[item]["Scene"]).instantiate()
 		var sprite: Sprite2D = building.get_node_or_null("Sprite2D") as Sprite2D
-		if sprite and sprite.texture and sprite.hframes * sprite.vframes == 1 and not sprite.region_enabled:
-			ghost_looks[item] = [sprite.texture, sprite.offset]
+		if sprite and sprite.texture and not sprite.region_enabled:
+			var frames: Vector2i = Vector2i(sprite.hframes, sprite.vframes)
+			var width: int = Database.get_building_size(item).x * terrain.tile_set.tile_size.x
+			if frames == Vector2i.ONE:
+				ghost_looks[item] = [sprite.texture, sprite.offset]
+			elif icon.get_width() > width:
+				var frame: AtlasTexture = AtlasTexture.new()
+				frame.atlas = sprite.texture
+				frame.region = Rect2(Vector2.ZERO, sprite.texture.get_size() / Vector2(frames))
+				ghost_looks[item] = [frame, sprite.offset]
 		building.free()
 	return ghost_looks[item]
 
@@ -368,22 +389,14 @@ func can_place(item: String, cell: Vector2i, is_drag: bool = false) -> bool:
 		for area_cell in area:
 			if buildings.has(area_cell) or ((cables.has(area_cell) or pipes.has(area_cell)) and _is_sapling_like(item)):
 				return false
-	var objects: Array[String] = []
+	# На деревья и глыбы не ставится ничего, бур тоже: глыбы на залежи сначала ломают руками
 	for area_cell in area:
-		if not get_parent().is_land(area_cell):
+		if not get_parent().is_land(area_cell) or get_parent().get_object_at(area_cell) != "":
 			return false
-		if get_parent().get_object_at(area_cell) != "":
-			objects.append(get_parent().get_object_at(area_cell))
 
 	var item_data: Dictionary = Database.items[item]
-	# Бур — на руду или камень: под ним хоть одна такая плитка и ничего другого
-	if item_data.get("Place_On", "") == "Deposit":
-		if objects.is_empty():
-			return false
-		for object in objects:
-			if not Database.objects[object].get("Drillable", false):
-				return false
-	elif not objects.is_empty():
+	# Бур — на залежь: под ним хоть одна её клетка
+	if item_data.get("Place_On", "") == "Deposit" and not _has_deposit(area):
 		return false
 	# Насос — только на берегу: рядом должна быть вода
 	if item_data.get("Place_On", "") == "Shore" and not _is_shore(cell, size):
@@ -393,6 +406,15 @@ func can_place(item: String, cell: Vector2i, is_drag: bool = false) -> bool:
 # По ней ходят, и провод с ней клетку не делит (саженец). Конвейер — не такой: под него кладут провод
 func _is_sapling_like(item: String) -> bool:
 	return Database.items[item].get("Walkable", false) and not is_conveyor_item(item)
+
+func _has_deposit(area: Array[Vector2i]) -> bool:
+	var deposits: Deposits = get_parent().deposits
+	if deposits == null:
+		return false
+	for area_cell in area:
+		if deposits.get_deposit(area_cell) != "":
+			return true
+	return false
 
 func _is_shore(cell: Vector2i, size: Vector2i = Vector2i.ONE) -> bool:
 	for y in range(-1, size.y + 1):
@@ -433,15 +455,6 @@ func _add_building(building: Building) -> void:
 
 func place(item: String, cell: Vector2i) -> void:
 	var building: Building = create_building(item, cell)
-
-	# Бур забирает плитки руды под собой и рисует их под собой
-	var drill: Drill = building as Drill
-	if drill:
-		for area_cell in building.get_cells():
-			if get_parent().get_object_at(area_cell) != "":
-				drill.deposit = get_parent().get_object_at(area_cell)
-				drill.deposit_tiles[area_cell - cell] = gather_layer.get_cell_atlas_coords(area_cell)
-				gather_layer.set_cell(area_cell, -1)
 
 	if building is Conveyor:
 		# Протяжка: лента смотрит туда, куда тянут, а предыдущая поворачивается к новой
@@ -493,10 +506,6 @@ func dismantle(cell: Vector2i) -> void:
 	var machine: Machine = building as Machine
 	if machine:
 		machine.release_owned_jobs()
-	var drill: Drill = building as Drill
-	if drill:
-		for offset in drill.deposit_tiles:
-			gather_layer.set_cell(drill.cell + offset, 0, drill.deposit_tiles[offset])
 	if building is Cable:
 		cables.erase(cell)
 	elif building is Pipe:

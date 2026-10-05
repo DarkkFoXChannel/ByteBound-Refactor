@@ -42,7 +42,7 @@ func crop(name: String, from_cell: Vector2i, to_cell: Vector2i) -> void:
 	region.save_png(OS.get_environment("SHOTS_DIR") + "/" + name)
 
 func ore(cell: Vector2i) -> void:
-	gm.world.gather_layer.set_cell(cell, 0, root.get_node("Database").objects["Copper Ore"]["Atlas_Coords"][0])
+	gm.world.deposits.set_deposit(cell, "Copper Deposit", 1000)
 
 func run() -> void:
 	for i in 5:

@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Structures & Machines/Miner_Machine_1_Mining.png" id="4_work"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
-size = Vector2(26, 12)
+size = Vector2(32, 32)
 
 [node name="ElectricDrill" type="StaticBody2D"]
 use_parent_material = true
@@ -17,10 +17,6 @@ led_position = Vector2(10, -8)
 work_sheet = ExtResource("4_work")
 work_frames = 4
 
-[node name="Deposit" type="Node2D" parent="."]
-show_behind_parent = true
-use_parent_material = true
-
 [node name="Sprite2D" type="Sprite2D" parent="."]
 show_behind_parent = true
 use_parent_material = true
@@ -28,5 +24,4 @@ texture = ExtResource("2_sprite")
 offset = Vector2(0, -8)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, 6)
 shape = SubResource("RectangleShape2D_body")

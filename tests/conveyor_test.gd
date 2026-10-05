@@ -63,9 +63,9 @@ func run() -> void:
 	for x in range(24, 48):
 		for y in range(18, 40):
 			gm.world.gather_layer.set_cell(Vector2i(x, y), -1)
-	# Медная руда под бур
-	gm.world.gather_layer.set_cell(Vector2i(30, 24), 0, db.objects["Copper Ore"]["Atlas_Coords"][0])
-	gm.world.gather_layer.set_cell(Vector2i(31, 25), 0, db.objects["Copper Ore"]["Atlas_Coords"][0])
+	# Медная залежь под бур
+	gm.world.deposits.set_deposit(Vector2i(30, 24), "Copper Deposit", 1000)
+	gm.world.deposits.set_deposit(Vector2i(31, 25), "Copper Deposit", 1000)
 	await frames(2)
 
 	print("== Бур -> жёлоб -> лента -> рука -> электропечь -> рука -> лента -> ящик")
@@ -81,7 +81,7 @@ func run() -> void:
 	var crate = put("Storage Crate", Vector2i(41, 25))
 	check(drill != null and furnace != null and crate != null, "всё поставлено")
 	check(drill.size == Vector2i(2, 2) and b.get_building(Vector2i(31, 25)) == drill, "бур занимает клетки 2x2")
-	check(drill.deposit == "Copper Ore" and drill.deposit_tiles.size() == 2 and gm.world.get_object_at(Vector2i(31, 25)) == "", "бур забрал обе плитки руды под собой")
+	check(drill.get_ore() == "Raw Copper" and drill.get_ore_left() == 2000, "бур на медной залежи, под ним 2 клетки по 1000")
 	check(drill.get_chute_cell() == Vector2i(31, 26) and drill.get_output_belt() == belts_in[0], "жёлоб — под правой нижней клеткой бура")
 	check(furnace.auto_recipe == "", "рецепт печи не выбран")
 	await frames(2)
@@ -96,7 +96,7 @@ func run() -> void:
 	check(drill.get_status_text().contains("Drops ore onto the belt under its chute"), "бур: руда падает на ленту под жёлобом")
 
 	print("== Отражённый бур: жёлоб слева")
-	gm.world.gather_layer.set_cell(Vector2i(26, 29), 0, db.objects["Copper Ore"]["Atlas_Coords"][0])
+	gm.world.deposits.set_deposit(Vector2i(26, 29), "Copper Deposit", 1000)
 	b.build_mirrored = true
 	var mirrored_drill = put("Electric Drill", Vector2i(26, 29))
 	b.build_mirrored = false
@@ -197,7 +197,8 @@ func run() -> void:
 	check(not second.accepts_items_from(Vector2i.DOWN) and second.accepts_items_from(Vector2i.LEFT), "лента не берёт спереди, берёт сзади")
 
 	print("== Конвейер с предметами: разборка и сохранение")
-	first.insert_item("Coal", 1)
+	# Уголь — на последнюю ленту: дальше ехать некуда, и пока ждём кадры, общий шаг лент его не увезёт
+	third.insert_item("Coal", 1)
 	var saved: Array = b.get_save_data()
 	for building in b.get_placed_buildings() + b.cables.values():
 		building.free()
@@ -205,16 +206,16 @@ func run() -> void:
 	b.cables.clear()
 	b.load_save_data(saved)
 	await frames(2)
-	var loaded_first = b.get_building(Vector2i(42, 36))
-	check(loaded_first != null and "items" in loaded_first and loaded_first.direction == Vector2i.RIGHT and loaded_first.items.size() == 1, "лента, её направление и уголь на ней сохранились")
-	check(b.get_building(Vector2i(43, 37)).direction == Vector2i.LEFT, "повёрнутая лента сохранилась")
+	var loaded_third = b.get_building(Vector2i(43, 37))
+	check(loaded_third != null and "items" in loaded_third and loaded_third.direction == Vector2i.LEFT and loaded_third.items.size() == 1, "повёрнутая лента, её направление и уголь на ней сохранились")
+	check(b.get_building(Vector2i(42, 36)).direction == Vector2i.RIGHT, "первая лента и её направление сохранились")
 	check(b.get_building(Vector2i(37, 33)).auto_recipe == "Copper Ingot", "рецепт печи сохранился, печь занимает 2x2")
 	check(b.get_building(Vector2i(27, 30)).mirrored and b.get_building(Vector2i(27, 30)).sprite.flip_h, "отражённый бур сохранился отражённым")
 	var coal_before: int = gm.player.inventory.get_amount("Coal")
-	b.dismantle(Vector2i(42, 36))
+	b.dismantle(Vector2i(43, 37))
 	check(gm.player.inventory.get_amount("Coal") == coal_before + 1, "уголь с разобранной ленты вернулся в инвентарь")
 	b.dismantle(Vector2i(31, 25))
-	check(gm.world.get_object_at(Vector2i(30, 24)) == "Copper Ore" and gm.world.get_object_at(Vector2i(31, 25)) == "Copper Ore", "разобранный за любую клетку бур вернул руду")
+	check(b.get_building(Vector2i(30, 24)) == null and gm.world.deposits.get_deposit(Vector2i(31, 25)) == "Copper Deposit" and gm.world.deposits.get_amount(Vector2i(31, 25)) < 1000, "бур разобран за любую клетку, залежь под ним осталась, руды в ней меньше")
 	check(not db.items.has("Servo"), "Servo больше нет")
 
 	print("FAILURES: ", failures)

@@ -4,24 +4,8 @@ extends Machine
 @export var mine_time: float = 3.0
 @export var output_limit: int = 50
 
-# Объект под буром ("Copper Ore") и плитки руды из-под него: смещение от левой верхней клетки ->
-# плитка атласа объектов. Вернутся на место при разборке
-var deposit: String = ""
-var deposit_tiles: Dictionary = {}
-
-@onready var deposit_layer: Node2D = get_node("Deposit")
-
-func _ready() -> void:
-	super()
-	deposit_layer.draw.connect(_draw_deposit)
-
-# Руда под буром — плитки атласа объектов на своих клетках
-func _draw_deposit() -> void:
-	var atlas: TileSetAtlasSource = GameManager.world.gather_layer.tile_set.get_source(0)
-	var tile_size: Vector2 = Vector2(atlas.texture_region_size)
-	for offset in deposit_tiles:
-		var corner: Vector2 = Vector2(offset) * tile_size - Vector2(size) * tile_size / 2.0
-		deposit_layer.draw_texture_rect_region(atlas.texture, Rect2(corner, tile_size), atlas.get_tile_texture_region(deposit_tiles[offset]))
+# Бур добывает залежи под собой (World/Deposits): за цикл — штука с клетки, где осталось больше всего.
+# Залежи конечны, кончились все — бур стоит. Глыбы на залежи мешают поставить бур, их ломают руками
 
 func _physics_process(delta: float) -> void:
 	_exchange_with_network()
@@ -37,8 +21,9 @@ func _physics_process(delta: float) -> void:
 	if progress >= mine_time:
 		progress = 0.0
 		var ore: String = get_ore()
-		output[ore] = output.get(ore, 0) + 1
-		GameManager.discover(ore)
+		if _get_deposits().take(_get_deposit_cell()) > 0:
+			output[ore] = output.get(ore, 0) + 1
+			GameManager.discover(ore)
 
 # Руда выпадает только из жёлоба — снизу справа, у отражённого бура снизу слева — на ленту под ним,
 # если она не смотрит в бур. С других сторон бур с лентами не связан
@@ -49,20 +34,58 @@ func get_output_belt() -> Conveyor:
 	var belt: Conveyor = GameManager.buildings.get_building(get_chute_cell()) as Conveyor
 	return belt if belt and belt.direction != Vector2i.UP else null
 
+# Модуль залежей может отсутствовать — тогда бур просто ничего не добывает
+func _get_deposits() -> Deposits:
+	return GameManager.world.deposits if GameManager.world else null
+
+# Клетка под буром, где руды больше всего, или Vector2i.MAX, если руды нет
+func _get_deposit_cell() -> Vector2i:
+	var best: Vector2i = Vector2i.MAX
+	var deposits: Deposits = _get_deposits()
+	if deposits == null:
+		return best
+	for area_cell in get_cells():
+		if deposits.get_amount(area_cell) > deposits.get_amount(best):
+			best = area_cell
+	return best
+
+# Что бур добывает сейчас, или "", если залежи под ним кончились
 func get_ore() -> String:
-	return Database.objects[deposit]["Drop"]
+	var deposit_cell: Vector2i = _get_deposit_cell()
+	if deposit_cell == Vector2i.MAX:
+		return ""
+	return Database.deposits[_get_deposits().get_deposit(deposit_cell)]["Drop"]
+
+func get_ore_left() -> int:
+	var deposits: Deposits = _get_deposits()
+	var left: int = 0
+	if deposits:
+		for area_cell in get_cells():
+			left += deposits.get_amount(area_cell)
+	return left
 
 func has_job() -> bool:
-	return output.get(get_ore(), 0) < output_limit
+	var ore: String = get_ore()
+	return ore != "" and output.get(ore, 0) < output_limit
 
 func get_progress_ratio() -> float:
 	return progress / mine_time
 
 func get_status_text() -> String:
+	var ore: String = get_ore()
 	var lines: PackedStringArray = []
-	lines.append("Mining %s" % get_ore() if has_job() else "Storage full")
+	if ore == "":
+		lines.append("No ore left")
+	else:
+		lines.append("Mining %s" % ore if has_job() else "Storage full")
+		lines.append("Ore left: %d" % get_ore_left())
 	lines.append(_get_power_text())
-	lines.append("Ready: %d / %d" % [output.get(get_ore(), 0), output_limit])
+	# Залежь кончилась — показывается всё, что бур ещё не отдал
+	var waiting: int = output.get(ore, 0)
+	if ore == "":
+		for item in output:
+			waiting += output[item]
+	lines.append("Ready: %d / %d" % [waiting, output_limit])
 	if get_speed() != speed:
 		lines.append("Speed %d%%" % roundi(get_speed() / speed * 100.0))
 	if get_output_belt() != null:
@@ -71,13 +94,13 @@ func get_status_text() -> String:
 		lines.append("Sends ore to the network")
 	return "\n".join(lines)
 
-func get_save_data() -> Dictionary:
-	var data: Dictionary = super()
-	data["Deposit"] = deposit
-	data["Deposit_Tiles"] = deposit_tiles
-	return data
-
 func load_save_data(data: Dictionary) -> void:
 	super(data)
-	deposit = data["Deposit"]
-	deposit_tiles = data.get("Deposit_Tiles", {})
+	# Сохранения до залежей: бур стоял на глыбах и забирал их под себя — теперь под ним их залежь
+	var old_deposit: String = Database.get_boulder_deposit(data.get("Deposit", ""))
+	var deposits: Deposits = _get_deposits()
+	if old_deposit == "" or deposits == null:
+		return
+	for offset in data.get("Deposit_Tiles", {}):
+		if deposits.get_deposit(cell + offset) == "":
+			deposits.set_deposit(cell + offset, old_deposit, Database.deposits[old_deposit]["Amount"])

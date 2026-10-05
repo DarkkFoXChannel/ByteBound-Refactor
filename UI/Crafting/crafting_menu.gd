@@ -686,7 +686,7 @@ func _get_source_text(item: String) -> String:
 	for object in Database.objects:
 		var object_data: Dictionary = Database.objects[object]
 		if object_data["Drop"] == item or object_data.get("Bonus_Drop", "") == item:
-			sources.append(object + (" (or a drill on it)" if object_data.get("Drillable", false) else ""))
+			sources.append(object + (" (or a drill on its deposit)" if Database.get_boulder_deposit(object) != "" else ""))
 	var text: String = Database.items[item].get("Description", "")
 	if sources.is_empty():
 		return text + "\nNo recipe yet"

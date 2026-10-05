@@ -30,9 +30,9 @@ func _initialize() -> void:
 	atlas.texture = load("res://World/Tiles/Art/TF_Objects.png")
 	atlas.texture_region_size = Vector2i(16, 16)
 	objects.add_source(atlas, 0)
-	# Камни: тело — нижние две трети картинки
+	# Камни: тело — нижние две трети картинки. Ряд 4 (руда с вкраплениями) — 5 видов
 	for y in 5:
-		for x in 3:
+		for x in 5 if y == 4 else 3:
 			var coords: Vector2i = Vector2i(x, y)
 			atlas.create_tile(coords)
 			var data: TileData = atlas.get_tile_data(coords, 0)

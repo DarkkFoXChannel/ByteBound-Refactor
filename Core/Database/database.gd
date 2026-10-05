@@ -4,6 +4,8 @@ const PLACEHOLDER_ICON: String = "res://icon.svg"
 const ITEMS_PATH: String = "res://Entities/Objects/Resources/Items/"
 const BUILDINGS_PATH: String = "res://Entities/Buildings/"
 
+# Объекты на карте (плитки GatherableLayer). Atlas_Coords — виды объекта в атласе, руда на земле — камень
+# с вкраплениями. Old_Atlas_Coords — прежние виды: в старых сохранениях заменяются нынешними
 var objects: Dictionary = {
 	"Tree" = {
 		Icon_Path = null,
@@ -19,24 +21,24 @@ var objects: Dictionary = {
 		Health = 5,
 		Drop = "Stone",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
-		Drillable = true,
+		Atlas_Coords = [Vector2i(0, 0), Vector2i(1, 0)],
+		Old_Atlas_Coords = [Vector2i(2, 0)],
 	},
 	"Coal Ore" = {
 		Icon_Path = null,
 		Health = 7,
 		Drop = "Coal",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
-		Drillable = true,
+		Atlas_Coords = [Vector2i(3, 4)],
+		Old_Atlas_Coords = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
 	},
 	"Copper Ore" = {
 		Icon_Path = null,
 		Health = 7,
 		Drop = "Raw Copper",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), Vector2i(2, 4)],
-		Drillable = true,
+		Atlas_Coords = [Vector2i(2, 4)],
+		Old_Atlas_Coords = [Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3)],
 	},
 	"Tin Ore" = {
 		Icon_Path = null,
@@ -44,15 +46,14 @@ var objects: Dictionary = {
 		Drop = "Raw Tin",
 		Drop_Amount = [1, 30],
 		Atlas_Coords = [Vector2i(1, 4)],
-		Drillable = true,
 	},
 	"Iron Ore" = {
 		Icon_Path = null,
 		Health = 9,
 		Drop = "Raw Iron",
 		Drop_Amount = [1, 30],
-		Atlas_Coords = [Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)],
-		Drillable = true,
+		Atlas_Coords = [Vector2i(4, 4)],
+		Old_Atlas_Coords = [Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)],
 	},
 	"Gold Ore" = {
 		Icon_Path = null,
@@ -60,12 +61,31 @@ var objects: Dictionary = {
 		Drop = "Raw Gold",
 		Drop_Amount = [1, 30],
 		Atlas_Coords = [Vector2i(0, 4)],
-		Drillable = true,
 	},
 }
 
+# Залежи на земле, как в Factorio (слой World/Deposits): бур на них добывает Drop, пока на клетке
+# не кончится Amount; руками не добываются. Boulder — глыба той же руды: генератор кладёт её поверх
+# части залежи, а в старых сохранениях под каждой такой глыбой появляется залежь. Atlas — левая
+# верхняя плитка набора 3x3 в World/Deposits/Art/TF_Deposits.png (tools/tf_deposits.gd)
+var deposits: Dictionary = {
+	"Stone Deposit" = {Drop = "Stone", Amount = 1000, Boulder = "Rock", Atlas = Vector2i(0, 0)},
+	"Coal Deposit" = {Drop = "Coal", Amount = 1000, Boulder = "Coal Ore", Atlas = Vector2i(3, 0)},
+	"Iron Deposit" = {Drop = "Raw Iron", Amount = 1000, Boulder = "Iron Ore", Atlas = Vector2i(6, 0)},
+	"Copper Deposit" = {Drop = "Raw Copper", Amount = 1000, Boulder = "Copper Ore", Atlas = Vector2i(9, 0)},
+	"Tin Deposit" = {Drop = "Raw Tin", Amount = 1000, Boulder = "Tin Ore", Atlas = Vector2i(12, 0)},
+	"Gold Deposit" = {Drop = "Raw Gold", Amount = 1000, Boulder = "Gold Ore", Atlas = Vector2i(15, 0)},
+}
+
+# Залежь, глыбы которой — этот объект, или ""
+func get_boulder_deposit(object: String) -> String:
+	for deposit in deposits:
+		if deposits[deposit]["Boulder"] == object:
+			return deposit
+	return ""
+
 # Type: Material, Component, Equipment, Building
-# Building: Scene — сцена постройки, Place_On = "Deposit" — ставится только на руду/камень,
+# Building: Scene — сцена постройки, Place_On = "Deposit" — ставится только на залежь (Database.deposits),
 # Walkable — не мешает ходить (провода), Cable — провод, число — уровень (протяжкой провод
 # заменяет только провод уровнем ниже), Pipe — труба для жидкостей, Place_On = "Shore" — только на берегу
 var items: Dictionary = {
@@ -942,6 +962,13 @@ func known_items(saved: Dictionary) -> Dictionary:
 		if items.has(item):
 			result[item] = saved[item]
 	return result
+
+# Плитка объекта из старого сохранения -> нынешний вид того же объекта (Old_Atlas_Coords), иначе та же плитка
+func update_object_tile(coords: Vector2i) -> Vector2i:
+	for object in objects:
+		if objects[object].get("Old_Atlas_Coords", []).has(coords):
+			return objects[object]["Atlas_Coords"].pick_random()
+	return coords
 
 func get_recipe_result(recipe: String) -> String:
 	return craftings[recipe].get("Result", recipe)

@@ -37,6 +37,10 @@ var map_rect: Rect2 = Rect2()
 var object_health: Dictionary[Vector2i, float] = {}
 # Предметы на земле
 var drops: Node2D = null
+# Залежи руды под постройками (World/Deposits). Если их нет ни в сохранении, ни от генератора
+# (старый мир, нарисованная карта), они появляются под глыбами руды
+var deposits: Deposits = null
+var has_deposits: bool = false
 
 func _ready() -> void:
 	GameManager.world = self
@@ -47,6 +51,9 @@ func _ready() -> void:
 	drops.y_sort_enabled = true
 	drops.use_parent_material = true
 	add_child(drops)
+	deposits = Deposits.new()
+	add_child(deposits)
+	move_child(deposits, water_layer.get_index())
 	# Игрок и интерфейс готовы только после _ready всей сцены
 	_start_game.call_deferred()
 
@@ -54,9 +61,17 @@ func _start_game() -> void:
 	if not GameManager.save_manager.load_game():
 		if use_generated_map:
 			map_seed = randi()
-			var spawn: Vector2i = MapGenerator.new().generate(map_seed, get_layers())
+			var generator: MapGenerator = MapGenerator.new()
+			var spawn: Vector2i = generator.generate(map_seed, get_layers())
 			GameManager.player.global_position = terrain.map_to_local(spawn)
+			for cell in generator.deposits:
+				var deposit: String = generator.deposits[cell]
+				deposits.set_deposit(cell, deposit, Database.deposits[deposit]["Amount"])
+			has_deposits = true
 		object_limit = gather_layer.get_used_cells().size()
+	_update_old_objects()
+	if not has_deposits:
+		_add_deposits_under_boulders()
 	_setup_water()
 	# Остров — клетки с землёй, море вокруг в карту не входит
 	var used_rect: Rect2i = terrain.get_used_rect()
@@ -194,6 +209,20 @@ func _on_cell_dismantle(mouse_pos: Vector2):
 		return
 	buildings.dismantle(cell)
 
+# Прежние виды объектов из сохранения или нарисованной карты (цветные камни руды) — на нынешние
+func _update_old_objects() -> void:
+	for cell in gather_layer.get_used_cells():
+		var coords: Vector2i = gather_layer.get_cell_atlas_coords(cell)
+		var updated: Vector2i = Database.update_object_tile(coords)
+		if updated != coords:
+			gather_layer.set_cell(cell, 0, updated)
+
+func _add_deposits_under_boulders() -> void:
+	for cell in gather_layer.get_used_cells():
+		var deposit: String = Database.get_boulder_deposit(get_object_at(cell))
+		if deposit != "" and deposits.get_deposit(cell) == "":
+			deposits.set_deposit(cell, deposit, Database.deposits[deposit]["Amount"])
+
 # Название объекта из Database.objects в клетке или ""
 func get_object_at(cell: Vector2i) -> String:
 	var atlas_coords: Vector2i = gather_layer.get_cell_atlas_coords(cell)
@@ -215,7 +244,7 @@ func _respawn_object() -> void:
 	var cells: Array[Vector2i] = terrain.get_used_cells()
 	for attempt in 10:
 		var cell: Vector2i = cells.pick_random()
-		if not is_land(cell) or get_object_at(cell) != "" or buildings.get_building(cell):
+		if not is_land(cell) or get_object_at(cell) != "" or buildings.get_building(cell) or deposits.get_deposit(cell) != "":
 			continue
 		if absi(cell.x - player_cell.x) <= 4 and absi(cell.y - player_cell.y) <= 4:
 			continue
@@ -269,6 +298,7 @@ func get_save_data() -> Dictionary:
 		Water = water_layer.tile_map_data,
 		Objects = gather_layer.tile_map_data,
 		Object_Limit = object_limit,
+		Deposits = deposits.get_save_data(),
 		Drops = drops.get_children().map(func(world_item: WorldItem) -> Dictionary: return world_item.get_save_data()),
 	}
 
@@ -280,6 +310,8 @@ func load_save_data(data: Dictionary) -> void:
 	water_layer.tile_map_data = data["Water"]
 	gather_layer.tile_map_data = data["Objects"]
 	object_limit = data["Object_Limit"]
+	has_deposits = data.has("Deposits")
+	deposits.load_save_data(data.get("Deposits", {}))
 	for drop in data.get("Drops", []):
 		if Database.items.has(drop["Item"]):
 			spawn_world_item(drop["Item"], drop["Amount"], drop["Position"], 0.0)
