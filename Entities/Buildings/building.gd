@@ -16,6 +16,8 @@ var item_name: String = ""
 # Левая верхняя клетка постройки и сколько клеток она занимает
 var cell: Vector2i = Vector2i.ZERO
 var size: Vector2i = Vector2i.ONE
+# Отражена по горизонтали (R у несимметричных машин: у бура жёлоб слева, а не справа)
+var mirrored: bool = false
 var network: PowerNetwork = null
 var data_network: DataNetwork = null
 var fluid_network: FluidNetwork = null
@@ -68,7 +70,15 @@ func get_storage_cells() -> Array[StorageCell]:
 func accepts_items_from(_direction: Vector2i) -> bool:
 	return false
 
-# Обмен предметами с соседями (выход машины, конвейер, вход машины): сколько можно забрать, забрать, положить
+# Возьмёт ли предмет, который в неё везёт лента: ящики и склады — да, машины — нет (их загружают руки)
+func takes_from_belts() -> bool:
+	return true
+
+# Лента, на которую постройка сама выдаёт продукцию (бур — под жёлобом), или null
+func get_output_belt() -> Conveyor:
+	return null
+
+# Обмен предметами с соседями (руки, конвейер): сколько можно забрать, забрать, положить
 func get_extractable(_item: String) -> int:
 	return 0
 

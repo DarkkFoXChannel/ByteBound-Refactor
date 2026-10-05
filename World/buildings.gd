@@ -30,9 +30,12 @@ var is_dragging: bool = false
 var last_placed_cell: Vector2i = Vector2i.MAX
 # Куда смотрит новый конвейер (R)
 var build_direction: Vector2i = Vector2i.RIGHT
-# Метки руки рисуются отдельным слоем поверх построек: у призрака и у руки под курсором
+# Отражена ли новая несимметричная машина (R)
+var build_mirrored: bool = false
+# Метки руки и жёлоба бура рисуются отдельным слоем поверх построек: у призрака и у постройки
+# под курсором
 var marks_layer: Node2D = null
-var hovered_arm: RobotArm = null
+var hovered: Building = null
 # Как выглядит призрак постройки: [картинка, смещение] — по предмету
 var ghost_looks: Dictionary = {}
 
@@ -62,9 +65,9 @@ func _add_layers() -> void:
 	get_parent().move_child(conveyors_layer, cables_layer.get_index() + 1)
 
 func _process(_delta: float) -> void:
-	hovered_arm = null
+	hovered = null
 	if build_item == "" and GameManager.is_mouse_over_world():
-		hovered_arm = buildings.get(get_mouse_cell()) as RobotArm
+		hovered = buildings.get(get_mouse_cell())
 	marks_layer.queue_redraw()
 	if build_item == "":
 		return
@@ -102,8 +105,18 @@ func _draw_marks() -> void:
 	if build_item != "":
 		if ghost.visible and is_arm_item(build_item):
 			_draw_arm_marks(get_mouse_cell(), build_direction)
-	elif is_instance_valid(hovered_arm):
-		_draw_arm_marks(hovered_arm.cell, hovered_arm.direction)
+		elif ghost.visible and Database.items[build_item].get("Chute", false):
+			var size: Vector2i = Database.get_building_size(build_item)
+			_draw_chute_mark(get_build_cell() + Vector2i(0 if build_mirrored else size.x - 1, size.y))
+	elif is_instance_valid(hovered) and hovered is RobotArm:
+		_draw_arm_marks(hovered.cell, hovered.direction)
+	elif is_instance_valid(hovered) and hovered is Drill:
+		_draw_chute_mark(hovered.get_chute_cell())
+
+# Клетка под жёлобом бура: туда падает руда, ленту ставить сюда
+func _draw_chute_mark(cell: Vector2i) -> void:
+	_draw_corners(cell, PUT_COLOR)
+	_draw_arrow(terrain.map_to_local(cell), Vector2i.DOWN, PUT_COLOR)
 
 # Уголки на клетках источника и цели и стрелки на стыках: откуда рука берёт и куда кладёт
 func _draw_arm_marks(cell: Vector2i, direction: Vector2i) -> void:
@@ -180,11 +193,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_build_item("")
 		get_viewport().set_input_as_handled()
 
-# R: повернуть ленту или руку — призрак в режиме стройки или постройку под курсором
+# R: ленту и руку повернуть, несимметричную машину отразить — призрак в режиме стройки или
+# постройку под курсором. Остальные постройки не поворачиваются
 func _rotate() -> void:
 	if build_item != "":
 		if is_directional_item(build_item):
 			build_direction = Vector2i(-build_direction.y, build_direction.x)
+		elif is_mirror_item(build_item):
+			build_mirrored = not build_mirrored
+			_update_ghost_look()
 		return
 	var cell: Vector2i = get_mouse_cell()
 	if not GameManager.is_mouse_over_world() or not GameManager.is_in_reach(terrain.map_to_local(cell)):
@@ -192,6 +209,8 @@ func _rotate() -> void:
 	var building: Building = buildings.get(cell)
 	if building and building.has_method("rotate_clockwise"):
 		building.call("rotate_clockwise")
+	elif building is Machine and is_mirror_item(building.item_name):
+		(building as Machine).set_mirrored(not building.mirrored)
 
 # Призрак — картинка самой постройки: у ленты и руки своя на каждое направление, у постройки
 # с одной картинкой (спрайты пака) — её спрайт, стоящий на клетке, у остальных — иконка
@@ -205,6 +224,9 @@ func _update_ghost_look() -> void:
 		look = _get_scene_look(build_item)
 	ghost.texture = look[0]
 	ghost.offset = look[1]
+	ghost.flip_h = is_mirror_item(build_item) and build_mirrored
+	if ghost.flip_h:
+		ghost.offset.x = -ghost.offset.x
 
 func _get_scene_look(item: String) -> Array:
 	if not ghost_looks.has(item):
@@ -269,6 +291,10 @@ func is_conveyor_item(item: String) -> bool:
 # Ставится в направлении build_direction и поворачивается на R: лента, рука
 func is_directional_item(item: String) -> bool:
 	return Database.items[item].get("Directional", false)
+
+# Несимметричная машина: R отражает её по горизонтали (бур, котёл)
+func is_mirror_item(item: String) -> bool:
+	return Database.items[item].get("Mirror", false)
 
 func is_arm_item(item: String) -> bool:
 	return is_directional_item(item) and not is_conveyor_item(item)
@@ -427,6 +453,8 @@ func place(item: String, cell: Vector2i) -> void:
 		building.direction = build_direction
 	elif building is RobotArm:
 		building.direction = build_direction
+	elif is_mirror_item(item):
+		building.mirrored = build_mirrored
 
 	EventBus.remove_item_from_inventory.emit(item, 1)
 	# Провод поверх другого провода заменяет его, старый возвращается в инвентарь
@@ -600,7 +628,10 @@ func get_save_data() -> Array:
 	_store_fluids_to_pipes()
 	var data: Array = []
 	for building in _get_all_buildings():
-		data.append({Item = building.item_name, Cell = building.cell, Data = building.get_save_data()})
+		var entry: Dictionary = {Item = building.item_name, Cell = building.cell, Data = building.get_save_data()}
+		if building.mirrored:
+			entry["Mirrored"] = true
+		data.append(entry)
 	return data
 
 func load_save_data(data: Array) -> void:
@@ -609,6 +640,7 @@ func load_save_data(data: Array) -> void:
 		if not Database.items.has(entry["Item"]):
 			continue
 		var building: Building = create_building(entry["Item"], entry["Cell"])
+		building.mirrored = entry.get("Mirrored", false)
 		building.load_save_data(entry["Data"])
 		_add_building(building)
 	rebuild_networks()

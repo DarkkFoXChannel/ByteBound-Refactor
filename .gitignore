@@ -4,3 +4,6 @@
 
 # Temporary files the editor leaves when saving scenes
 *.tmp
+
+# Логи тестов (tests/run.sh)
+tests/logs/

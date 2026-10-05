@@ -19,30 +19,18 @@ const SHEET_FRAME_WIDTH: float = 96.0
 const FRAMES: int = 8
 const FPS: float = 10.0
 const TILE: float = 16.0
-const OUTLINE: Color = Color("2a1f3d")
-const RAIL_LIGHT: Color = Color("c2c6cf")
-const RAIL: Color = Color("8f94a3")
 const ITEM_SIZE: float = 12.0
 const CAP_START: int = 1
 const CAP_END: int = 2
-# Шлюзы на стыке с постройкой: короб со шторкой поперёк ленты, 3 пикселя на ленте и 6 над краем
-# соседней клетки. Полоска на крыше: синяя — лента несёт в постройку, оранжевая — забирает из машины
-const FUNNEL_INPUT: int = 1
-const FUNNEL_OUTPUT: int = 2
-const FUNNEL_SIZE: Vector2i = Vector2i(9, 22)
-const FUNNEL_ON_BELT: int = 3
-const FUNNEL_INPUT_COLOR: Color = Color("4aa8ff")
-const FUNNEL_OUTPUT_COLOR: Color = Color("ff9a3c")
-const FLAP: Color = Color("26222f")
-const FLAP_LIGHT: Color = Color("3a3545")
-const METAL_DARK: Color = Color("6b7080")
+# Стыки с постройками: лента несёт в постройку впереди, лента забирает из машины сзади
+const EDGE_INPUT: int = 1
+const EDGE_OUTPUT: int = 2
 # Предмет, который сейчас разбирается, для дошедших до него по кругу: STACK_MOVING — считается, что
 # уедет, STACK_RELIED — на это уже положились, STACK_STAYING — считается, что стоит
 const STACK_MOVING: int = 0
 const STACK_RELIED: int = 1
 const STACK_STAYING: int = 2
 
-static var funnel_textures: Dictionary = {}
 static var ghost_textures: Dictionary = {}
 # Шаг лент: какой шаг уже разобран, и решения этого шага по номерам предметов
 static var resolved_step: int = -1
@@ -68,7 +56,7 @@ var bend: int = 0
 var shape_direction: Vector2i = Vector2i.ZERO
 var drawn_key: Vector4i = Vector4i.MAX
 var drew_items: bool = false
-var funnels: int = 0
+var edges: int = 0
 
 func _ready() -> void:
 	items_layer.draw.connect(_draw_items)
@@ -93,10 +81,10 @@ func _process(_delta: float) -> void:
 	if key != drawn_key:
 		drawn_key = key
 		queue_redraw()
-	var new_funnels: int = _find_funnels()
-	if drew_items or not items.is_empty() or new_funnels != funnels:
+	var new_edges: int = _find_edges()
+	if drew_items or not items.is_empty() or new_edges != edges:
 		items_layer.queue_redraw()
-	funnels = new_funnels
+	edges = new_edges
 	drew_items = not items.is_empty()
 
 # Сколько пройдено от начала текущего шага (0..1) — для плавного рисования между тиками
@@ -205,7 +193,7 @@ func _get_next_belt() -> Conveyor:
 
 func _can_hand_over(item: String) -> bool:
 	var target: Building = GameManager.buildings.get_building(cell + direction)
-	return target != null and not target is Conveyor and target.accepts_items_from(-direction) and target.get_insert_space(item) > 0
+	return target != null and not target is Conveyor and target.accepts_items_from(-direction) and target.takes_from_belts() and target.get_insert_space(item) > 0
 
 func _apply_move(entry: Dictionary, next: Conveyor) -> void:
 	if next == null:
@@ -224,7 +212,7 @@ func _new_item(item: String, from: Vector2) -> Dictionary:
 func accepts_items_from(from: Vector2i) -> bool:
 	return from != direction
 
-# Новый предмет выезжает из-под шлюза у начала ленты к её середине за этот шаг, в ногу с остальными
+# Новый предмет выезжает от начала ленты к её середине за этот шаг, в ногу с остальными
 func insert_item(item: String, amount: int) -> int:
 	if amount <= 0 or not items.is_empty():
 		return 0
@@ -286,9 +274,9 @@ func _is_fed_from(from: Vector2i, with_machines: bool) -> bool:
 	var neighbor: Building = GameManager.buildings.get_building(from)
 	if neighbor is Conveyor:
 		return from + (neighbor as Conveyor).direction == cell
-	# Машина кормит ленту, которая от неё уходит
-	if with_machines and neighbor is Machine:
-		return (neighbor as Machine).has_output_port() and from == cell - direction
+	# Постройка кормит ленту, которая стоит у её выхода (бур — под жёлобом) и уходит от неё
+	if with_machines and neighbor != null:
+		return from == cell - direction and neighbor.get_output_belt() == self
 	return false
 
 # Клетка, со стороны которой лента начинается: сзади, а на повороте — сбоку
@@ -375,16 +363,16 @@ static func get_ghost_texture(forward: Vector2i) -> Texture2D:
 		ghost_textures[forward] = ImageTexture.create_from_image(image)
 	return ghost_textures[forward]
 
-func _find_funnels() -> int:
+func _find_edges() -> int:
 	var result: int = 0
 	var target: Building = GameManager.buildings.get_building(cell + direction)
-	if target and not target is Conveyor and target.accepts_items_from(-direction):
-		result |= FUNNEL_INPUT
-	if _is_fed_from(cell - direction, true) and GameManager.buildings.get_building(cell - direction) is Machine:
-		result |= FUNNEL_OUTPUT
+	if target and not target is Conveyor and target.accepts_items_from(-direction) and target.takes_from_belts():
+		result |= EDGE_INPUT
+	if _is_fed_from(cell - direction, true) and not GameManager.buildings.get_building(cell - direction) is Conveyor:
+		result |= EDGE_OUTPUT
 	return result
 
-# Предметы уходят под шторку шлюза и выходят из-под неё: дальше шторки их не видно
+# Предмет уходит в постройку и выходит из машины на краю клетки: поверх постройки его не видно
 func _draw_items() -> void:
 	var clip: Rect2 = _get_item_clip()
 	var phase: float = get_step_phase()
@@ -397,50 +385,12 @@ func _draw_items() -> void:
 		var icon: Texture2D = Database.get_item_icon(entry["Item"])
 		var ratio: Vector2 = icon.get_size() / rect.size
 		items_layer.draw_texture_rect_region(icon, visible_rect, Rect2((visible_rect.position - rect.position) * ratio, visible_rect.size * ratio))
-	items_layer.draw_set_transform(Vector2.ZERO, Vector2(direction).angle())
-	if funnels & FUNNEL_INPUT != 0:
-		items_layer.draw_texture(_get_funnel_texture(false), Vector2(TILE / 2.0 - FUNNEL_ON_BELT, -FUNNEL_SIZE.y / 2.0))
-	if funnels & FUNNEL_OUTPUT != 0:
-		items_layer.draw_texture(_get_funnel_texture(true), Vector2(-TILE / 2.0 + FUNNEL_ON_BELT - FUNNEL_SIZE.x, -FUNNEL_SIZE.y / 2.0))
-	items_layer.draw_set_transform(Vector2.ZERO)
 
 func _get_item_clip() -> Rect2:
-	var from: float = -TILE / 2.0 + FUNNEL_ON_BELT if funnels & FUNNEL_OUTPUT != 0 else -64.0
-	var to: float = TILE / 2.0 - FUNNEL_ON_BELT if funnels & FUNNEL_INPUT != 0 else 64.0
+	var from: float = -TILE / 2.0 if edges & EDGE_OUTPUT != 0 else -64.0
+	var to: float = TILE / 2.0 if edges & EDGE_INPUT != 0 else 64.0
 	var perp: Vector2 = Vector2(-direction.y, direction.x)
 	return Rect2(Vector2(direction) * from + perp * 64.0, Vector2.ZERO).expand(Vector2(direction) * to - perp * 64.0)
-
-static func _get_funnel_texture(is_output: bool) -> Texture2D:
-	if not funnel_textures.has(is_output):
-		var image: Image = paint_funnel(FUNNEL_OUTPUT_COLOR if is_output else FUNNEL_INPUT_COLOR)
-		if is_output:
-			image.flip_x()
-		funnel_textures[is_output] = ImageTexture.create_from_image(image)
-	return funnel_textures[is_output]
-
-# Шлюз для ленты, идущей вправо: слева тёмная щель со шторкой, за ней металлическая крыша
-static func paint_funnel(accent: Color) -> Image:
-	var image: Image = Image.create(FUNNEL_SIZE.x, FUNNEL_SIZE.y, false, Image.FORMAT_RGBA8)
-	var last: Vector2i = FUNNEL_SIZE - Vector2i.ONE
-	for y in FUNNEL_SIZE.y:
-		for x in FUNNEL_SIZE.x:
-			var edge_x: bool = x == 0 or x == last.x
-			var edge_y: bool = y == 0 or y == last.y
-			if edge_x and edge_y:
-				continue
-			var color: Color = RAIL
-			if edge_x or edge_y:
-				color = OUTLINE
-			elif x <= 2 and y >= 3 and y <= last.y - 3:
-				color = FLAP if x == 1 or posmod(y, 4) < 2 else FLAP_LIGHT
-			elif x == 3:
-				color = RAIL_LIGHT
-			elif x == last.x - 1:
-				color = METAL_DARK
-			elif x == 5 and y >= 7 and y <= last.y - 7:
-				color = accent
-			image.set_pixel(x, y, color)
-	return image
 
 # ---------- инфо и сохранение ----------
 

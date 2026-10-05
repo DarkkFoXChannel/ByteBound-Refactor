@@ -40,6 +40,8 @@ func _update_text() -> void:
 			cable_hint = "    X  remove pipe"
 		elif GameManager.buildings.is_directional_item(build_item):
 			cable_hint = "    R  turn"
+		elif GameManager.buildings.is_mirror_item(build_item):
+			cable_hint = "    R  flip"
 		text = "Building: %s    %s%s" % [build_item, BUILD_HINT, cable_hint]
 	elif GameManager.buildings and GameManager.buildings.get_linked_access_point():
 		text = DEFAULT_HINT + LINK_HINT

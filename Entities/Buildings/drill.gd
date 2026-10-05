@@ -12,6 +12,7 @@ var deposit_tiles: Dictionary = {}
 @onready var deposit_layer: Node2D = get_node("Deposit")
 
 func _ready() -> void:
+	super()
 	deposit_layer.draw.connect(_draw_deposit)
 
 # Руда под буром — плитки атласа объектов на своих клетках
@@ -39,9 +40,14 @@ func _physics_process(delta: float) -> void:
 		output[ore] = output.get(ore, 0) + 1
 		GameManager.discover(ore)
 
-# У бура нет рецептов, но руду он отдаёт на ленты, которые от него уходят
-func has_output_port() -> bool:
-	return true
+# Руда выпадает только из жёлоба — снизу справа, у отражённого бура снизу слева — на ленту под ним,
+# если она не смотрит в бур. С других сторон бур с лентами не связан
+func get_chute_cell() -> Vector2i:
+	return cell + Vector2i(0 if mirrored else size.x - 1, size.y)
+
+func get_output_belt() -> Conveyor:
+	var belt: Conveyor = GameManager.buildings.get_building(get_chute_cell()) as Conveyor
+	return belt if belt and belt.direction != Vector2i.UP else null
 
 func get_ore() -> String:
 	return Database.objects[deposit]["Drop"]
@@ -59,8 +65,8 @@ func get_status_text() -> String:
 	lines.append("Ready: %d / %d" % [output.get(get_ore(), 0), output_limit])
 	if get_speed() != speed:
 		lines.append("Speed %d%%" % roundi(get_speed() / speed * 100.0))
-	if not _get_output_belts().is_empty():
-		lines.append("Sends ore to a belt")
+	if get_output_belt() != null:
+		lines.append("Drops ore onto the belt under its chute")
 	elif is_data_online():
 		lines.append("Sends ore to the network")
 	return "\n".join(lines)

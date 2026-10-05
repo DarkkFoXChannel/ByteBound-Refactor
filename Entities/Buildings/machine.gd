@@ -8,7 +8,7 @@ const LED_NO_POWER: Color = Color("ff4a4a")
 const BADGE_BACKGROUND: Color = Color(0.075, 0.075, 0.15, 0.85)
 # Задание не от вычислительного ядра (обычное: вручную или Auto)
 const NO_OWNER: Vector2i = Vector2i.MIN
-# Как часто машина кладёт готовое на уходящие ленты: чаще шага лент, чтобы не пропускать свободное место
+# Как часто бур кладёт руду на ленту под жёлобом: чаще шага лент, чтобы не пропускать свободное место
 const TRANSFER_INTERVAL: float = 0.05
 # Сколько крафтов сырья для авторецепта машина держит во входном буфере
 const INPUT_CRAFTS: int = 2
@@ -21,7 +21,7 @@ const INPUT_CRAFTS: int = 2
 # Индикатор работы (2x2 пикселя) относительно центра. Vector2.ZERO — без индикатора
 @export var led_position: Vector2 = Vector2.ZERO
 # Спрайты пака Tiny Factory: в простое — картинка из сцены, при работе — этот лист кадров.
-# Без листа — кадры 1 и 2 основной картинки. Спрайт стоит низом на нижнем крае клетки
+# Без листа — кадры 1 и 2 основной картинки. Спрайт стоит низом на нижнем крае постройки
 @export var work_sheet: Texture2D = null
 @export var work_frames: int = 1
 @export var work_fps: float = 8.0
@@ -43,6 +43,23 @@ var upgrades: Dictionary[String, int] = {}
 var input: Dictionary[String, int] = {}
 var transfer_timer: float = 0.0
 var idle_texture: Texture2D = null
+
+func _ready() -> void:
+	if mirrored:
+		_flip()
+
+func set_mirrored(value: bool) -> void:
+	if value != mirrored:
+		mirrored = value
+		_flip()
+
+# Отражение: спрайт, его сдвиг и индикатор работы — зеркально
+func _flip() -> void:
+	sprite.flip_h = mirrored
+	sprite.offset.x = -sprite.offset.x
+	if led_position != Vector2.ZERO:
+		led_position.x = -led_position.x - 2.0
+	queue_redraw()
 
 func _physics_process(delta: float) -> void:
 	_exchange_with_network()
@@ -82,17 +99,18 @@ func _show_sheet_frame(delta: float) -> void:
 		# пикселя, сглаживающий шейдер подмешивает к краю спрайта полоску соседнего кадра
 		sprite.region_enabled = is_working
 		sprite.region_filter_clip_enabled = true
-		sprite.offset.y = 16.0 - texture.get_height() / 2.0
+		sprite.offset.y = size.y * 8.0 - texture.get_height() / 2.0
 	if is_working:
 		animation_time += delta
 		var width: float = float(work_sheet.get_width()) / work_frames
 		sprite.region_rect = Rect2(width * (int(animation_time * work_fps) % work_frames), 0, width, work_sheet.get_height())
 
 func _draw() -> void:
-	# Готовая продукция — значок в левом верхнем углу клетки, чтобы не налезать на соседей
+	# Готовая продукция — значок в левом верхнем углу постройки, чтобы не налезать на соседей
 	if not output.is_empty():
-		draw_rect(Rect2(-16, -17, 14, 14), BADGE_BACKGROUND)
-		draw_texture_rect(Database.get_item_icon(output.keys()[0]), Rect2(-17, -18, 16, 16), false)
+		var corner: Vector2 = -Vector2(size) * 8.0
+		draw_rect(Rect2(corner + Vector2(0, -1), Vector2(14, 14)), BADGE_BACKGROUND)
+		draw_texture_rect(Database.get_item_icon(output.keys()[0]), Rect2(corner + Vector2(-1, -2), Vector2(16, 16)), false)
 	if led_position != Vector2.ZERO:
 		draw_rect(Rect2(led_position, Vector2(2, 2)), get_led_color())
 
@@ -114,8 +132,8 @@ func _finish_job(recipe: String) -> void:
 func _exchange_with_network() -> void:
 	if not is_data_online():
 		return
-	# Ленты важнее сети: если от машины уходит лента, продукция идёт на неё
-	if _get_output_belts().is_empty():
+	# Ленты важнее сети: если у машины есть лента на выходе (бур), продукция идёт на неё
+	if get_output_belt() == null:
 		for item in output.keys():
 			_remove_output(item, data_network.put(item, output[item]))
 	if auto_recipe != "" and _get_jobs_left() < 2:
@@ -155,37 +173,23 @@ func get_power_use() -> float:
 
 # ---------- вход и выход ----------
 
-# Принимают сырьё машины с рецептами (печи, дробилка, ассемблер, генератор, котёл),
-# отдают продукцию те, чьи рецепты что-то делают (генератор и котёл только жгут топливо)
+# Сырьё в машины с рецептами (печи, дробилка, ассемблер, генератор, котёл) кладут руки — с любой
+# стороны. Лентами машины ничего не принимают и не отдают: соединение с лентой — только там, где
+# оно видно на спрайте (жёлоб бура)
 func has_input_port() -> bool:
 	return station != ""
-
-func has_output_port() -> bool:
-	return station != "" and Database.station_makes_items(station)
 
 func accepts_items_from(_direction: Vector2i) -> bool:
 	return has_input_port()
 
-# Вход и выход, как в Mindustry: сторон у машины нет. Лента, которая смотрит в машину, привозит
-# сырьё, а лента, которая уходит от машины, забирает продукцию — у любой клетки её края.
-# Ленты, которые уходят от машины: на них идёт продукция
-func _get_output_belts() -> Array[Conveyor]:
-	var belts: Array[Conveyor] = []
-	if not has_output_port():
-		return belts
-	for neighbor in get_neighbors():
-		var belt: Conveyor = GameManager.buildings.get_building(neighbor[0]) as Conveyor
-		if belt and belt.direction == neighbor[1]:
-			belts.append(belt)
-	return belts
+func takes_from_belts() -> bool:
+	return false
 
-# Лента или рука, которые смотрят в машину
-func _has_input_belt() -> bool:
+# Рука, которая смотрит в машину
+func _has_input_arm() -> bool:
 	for neighbor in get_neighbors():
-		var building: Building = GameManager.buildings.get_building(neighbor[0])
-		var belt: Conveyor = building as Conveyor
-		var arm: RobotArm = building as RobotArm
-		if (belt and belt.direction == -neighbor[1]) or (arm and arm.direction == -neighbor[1]):
+		var arm: RobotArm = GameManager.buildings.get_building(neighbor[0]) as RobotArm
+		if arm and arm.direction == -neighbor[1]:
 			return true
 	return false
 
@@ -196,13 +200,17 @@ func _transfer_ports(delta: float) -> void:
 	transfer_timer = 0.0
 	_push_output()
 
-# Каждой уходящей ленте — по предмету, так продукция делится между ними поровну
+# Готовое — на ленту под выходом (у бура — под жёлобом): выпадает на неё со стороны машины
 func _push_output() -> void:
-	for belt in _get_output_belts():
-		for item in output.keys():
-			if belt.insert_item(item, 1) == 1:
+	var belt: Conveyor = get_output_belt()
+	if belt == null or output.is_empty():
+		return
+	for side in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if GameManager.buildings.get_building(belt.cell + side) == self:
+			var item: String = output.keys()[0]
+			if belt.receive_from(item, side, Vector2(side) * 8.0):
 				_remove_output(item, 1)
-				break
+			return
 
 # Единственный рецепт станции, в котором есть этот предмет: руда в печи — её слиток, уголь
 # в генераторе — сжечь уголь. Уголь в печи подходит ко всем плавкам — его рецепт не выбирает
@@ -402,11 +410,11 @@ func get_status_text() -> String:
 func get_info() -> String:
 	return item_name + "\n" + get_status_text()
 
-# Сырьё для авторецепта привозят ленты или даёт сеть — иначе подсказка
+# Сырьё для авторецепта приносят руки или даёт сеть — иначе подсказка
 func _get_auto_source_note() -> String:
-	if is_data_online() or not input.is_empty() or _has_input_belt():
+	if is_data_online() or not input.is_empty() or _has_input_arm():
 		return ""
-	return "  (no belt brings items)"
+	return "  (no arm brings items)"
 
 func _get_items_text(items: Dictionary) -> String:
 	var parts: PackedStringArray = []

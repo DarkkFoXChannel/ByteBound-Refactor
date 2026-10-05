@@ -1,7 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Entities/Buildings/machine.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://Entities/Buildings/Assembler/Assembler.png" id="2_sprite"]
+[ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Structures & Machines/Assembler_Machine_1.png" id="2_sprite"]
+[ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Structures & Machines/Assembler_Machine_1_Running.png" id="3_work"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(26, 12)
@@ -13,13 +14,16 @@ is_power_node = true
 is_data_endpoint = true
 station = "Hand"
 power_use = 20.0
-led_position = Vector2(7, 6)
+led_position = Vector2(8, 8)
+work_sheet = ExtResource("3_work")
+work_frames = 4
+work_fps = 8.0
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 show_behind_parent = true
 use_parent_material = true
 texture = ExtResource("2_sprite")
-hframes = 3
+offset = Vector2(0, -8)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, 6)

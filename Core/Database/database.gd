@@ -299,7 +299,7 @@ var items: Dictionary = {
 		Walkable = true,
 		Conveyor = true,
 		Directional = true,
-		Description = "Carries items. R - turn, hold LMB to lay a line: it turns by itself. A belt pointing into a machine or crate feeds it, a belt leading away from a machine takes its products.",
+		Description = "Carries items. R - turn, hold LMB to lay a line: it turns by itself. A belt pointing into a crate fills it. Machines don't use belts - robot arms load and unload them; only a drill drops ore onto the belt under its chute.",
 	},
 	"Robot Arm" = {
 		Icon_Path = BUILDINGS_PATH + "RobotArm/Robot Arm Icon.png",
@@ -326,6 +326,7 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "WaterPump/water_pump.tscn",
+		Size = Vector2i(2, 1),
 		Place_On = "Shore",
 		Description = "Build it on the shore: pumps 30 water per second into the pipe under it. Needs no power.",
 	},
@@ -335,6 +336,8 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "Boiler/boiler.tscn",
+		Size = Vector2i(4, 2),
+		Mirror = true,
 		Description = "Burns wood or coal and boils water from its pipe into steam. Twice the energy from coal of a burner generator.",
 	},
 	"Steam Turbine" = {
@@ -343,6 +346,7 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "SteamTurbine/steam_turbine.tscn",
+		Size = Vector2i(6, 4),
 		Description = "Turns steam from its pipe into up to 120 W for the power grid. One boiler feeds one turbine.",
 	},
 	"Backpack" = {
@@ -411,7 +415,9 @@ var items: Dictionary = {
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "ElectricDrill/electric_drill.tscn",
 		Place_On = "Deposit",
-		Description = "Place on a rock or ore. Mines it forever. Uses 20 W.",
+		Mirror = true,
+		Chute = true,
+		Description = "Place on a rock or ore. Mines it forever and drops the ore onto a belt under its chute. R - mirror. Uses 20 W.",
 	},
 	"Sapling" = {
 		Icon_Path = ITEMS_PATH + "Sapling/Sapling.png",
@@ -911,8 +917,9 @@ func get_upgrades_for(machine_item: String) -> Array[String]:
 # освобождается раньше, чем кадр отрисуется, и рисуется белым квадратом
 var icon_cache: Dictionary[String, Texture2D] = {}
 
-# Сколько клеток занимает постройка: Size, а без него лента, рука, провод, труба и саженец —
-# одну клетку, остальные постройки — 2x2 (их картинки рисовались под клетку 32)
+# Сколько клеток занимает постройка: Size (машины пака — по своей картинке: низ стоит на клетках,
+# верхние 16 пикселей свисают), а без него лента, рука, провод, труба и саженец — одну клетку,
+# остальные постройки — 2x2 (их картинки рисовались под клетку 32)
 func get_building_size(item: String) -> Vector2i:
 	var data: Dictionary = items[item]
 	if data.has("Size"):
@@ -935,12 +942,6 @@ func known_items(saved: Dictionary) -> Dictionary:
 		if items.has(item):
 			result[item] = saved[item]
 	return result
-
-func station_makes_items(station: String) -> bool:
-	for recipe in craftings:
-		if craftings[recipe]["Station"] == station and get_recipe_result(recipe) != "":
-			return true
-	return false
 
 func get_recipe_result(recipe: String) -> String:
 	return craftings[recipe].get("Result", recipe)

@@ -1,10 +1,11 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Entities/Buildings/boiler.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://Entities/Buildings/Boiler/Boiler.png" id="2_sprite"]
+[ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Structures & Machines/Boiler.png" id="2_sprite"]
+[ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Structures & Machines/Boiler_Running.png" id="3_work"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
-size = Vector2(26, 12)
+size = Vector2(58, 12)
 
 [node name="Boiler" type="StaticBody2D"]
 use_parent_material = true
@@ -12,13 +13,16 @@ script = ExtResource("1_script")
 is_data_endpoint = true
 is_fluid_node = true
 station = "Boiler"
-led_position = Vector2(6, 6)
+led_position = Vector2(20, -6)
+work_sheet = ExtResource("3_work")
+work_frames = 2
+work_fps = 6.0
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 show_behind_parent = true
 use_parent_material = true
 texture = ExtResource("2_sprite")
-hframes = 3
+offset = Vector2(0, -8)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, 6)
