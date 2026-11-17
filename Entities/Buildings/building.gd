@@ -4,10 +4,9 @@ extends StaticBody2D
 # Энергоузел: провод, генератор, машина. Постройка подключается через провод на своей клетке,
 # провода соединяются с соседними проводами
 @export var is_power_node: bool = false
-# Узел сети данных: дата-кабель, ядро сети
-@export var is_data_node: bool = false
-# Подключается к сети данных, если под ней дата-кабель: машины, хранилища, терминал,
-# источники энергии и батареи (всё, что стоит на дата-кабеле, — часть его сети)
+# Устройство сети данных: ядро, CPU, накопитель, терминал, верстак дисков, принтер и сканер. Сеть одна
+# на весь мир, как энергия: провода не нужны. Машины и ящики в сеть не входят: предметы попадают в сеть
+# только через сканер и уходят из неё через принтер
 @export var is_data_endpoint: bool = false
 # Берёт или отдаёт жидкости через трубу на своей клетке: насос, котёл, турбина
 @export var is_fluid_node: bool = false
@@ -58,6 +57,17 @@ func can_interact() -> bool:
 func get_contents() -> Dictionary:
 	return {}
 
+# Значок над постройкой в мире (UI/MachineBadges), {} — значка нет. Item — что показать,
+# Progress — 0..1, State — "working", "low_power", "no_power", "waiting" (ждёт сырья), "idle" (стоит, внутри
+# готовое) или "full" (выход полон), Count — готовое внутри
+func get_badge() -> Dictionary:
+	return {}
+
+# Тревога для колокольчика верхней панели (UI/TopBar): коротко, что мешает работать и требует игрока.
+# "" — всё в порядке. Обычное ожидание (нет сырья, полный лоток принтера) — не тревога
+func get_alert() -> String:
+	return ""
+
 func get_info() -> String:
 	return item_name
 
@@ -105,36 +115,36 @@ func can_accept_item(item: String) -> bool:
 func get_stock(_item: String) -> int:
 	return 0
 
-func connects_data(other: Building) -> bool:
-	if is_data_node:
-		return other.is_data_node or other.is_data_endpoint
-	return is_data_endpoint and other.is_data_node
-
 func is_data_online() -> bool:
 	return data_network != null and data_network.is_online
 
-# Строки сетей внизу подсказки: имя сети, энергия, склад (у дата-кабелей и ядра). Вне сети — ничего
-func get_network_text(with_name: bool = true) -> String:
+# Сеть для принтера, сканера — всего, что работает со складом сети. null — сеть офлайн (нет ядра
+# с энергией) или постройка не устройство сети: тогда она стоит
+func get_signal_network() -> DataNetwork:
+	return data_network if is_data_online() else null
+
+# Строки сетей внизу подсказки: энергия, склад и процессы (у ядра)
+func get_network_text() -> String:
 	var lines: PackedStringArray = []
-	var network_name: String = data_network.get_network_name() if data_network else ""
-	if with_name and network_name != "":
-		lines.append("Network: %s%s" % [network_name, "" if data_network.is_online else "  (offline)"])
 	if network and shows_energy():
 		lines.append(network.get_summary())
 	if shows_storage() and data_network:
-		if data_network.is_online:
-			lines.append(data_network.get_summary())
-		elif network_name == "":
-			lines.append("No Network Core")
+		lines.append(data_network.get_summary())
+	if shows_processes() and data_network and data_network.is_online:
+		lines.append(data_network.get_process_text())
 	return "\n".join(lines)
 
-# Энергосеть видна у проводов, источников и батарей. У потребителей своё «Power %»
+# Энергосеть видна у источников и батарей. У потребителей своё «Power %»
 func shows_energy() -> bool:
 	return true
 
-# Склад сети виден у дата-кабелей, ядра и терминалов. У хранилищ — свои лимиты
+# Склад сети виден у ядра и терминалов. У хранилищ — свои лимиты
 func shows_storage() -> bool:
-	return is_data_node
+	return false
+
+# Занятые процессы сети видны у ядра и CPU
+func shows_processes() -> bool:
+	return false
 
 # Своё состояние для сохранения. Тип и клетку сохраняет World/Buildings
 func get_save_data() -> Dictionary:

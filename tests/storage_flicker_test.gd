@@ -41,6 +41,13 @@ func check(cond: bool, what: String) -> void:
 	if not cond:
 		failures += 1
 
+# Заказ на крафты вместе с сырьём во входе: промежуточного буфера нет, сырьё тратится в конце крафта
+func load_machine(machine, recipe: String, crafts: int) -> void:
+	var ingredients: Dictionary = root.get_node("Database").craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		machine.put_input(item, ingredients[item] * crafts)
+	machine.enqueue(recipe, crafts)
+
 func to_window(pos: Vector2) -> Vector2:
 	return root.get_final_transform() * pos
 
@@ -74,22 +81,15 @@ func run() -> void:
 	await frames(5)
 	bus = root.get_node("EventBus")
 	var buildings = gm.buildings
-	# Клетка 16: линия кабеля, машины 2x2 под ней, терминал над ней; кабель под каждой машиной
+	# Клетка 16: машины 2x2 в ряд, терминал над ними; сеть общая, проводов нет
 	var cells := {
 		Vector2i(34, 22): "Burner Generator", Vector2i(36, 22): "Network Core", Vector2i(38, 22): "Storage Drive", Vector2i(42, 18): "Network Terminal",
 	}
 	gm.player.global_position = Vector2(19, 13) * 32.0 + Vector2(16, 16)
-	for cable_cell in [Vector2i(42, 20)] + range(34, 44).map(func(x: int) -> Vector2i: return Vector2i(x, 21)):
-		bus.add_item_to_inventory.emit("Data Cable", 1)
-		buildings.place("Data Cable", cable_cell)
 	for cell in cells:
 		bus.add_item_to_inventory.emit(cells[cell], 1)
 		buildings.place(cells[cell], cell)
-		for area_cell in buildings.get_building(cell).get_cells():
-			if buildings.get_cable(area_cell) == null:
-				bus.add_item_to_inventory.emit("Data Cable", 1)
-				buildings.place("Data Cable", area_cell)
-	buildings.get_building(Vector2i(34, 22)).enqueue("Burn Coal", 50)
+	load_machine(buildings.get_building(Vector2i(34, 22)), "Burn Coal", 50)
 	var drive = buildings.get_building(Vector2i(38, 22))
 	drive.add("Data Disk 4K", 4)
 	for item in ["Iron Ingot", "Copper Wire", "Coal", "Crushed Copper", "Glass"]:

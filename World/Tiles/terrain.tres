@@ -1,7 +1,7 @@
-[gd_resource type="TileSet" format=3]
+[gd_resource type="TileSet" format=3 uid="uid://bt25q4ocsoysf"]
 
-[ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Tileset & Environment/Environment_Tileset.png" id="1_07xat"]
-[ext_resource type="Texture2D" path="res://Tiny Factory/Assets/Tileset & Environment/Ground_Tile.png" id="2_deqnf"]
+[ext_resource type="Texture2D" uid="uid://cp0lft6bntmo" path="res://Tiny Factory/Assets/Tileset & Environment/Environment_Tileset.png" id="1_07xat"]
+[ext_resource type="Texture2D" uid="uid://d0vbnn36wak8p" path="res://Tiny Factory/Assets/Tileset & Environment/Ground_Tile.png" id="2_deqnf"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_eevqt"]
 texture = ExtResource("1_07xat")

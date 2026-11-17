@@ -47,6 +47,8 @@ var load_label: Label = null
 var button_hints: Array[Array] = []
 
 func _ready() -> void:
+	# Окно: пока оно открыто, мир позади приглушается (UI/WindowDim)
+	add_to_group("ui_windows")
 	visible = false
 	GameManager.disk_workbench_panel = self
 	EventBus.disk_workbench_opened.connect(open)

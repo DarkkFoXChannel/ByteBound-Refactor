@@ -34,6 +34,13 @@ func check(cond: bool, what: String) -> void:
 	if not cond:
 		failures += 1
 
+# Заказ на крафты вместе с сырьём во входе: промежуточного буфера нет, сырьё тратится в конце крафта
+func load_machine(machine, recipe: String, crafts: int) -> void:
+	var ingredients: Dictionary = root.get_node("Database").craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		machine.put_input(item, ingredients[item] * crafts)
+	machine.enqueue(recipe, crafts)
+
 var s: Vector2i
 var d: Vector2i
 var n_boiler: int
@@ -101,6 +108,8 @@ func run() -> void:
 	await frames(3)
 
 	print("== Установка")
+	bus.add_item_to_inventory.emit("Water Pump", 1)
+	bus.add_item_to_inventory.emit("Stone Furnace", 1)
 	check(b.can_place("Water Pump", block("Water Pump", 0)), "насос ставится на берег")
 	# место 2x2 на суше без воды вокруг рядом с игроком
 	var inland: Vector2i = Vector2i.MAX
@@ -111,6 +120,8 @@ func run() -> void:
 			if inland == Vector2i.MAX and b.can_place("Stone Furnace", c) and not b._is_shore(c, Vector2i(2, 2)):
 				inland = c
 	check(inland != Vector2i.MAX and not b.can_place("Water Pump", inland), "насос не ставится вглубь суши %s" % inland)
+	bus.remove_item_from_inventory.emit("Water Pump", 1)
+	bus.remove_item_from_inventory.emit("Stone Furnace", 1)
 	# Трубы по линии до первой клетки турбины: под турбиной одна
 	for n in range(0, n_turbine + 1):
 		put("Pipe", s + d * n)
@@ -133,7 +144,8 @@ func run() -> void:
 
 	print("== Пар и энергия")
 	var smelt: String = db.craftings.keys().filter(func(r): return db.craftings[r]["Station"] == "Electric Furnace")[0]
-	furnace.enqueue(smelt, 20)
+	load_machine(furnace, smelt, 20)
+	boiler.put_input("Coal", 2)
 	boiler.enqueue("Boiler Coal", 2)
 	await wait_game(4.0)
 	if OS.get_environment("SHOTS_DIR") != "":
@@ -210,10 +222,9 @@ func run() -> void:
 	b.fluid_networks[0].put("Water", 120.0)
 	var water_before: float = b.fluid_networks.map(func(f): return f.get_amount("Water")).reduce(func(a, x): return a + x, 0.0)
 	var saved: Array = b.get_save_data()
-	for building in b.get_placed_buildings() + b.cables.values() + b.pipes.values():
+	for building in b.get_placed_buildings() + b.pipes.values():
 		building.free()
 	b.buildings.clear()
-	b.cables.clear()
 	b.pipes.clear()
 	b.fluid_networks.clear()
 	b.load_save_data(saved)

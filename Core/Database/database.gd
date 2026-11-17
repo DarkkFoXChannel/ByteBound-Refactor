@@ -86,8 +86,9 @@ func get_boulder_deposit(object: String) -> String:
 
 # Type: Material, Component, Equipment, Building
 # Building: Scene — сцена постройки, Place_On = "Deposit" — ставится только на залежь (Database.deposits),
-# Walkable — не мешает ходить (провода), Cable — провод, число — уровень (протяжкой провод
-# заменяет только провод уровнем ниже), Pipe — труба для жидкостей, Place_On = "Shore" — только на берегу
+# Walkable — не мешает ходить (лента, труба, саженец), Pipe — труба для жидкостей, Place_On = "Shore" — только на берегу.
+# Category — вкладка меню построек (build_categories): постройка покупается материалами, а не крафтится;
+# Build_Cost — её цена материалами (рецептов у построек нет: ассемблер и верстак делают только детали)
 var items: Dictionary = {
 	"Wood" = {
 		Icon_Path = ITEMS_PATH + "Wood/Wood.png",
@@ -250,13 +251,6 @@ var items: Dictionary = {
 		Type = "Component",
 		Description = "Logic core for data network devices.",
 	},
-	"Blank Pattern" = {
-		Icon_Path = ITEMS_PATH + "Components/Blank Pattern.png",
-		Is_Fuel = false,
-		Stacksize = 100,
-		Type = "Component",
-		Description = "Encode a recipe into it (Encode in a crafting menu linked to the network) for autocrafting.",
-	},
 	# Диски сети: склад — это они, накопитель только держит 4 штуки. Disk_Types и Disk_Items — лимиты,
 	# Disk_Color — наклейка в слоте накопителя. Диск с содержимым — отдельный предмет (disk_manager.gd)
 	"Data Disk 1K" = {
@@ -311,6 +305,8 @@ var items: Dictionary = {
 		Description = "Stone furnace upgrade: blows air into the fire, +50% speed per bellows, up to 2.",
 	},
 	"Conveyor Belt" = {
+		Category = "Logistics",
+		Build_Cost = {"Iron Ingot": 1},
 		Icon_Path = BUILDINGS_PATH + "Conveyor/Conveyor Belt Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -322,6 +318,8 @@ var items: Dictionary = {
 		Description = "Carries items. R - turn, hold LMB to lay a line: it turns by itself. A belt pointing into a crate fills it. Machines don't use belts - robot arms load and unload them; only a drill drops ore onto the belt under its chute.",
 	},
 	"Robot Arm" = {
+		Category = "Logistics",
+		Build_Cost = {"Iron Ingot": 1, "Iron Gear": 2, "Copper Wire": 2},
 		Icon_Path = BUILDINGS_PATH + "RobotArm/Robot Arm Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -331,6 +329,8 @@ var items: Dictionary = {
 		Description = "Takes an item from behind and puts it in front - only what the target can use. Unloads crates, feeds machines from any side. R - turn, F - keep amount. 5 W while moving.",
 	},
 	"Pipe" = {
+		Category = "Logistics",
+		Build_Cost = {"Iron Ingot": 1},
 		Icon_Path = BUILDINGS_PATH + "Pipe/Pipe Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -341,6 +341,8 @@ var items: Dictionary = {
 		Description = "Carries water and steam. Lay it under pumps, boilers and turbines; it can share a cell with a cable.",
 	},
 	"Water Pump" = {
+		Category = "Mining",
+		Build_Cost = {"Iron Ingot": 2, "Iron Gear": 2, "Stone": 6},
 		Icon_Path = BUILDINGS_PATH + "WaterPump/Water Pump Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -351,6 +353,8 @@ var items: Dictionary = {
 		Description = "Build it on the shore: pumps 30 water per second into the pipe under it. Needs no power.",
 	},
 	"Boiler" = {
+		Category = "Power",
+		Build_Cost = {"Stone": 12, "Bronze Ingot": 4, "Iron Ingot": 2},
 		Icon_Path = BUILDINGS_PATH + "Boiler/Boiler Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -361,6 +365,8 @@ var items: Dictionary = {
 		Description = "Burns wood or coal and boils water from its pipe into steam. Twice the energy from coal of a burner generator.",
 	},
 	"Steam Turbine" = {
+		Category = "Power",
+		Build_Cost = {"Iron Gear": 4, "Bronze Ingot": 4, "Copper Wire": 8, "Iron Ingot": 2},
 		Icon_Path = BUILDINGS_PATH + "SteamTurbine/Steam Turbine Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -378,7 +384,7 @@ var items: Dictionary = {
 		Stats = {
 			Add_Slots = 4,
 		},
-		Description = "Equips instantly. +4 item types in the inventory.",
+		Description = "Click it in your pockets to wear. +4 item types.",
 	},
 	"Network Link" = {
 		Icon_Path = ITEMS_PATH + "Equipment/Network Link/Network Link.png",
@@ -386,9 +392,11 @@ var items: Dictionary = {
 		Stacksize = 1,
 		Type = "Equipment",
 		Slot = "Wrist",
-		Description = "Wrist terminal. Near a Wireless Access Point crafting takes items from the network, T opens network storage.",
+		Description = "Wrist terminal: T opens network storage from anywhere. Needs a Network Terminal somewhere on the base.",
 	},
 	"Beacon" = {
+		Category = "Base",
+		Build_Cost = {"Wood": 4, "Stone": 4},
 		Icon_Path = BUILDINGS_PATH + "Beacon/Beacon Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -397,6 +405,8 @@ var items: Dictionary = {
 		Description = "Marker: arrow at the screen edge and an icon on the map (M). F - pick icon and color.",
 	},
 	"Storage Crate" = {
+		Category = "Base",
+		Build_Cost = {"Wood": 20},
 		Icon_Path = BUILDINGS_PATH + "StorageCrate/Storage Crate.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -405,6 +415,8 @@ var items: Dictionary = {
 		Description = "Holds 8 item types, up to 800 items. Store and take by clicking.",
 	},
 	"Stone Furnace" = {
+		Category = "Production",
+		Build_Cost = {"Stone": 12},
 		Icon_Path = BUILDINGS_PATH + "StoneFurnace/Stone Furnace Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -412,7 +424,22 @@ var items: Dictionary = {
 		Scene = BUILDINGS_PATH + "StoneFurnace/stone_furnace.tscn",
 		Description = "Smelts ores and alloys. Needs coal, no power.",
 	},
+	"Workbench" = {
+		Category = "Production",
+		Build_Cost = {"Wood": 10, "Stone": 4},
+		Icon_Path = BUILDINGS_PATH + "Workbench/Workbench Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "Workbench/workbench.tscn",
+		Size = Vector2i(2, 1),
+		Description = "Basic parts and gear by hand, slowly. No power.",
+		# Ручная станция: рецепты загружает игрок в очередь, руки и сеть её не кормят
+		Manual = true,
+	},
 	"Burner Generator" = {
+		Category = "Power",
+		Build_Cost = {"Stone": 12, "Iron Gear": 2, "Copper Wire": 4},
 		Icon_Path = BUILDINGS_PATH + "BurnerGenerator/Burner Generator Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -421,6 +448,8 @@ var items: Dictionary = {
 		Description = "Burns wood or coal. Gives up to 40 W to the power grid: every machine gets it, no wires needed.",
 	},
 	"Crusher" = {
+		Category = "Production",
+		Build_Cost = {"Stone": 10, "Bronze Ingot": 4, "Iron Gear": 2, "Circuit": 1},
 		Icon_Path = BUILDINGS_PATH + "Crusher/Crusher Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -429,6 +458,8 @@ var items: Dictionary = {
 		Description = "Crushes raw ore into dust: double ingots. Uses 30 W.",
 	},
 	"Electric Drill" = {
+		Category = "Mining",
+		Build_Cost = {"Bronze Ingot": 4, "Iron Gear": 3, "Circuit": 1},
 		Icon_Path = BUILDINGS_PATH + "ElectricDrill/Electric Drill Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -449,6 +480,8 @@ var items: Dictionary = {
 		Description = "Plant it on grass. Grows into a tree in about a minute and a half.",
 	},
 	"Electric Furnace" = {
+		Category = "Production",
+		Build_Cost = {"Stone": 12, "Bronze Ingot": 4, "Copper Wire": 6, "Circuit": 2},
 		Icon_Path = BUILDINGS_PATH + "ElectricFurnace/Electric Furnace Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -457,6 +490,8 @@ var items: Dictionary = {
 		Description = "Smelts without coal and twice as fast. Makes steel. Uses 40 W.",
 	},
 	"Battery" = {
+		Category = "Power",
+		Build_Cost = {"Steel Ingot": 3, "Copper Wire": 4, "Coal": 5, "Circuit": 1},
 		Icon_Path = BUILDINGS_PATH + "Battery/Battery Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -465,6 +500,8 @@ var items: Dictionary = {
 		Description = "Stores 6 kJ of spare power and gives it back when generators fall short.",
 	},
 	"Solar Panel" = {
+		Category = "Power",
+		Build_Cost = {"Glass": 3, "Iron Ingot": 2, "Copper Wire": 4, "Circuit": 1},
 		Icon_Path = BUILDINGS_PATH + "SolarPanel/Solar Panel Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -472,25 +509,20 @@ var items: Dictionary = {
 		Scene = BUILDINGS_PATH + "SolarPanel/solar_panel.tscn",
 		Description = "Free 10 W forever. No fuel needed.",
 	},
-	"Data Cable" = {
-		Icon_Path = BUILDINGS_PATH + "DataCable/Data Cable Icon.png",
-		Is_Fuel = false,
-		Stacksize = 100,
-		Type = "Building",
-		Scene = BUILDINGS_PATH + "DataCable/data_cable.tscn",
-		Walkable = true,
-		Cable = 2,
-		Description = "Fiber cable: carries data. Lay it under machines and storage to link them into a network.",
-	},
+	# Сеть данных одна на весь мир, как энергия: провода не нужны. Работает, пока у ядра есть энергия
 	"Network Core" = {
+		Category = "Network",
+		Build_Cost = {"Steel Ingot": 4, "Processor": 2, "Glass": 2},
 		Icon_Path = BUILDINGS_PATH + "NetworkCore/Network Core Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "NetworkCore/network_core.tscn",
-		Description = "Brain of the data network. Needs 10 W, without it the network is offline.",
+		Description = "Heart of the data network: while it has power, the network works everywhere. 10 W.",
 	},
 	"Storage Drive" = {
+		Category = "Network",
+		Build_Cost = {"Steel Ingot": 4, "Processor": 1, "Iron Gear": 2},
 		Icon_Path = BUILDINGS_PATH + "StorageDrive/Storage Drive.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -499,47 +531,42 @@ var items: Dictionary = {
 		Description = "Holds 4 storage disks: the disks are the network storage. F - insert and take out disks.",
 	},
 	"Disk Workbench" = {
+		Category = "Network",
+		Build_Cost = {"Steel Ingot": 3, "Processor": 1, "Glass": 2, "Iron Gear": 2},
 		Icon_Path = BUILDINGS_PATH + "DiskWorkbench/Disk Workbench.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "DiskWorkbench/disk_workbench.tscn",
-		Description = "Set a disk filter: the disk then takes only those items. Sees the items of its network. F - open.",
+		Description = "Set a disk filter: the disk then takes only those items. Sees the network items. F - open.",
 	},
-	"Pattern Provider" = {
-		Icon_Path = BUILDINGS_PATH + "PatternProvider/Pattern Provider.png",
-		Is_Fuel = false,
-		Stacksize = 100,
-		Type = "Building",
-		Scene = BUILDINGS_PATH + "PatternProvider/pattern_provider.tscn",
-		Description = "Holds 9 encoded patterns for the network. F - list and remove patterns.",
-	},
-	"Crafting CPU" = {
+	# Cores — ядра; в каждом DataNetwork.PROCESSES_PER_CORE (4) процесса. Процесс занимают принтер и сканер,
+	# пока работают. Процессоры мощнее — новые постройки с Cores 4, 8, 16 (позже — сервер со слотами под процессоры)
+	"CPU" = {
+		Category = "Network",
+		Build_Cost = {"Steel Ingot": 4, "Processor": 2, "Circuit": 2},
 		Icon_Path = BUILDINGS_PATH + "CraftingCpu/Crafting CPU Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "CraftingCpu/crafting_cpu.tscn",
-		Description = "Runs one autocraft order at a time: plans the chain and hands jobs to machines. 10 W.",
+		Cores = 2,
+		Description = "Dual-core: gives the network 2 cores of 4 processes. A printer or scanner uses one process while it works. 10 W.",
 	},
 	"Assembler" = {
+		Category = "Production",
+		# Без процессора: процессоры делает сам ассемблер, а детали для него — верстак
+		Build_Cost = {"Iron Ingot": 4, "Iron Gear": 4, "Circuit": 2},
 		Icon_Path = BUILDINGS_PATH + "Assembler/Assembler Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "Assembler/assembler.tscn",
-		Description = "Powered workbench: makes hand recipes (gears, wire, circuits) for autocrafting. 20 W.",
-	},
-	"Wireless Access Point" = {
-		Icon_Path = BUILDINGS_PATH + "WirelessAccessPoint/Wireless Access Point Icon.png",
-		Is_Fuel = false,
-		Stacksize = 100,
-		Type = "Building",
-		Scene = BUILDINGS_PATH + "WirelessAccessPoint/wireless_access_point.tscn",
-		Range = 32,
-		Description = "Antenna for the Network Link. Covers 32 cells around it. Needs a data cable under it.",
+		Description = "Powered workbench: makes parts (gears, wire, circuits). 20 W.",
 	},
 	"Network Terminal" = {
+		Category = "Network",
+		Build_Cost = {"Steel Ingot": 2, "Processor": 1, "Glass": 3},
 		Icon_Path = BUILDINGS_PATH + "NetworkTerminal/Network Terminal Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -547,27 +574,72 @@ var items: Dictionary = {
 		Scene = BUILDINGS_PATH + "NetworkTerminal/network_terminal.tscn",
 		Description = "Take and store items in the whole network from one place.",
 	},
+	# Ворота склада сети: только через них предметы уходят из сети (принтер) и попадают в неё (сканер).
+	# Машины и ящики сами с сетью не связаны. Пока работают, занимают процесс CPU
+	"Printer" = {
+		Category = "Network",
+		Build_Cost = {"Steel Ingot": 2, "Circuit": 2, "Copper Wire": 4},
+		Icon_Path = BUILDINGS_PATH + "Printer/Printer Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Size = Vector2i(2, 1),
+		Scene = BUILDINGS_PATH + "Printer/printer.tscn",
+		Description = "Prints the chosen item from network storage for arms to take. Uses a CPU process and 15 W while printing.",
+	},
+	"Scanner" = {
+		Category = "Network",
+		Build_Cost = {"Steel Ingot": 2, "Circuit": 2, "Copper Wire": 4},
+		Icon_Path = BUILDINGS_PATH + "Scanner/Scanner Icon.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Size = Vector2i(2, 1),
+		Scene = BUILDINGS_PATH + "Scanner/scanner.tscn",
+		Description = "Digitizes items that arms bring into network storage. Uses a CPU process and 15 W while scanning.",
+	},
 }
 
-# Ключ — уникальное название рецепта. Station: "Hand" — ручной крафт (C), иначе имя машины.
+# Ключ — уникальное название рецепта. Постройкам рецептов нет — они покупаются в меню построек (Build_Cost).
+# Station — где делается: имя машины; "Hand" — ассемблер (исторически «руками»,
+# ручного крафта больше нет), "Workbench" — верстак: базовые детали и снаряжение, медленно, без энергии.
 # Name — как показывать (по умолчанию = ключ), Result (по умолчанию = ключ, "" — ничего),
 # Amount (1), Time в секундах (0 — мгновенно), Power — сколько Вт даёт топливо в генераторе
 var craftings: Dictionary = {
 	"Backpack" = {
-		Station = "Hand",
+		Station = "Workbench",
 		Ingredients = {"Wood": 12},
+		Time = 3.0,
 	},
-	"Stone Furnace" = {
-		Station = "Hand",
-		Ingredients = {"Stone": 12},
+	# Верстак: базовые детали медленнее ассемблера (его рецепты — ниже, станция "Hand")
+	"Workbench Iron Gear" = {
+		Station = "Workbench",
+		Name = "Iron Gear",
+		Result = "Iron Gear",
+		Ingredients = {"Iron Ingot": 2},
+		Time = 2.0,
 	},
-	"Beacon" = {
-		Station = "Hand",
-		Ingredients = {"Wood": 4, "Stone": 4},
+	"Workbench Copper Wire" = {
+		Station = "Workbench",
+		Name = "Copper Wire",
+		Result = "Copper Wire",
+		Ingredients = {"Copper Ingot": 1},
+		Amount = 2,
+		Time = 2.0,
 	},
-	"Storage Crate" = {
-		Station = "Hand",
-		Ingredients = {"Wood": 20},
+	"Workbench Circuit" = {
+		Station = "Workbench",
+		Name = "Circuit",
+		Result = "Circuit",
+		Ingredients = {"Copper Wire": 3, "Gold Ingot": 1},
+		Time = 4.0,
+	},
+	"Workbench Bellows" = {
+		Station = "Workbench",
+		Name = "Bellows",
+		Result = "Bellows",
+		Ingredients = {"Wood": 6, "Iron Ingot": 1},
+		Time = 3.0,
 	},
 	"Copper Wire" = {
 		Station = "Hand",
@@ -582,46 +654,9 @@ var craftings: Dictionary = {
 		Station = "Hand",
 		Ingredients = {"Copper Wire": 3, "Gold Ingot": 1},
 	},
-	"Burner Generator" = {
-		Station = "Hand",
-		Ingredients = {"Stone Furnace": 1, "Iron Gear": 2, "Copper Wire": 4},
-	},
-	"Crusher" = {
-		Station = "Hand",
-		Ingredients = {"Stone": 10, "Bronze Ingot": 4, "Iron Gear": 2, "Circuit": 1},
-	},
-	"Electric Drill" = {
-		Station = "Hand",
-		Ingredients = {"Bronze Ingot": 4, "Iron Gear": 3, "Circuit": 1},
-	},
-	"Electric Furnace" = {
-		Station = "Hand",
-		Ingredients = {"Stone Furnace": 1, "Bronze Ingot": 4, "Copper Wire": 6, "Circuit": 2},
-	},
-	"Battery" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 3, "Copper Wire": 4, "Coal": 5, "Circuit": 1},
-	},
-	"Solar Panel" = {
-		Station = "Hand",
-		Ingredients = {"Glass": 3, "Iron Ingot": 2, "Copper Wire": 4, "Circuit": 1},
-	},
 	"Processor" = {
 		Station = "Hand",
 		Ingredients = {"Circuit": 2, "Gold Ingot": 2, "Glass": 1},
-	},
-	"Data Cable" = {
-		Station = "Hand",
-		Ingredients = {"Copper Wire": 2, "Glass": 1},
-		Amount = 4,
-	},
-	"Network Core" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 4, "Processor": 2, "Glass": 2},
-	},
-	"Storage Drive" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 4, "Processor": 1, "Iron Gear": 2},
 	},
 	"Data Disk 1K" = {
 		Station = "Hand",
@@ -635,22 +670,6 @@ var craftings: Dictionary = {
 		Station = "Hand",
 		Ingredients = {"Steel Ingot": 2, "Processor": 1, "Copper Wire": 8, "Iron Gear": 2},
 	},
-	"Disk Workbench" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 3, "Processor": 1, "Glass": 2, "Iron Gear": 2},
-	},
-	"Network Terminal" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 2, "Processor": 1, "Glass": 3},
-	},
-	"Wireless Access Point" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 2, "Processor": 1, "Copper Wire": 4, "Glass": 1},
-	},
-	"Blank Pattern" = {
-		Station = "Hand",
-		Ingredients = {"Glass": 1, "Copper Wire": 2},
-	},
 	"Motor" = {
 		Station = "Hand",
 		Ingredients = {"Copper Wire": 4, "Iron Ingot": 2, "Iron Gear": 1},
@@ -662,32 +681,6 @@ var craftings: Dictionary = {
 	"Bellows" = {
 		Station = "Hand",
 		Ingredients = {"Wood": 6, "Iron Ingot": 1},
-	},
-	"Conveyor Belt" = {
-		Station = "Hand",
-		Ingredients = {"Iron Ingot": 1, "Iron Gear": 1},
-		Amount = 4,
-	},
-	"Robot Arm" = {
-		Station = "Hand",
-		Ingredients = {"Iron Ingot": 1, "Iron Gear": 2, "Copper Wire": 2},
-	},
-	"Pipe" = {
-		Station = "Hand",
-		Ingredients = {"Iron Ingot": 1},
-		Amount = 2,
-	},
-	"Water Pump" = {
-		Station = "Hand",
-		Ingredients = {"Pipe": 2, "Iron Gear": 2, "Stone": 6},
-	},
-	"Boiler" = {
-		Station = "Hand",
-		Ingredients = {"Stone Furnace": 1, "Bronze Ingot": 4, "Pipe": 2},
-	},
-	"Steam Turbine" = {
-		Station = "Hand",
-		Ingredients = {"Iron Gear": 4, "Bronze Ingot": 4, "Copper Wire": 8, "Pipe": 2},
 	},
 	# Топливо котла: Power — тепло в Вт, Time — сколько горит. Из угля вдвое больше энергии, чем в генераторе
 	"Boiler Wood" = {
@@ -706,21 +699,10 @@ var craftings: Dictionary = {
 		Time = 20.0,
 		Power = 120.0,
 	},
-	"Pattern Provider" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 2, "Processor": 1, "Glass": 2},
-	},
-	"Crafting CPU" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 4, "Processor": 2, "Circuit": 2},
-	},
-	"Assembler" = {
-		Station = "Hand",
-		Ingredients = {"Steel Ingot": 3, "Processor": 1, "Iron Gear": 4, "Circuit": 1},
-	},
 	"Network Link" = {
-		Station = "Hand",
+		Station = "Workbench",
 		Ingredients = {"Processor": 2, "Glass": 2, "Steel Ingot": 1},
+		Time = 5.0,
 	},
 
 	"Copper Ingot" = {
@@ -937,6 +919,22 @@ func get_upgrades_for(machine_item: String) -> Array[String]:
 # освобождается раньше, чем кадр отрисуется, и рисуется белым квадратом
 var icon_cache: Dictionary[String, Texture2D] = {}
 
+# Вкладки меню построек (UI/BuildMenu): название, иконка-постройка и белый значок темы (UiIcons;
+# если такого значка нет — на вкладке иконка постройки). Постройка попадает во вкладку по своему Category
+var build_categories: Array = [
+	["Mining", "Electric Drill", "mining"],
+	["Logistics", "Conveyor Belt", "logistics"],
+	["Production", "Stone Furnace", "production"],
+	["Power", "Burner Generator", "energy"],
+	["Base", "Storage Crate", "base"],
+	["Network", "Network Core", "network"],
+]
+
+# Цена постройки материалами (Build_Cost). Пустая — постройку не купить
+# (саженец ставится только из кармана)
+func get_build_cost(item: String) -> Dictionary:
+	return items.get(item, {}).get("Build_Cost", {})
+
 # Сколько клеток занимает постройка: Size (машины пака — по своей картинке: низ стоит на клетках,
 # верхние 16 пикселей свисают), а без него лента, рука, провод, труба и саженец — одну клетку,
 # остальные постройки — 2x2 (их картинки рисовались под клетку 32)
@@ -958,10 +956,19 @@ func get_item_icon(item: String) -> Texture2D:
 # Предметы из сохранения без тех, которых больше нет в игре (медный провод, Servo)
 func known_items(saved: Dictionary) -> Dictionary:
 	var result: Dictionary = {}
-	for item in saved:
+	for saved_item in saved:
+		var item: String = get_current_name(saved_item)
 		if items.has(item):
-			result[item] = saved[item]
+			result[item] = saved[saved_item]
 	return result
+
+# Предметы, переименованные после выхода старых сохранений: старое имя -> нынешнее
+var renamed_items: Dictionary[String, String] = {
+	"Crafting CPU": "CPU",
+}
+
+func get_current_name(item: String) -> String:
+	return renamed_items.get(item, item)
 
 # Плитка объекта из старого сохранения -> нынешний вид того же объекта (Old_Atlas_Coords), иначе та же плитка
 func update_object_tile(coords: Vector2i) -> Vector2i:

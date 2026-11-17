@@ -2,13 +2,13 @@ extends MarginContainer
 
 # Окно хранилища рядом с инвентарём. Щелчки, колесо и перетаскивание стопок —
 # UI/Inventory/item_transfer.gd. Открывается для ящика, накопителя
-# и терминала сети: у всех есть get_items, get_free_space, add, remove, get_limits_text
+# и терминала сети: у всех есть get_items, get_free_space, add, remove, get_limits_text.
+# У склада сети (терминал, в том числе через Network Link) сверху поиск: лишние ячейки прячутся, а не удаляются
 
 const STORAGE_SLOT: PackedScene = preload("res://UI/Storage/storage_slot.tscn")
 const INVENTORY_GAP: float = 12.0
-# Свободное гнездо накопителя — пустая клетка размером с ячейку
-const BAY_SIZE: Vector2 = Vector2(84, 36)
-const BAY_COLOR: Color = Color(0.07, 0.07, 0.1, 0.45)
+# Свободное гнездо накопителя — пустая вдавленная клетка размером с ячейку
+const BAY_SIZE: Vector2 = Vector2(44, 44)
 
 @onready var title_label: Label = get_node("%Title")
 @onready var limits_label: Label = get_node("%Limits")
@@ -16,17 +16,52 @@ const BAY_COLOR: Color = Color(0.07, 0.07, 0.1, 0.45)
 @onready var empty_label: Label = get_node("%EmptyLabel")
 
 var storage: Building = null
+# Открыт через Network Link (T): расстояние до терминала не важно
+var is_remote: bool = false
 # Что сейчас нарисовано: машины сети меняют склад и без участия игрока
 var shown_items: Dictionary = {}
-var bay_style: StyleBoxFlat = StyleBoxFlat.new()
+var search_row: HBoxContainer = null
+var search_field: LineEdit = null
 
 func _ready() -> void:
+	# Окно: пока оно открыто, мир позади приглушается (UI/WindowDim)
+	add_to_group("ui_windows")
 	visible = false
 	GameManager.storage_panel = self
 	EventBus.storage_opened.connect(open)
-	bay_style.bg_color = BAY_COLOR
+	get_node("Background").add_theme_stylebox_override("panel", UiStyle.window_style())
+	title_label.label_settings = load("res://UI/Theme/window_title.tres")
+	var divider: ColorRect = UiStyle.make_divider(title_label.get_parent(), Rect2(0, 0, 0, 1))
+	divider.custom_minimum_size.y = 1
+	title_label.get_parent().move_child(divider, title_label.get_index() + 1)
+	_build_search()
+	# Ширина — 8 колонок всегда: при поиске окно не прыгает
+	slots_grid.custom_minimum_size.x = slots_grid.columns * BAY_SIZE.x + (slots_grid.columns - 1) * slots_grid.get_theme_constant("h_separation")
+
+# Строка поиска под заголовком: лупа и поле
+func _build_search() -> void:
+	search_row = HBoxContainer.new()
+	search_row.add_theme_constant_override("separation", 6)
+	var magnifier: TextureRect = UiStyle.make_magnifier(search_row, Vector2.ZERO, UiStyle.LIGHT)
+	magnifier.custom_minimum_size = magnifier.size
+	magnifier.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	search_field = UiStyle.make_search_field(search_row, Rect2(0, 0, 0, 26), "Search")
+	search_field.custom_minimum_size = Vector2(0, 26)
+	search_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_field.text_changed.connect(func(_text: String) -> void: _apply_search())
+	var box: VBoxContainer = limits_label.get_parent()
+	box.add_child(search_row)
+	box.move_child(search_row, limits_label.get_index() + 1)
 
 func _input(event: InputEvent) -> void:
+	# Поле поиска в фокусе: Esc и щелчок мимо поля снимают фокус, остальное — в поле
+	if search_field and search_field.has_focus():
+		if event.is_action_pressed("ui_cancel"):
+			search_field.release_focus()
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and event.pressed and not search_field.get_global_rect().has_point(event.position):
+			search_field.release_focus()
+		return
 	if GameManager.is_typing():
 		return
 	if event.is_action_pressed("open_network"):
@@ -36,18 +71,19 @@ func _input(event: InputEvent) -> void:
 		close()
 		get_viewport().set_input_as_handled()
 
-# T: склад сети через Network Link и ближайшую точку доступа
+# T: склад сети через Network Link откуда угодно — через любой терминал на базе
 func _toggle_remote_network() -> void:
-	if visible and storage is WirelessAccessPoint:
+	if visible and is_remote:
 		close()
 		return
-	var access_point: WirelessAccessPoint = GameManager.buildings.get_linked_access_point()
-	if access_point:
-		open(access_point)
+	var terminal: NetworkTerminal = GameManager.buildings.get_link_terminal()
+	if terminal:
+		open(terminal)
+		is_remote = true
 	elif not GameManager.player.equipment.is_equipped("Network Link"):
 		GameManager.show_text("Needs a Network Link", GameManager.player.global_position, GameManager.TEXT_BAD)
 	else:
-		GameManager.show_text("No access point in range", GameManager.player.global_position, GameManager.TEXT_BAD)
+		GameManager.show_text("Needs a powered network with a terminal", GameManager.player.global_position, GameManager.TEXT_BAD)
 
 func _process(_delta: float) -> void:
 	if not visible:
@@ -55,10 +91,8 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(storage) or storage.is_queued_for_deletion():
 		close()
 		return
-	# Через антенну склад виден в её радиусе, ящик и терминал — пока до них дотягиваешься
-	var player_pos: Vector2 = GameManager.player.global_position
-	var is_reachable: bool = storage.is_in_range(player_pos) if storage is WirelessAccessPoint else GameManager.is_in_reach(storage.global_position)
-	if not is_reachable:
+	# Через Network Link склад виден откуда угодно, ящик и терминал — пока до них дотягиваешься
+	if not is_remote and not GameManager.is_in_reach(storage.global_position):
 		close()
 		return
 	# Справа от инвентаря: его ширина зависит от размера шрифта, а тот — от разрешения
@@ -69,6 +103,7 @@ func _process(_delta: float) -> void:
 
 func open(new_storage: Building) -> void:
 	storage = new_storage
+	is_remote = false
 	visible = true
 	if GameManager.crafting_menu.visible:
 		GameManager.crafting_menu.close()
@@ -77,13 +112,19 @@ func open(new_storage: Building) -> void:
 	GameManager.network_panel.close()
 	GameManager.robot_arm_panel.close()
 	GameManager.disk_workbench_panel.close()
-	title_label.text = "Network Storage" if storage is NetworkTerminal else storage.item_name
+	var is_network: bool = storage is NetworkTerminal
+	title_label.text = "Network Storage" if is_network else storage.item_name
+	search_row.visible = is_network
+	search_field.text = ""
 	_clear_slots()
 	_refresh()
 
 func close() -> void:
 	storage = null
+	is_remote = false
 	visible = false
+	if search_field:
+		search_field.release_focus()
 
 func is_open() -> bool:
 	return visible and storage != null
@@ -117,12 +158,19 @@ func withdraw(item: String, amount: int = -1) -> int:
 func get_drop_rect() -> Rect2:
 	return get_global_rect()
 
+# Куда прилетает предмет из кармана: его ячейка, а новый — середина окна
+func get_drop_point(item: String) -> Vector2:
+	for slot in slots_grid.get_children():
+		if "item" in slot and slot.item == item and slot.visible:
+			return slot.get_global_rect().get_center()
+	return get_drop_rect().get_center()
+
 func get_hovered_item() -> String:
 	if not is_open() or not GameManager.is_mouse_in_window:
 		return ""
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
 	for slot in slots_grid.get_children():
-		if "item" in slot and slot.get_global_rect().has_point(mouse_pos):
+		if "item" in slot and slot.visible and slot.get_global_rect().has_point(mouse_pos):
 			return slot.item
 	return ""
 
@@ -143,7 +191,21 @@ func _refresh() -> void:
 		var slot: Control = STORAGE_SLOT.instantiate()
 		slots_grid.add_child(slot)
 		slot.setup(item, shown_items[item])
-	empty_label.visible = slots_grid.get_child_count() == 0
+	_apply_search()
+
+# Поиск по названию: неподходящие ячейки скрыты, порядок остальных не меняется
+func _apply_search() -> void:
+	var query: String = search_field.text.strip_edges().to_lower() if search_row.visible else ""
+	var shown: int = 0
+	for slot in slots_grid.get_children():
+		if "item" in slot:
+			slot.visible = query == "" or slot.item.to_lower().contains(query)
+		if slot.visible:
+			shown += 1
+	empty_label.text = "Empty" if query == "" else "Nothing found"
+	empty_label.visible = shown == 0
+	# Ячеек стало меньше — окно сжимается (растёт оно само, а уменьшаться — нет)
+	reset_size.call_deferred()
 
 # Накопитель: 4 гнезда по порядку, свободные — пустыми клетками. Диски меняет только игрок,
 # поэтому гнёзда можно пересобрать целиком
@@ -151,10 +213,11 @@ func _show_drive_bays() -> void:
 	_clear_slots()
 	for disk in storage.disks:
 		if disk == "":
-			var bay: Panel = Panel.new()
+			var bay: Control = Control.new()
 			bay.custom_minimum_size = BAY_SIZE
-			bay.add_theme_stylebox_override("panel", bay_style)
 			bay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bay.modulate.a = 0.5
+			UiStyle.make_slot(bay, Rect2(Vector2.ZERO, BAY_SIZE)).mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slots_grid.add_child(bay)
 			continue
 		var slot: Control = STORAGE_SLOT.instantiate()

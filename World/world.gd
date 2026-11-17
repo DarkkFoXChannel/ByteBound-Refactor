@@ -58,7 +58,9 @@ func _ready() -> void:
 	_start_game.call_deferred()
 
 func _start_game() -> void:
-	if not GameManager.save_manager.load_game():
+	var start_mode: String = GameManager.save_manager.consume_pending_start()
+	var loaded: bool = start_mode != "new" and GameManager.save_manager.load_game()
+	if not loaded:
 		if use_generated_map:
 			map_seed = randi()
 			var generator: MapGenerator = MapGenerator.new()

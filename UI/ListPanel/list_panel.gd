@@ -20,6 +20,8 @@ var shown_rows: Array[Dictionary] = []
 var refresh_timer: float = 0.0
 
 func _ready() -> void:
+	# Окно: пока оно открыто, мир позади приглушается (UI/WindowDim)
+	add_to_group("ui_windows")
 	visible = false
 	GameManager.list_panel = self
 	EventBus.list_panel_opened.connect(open)

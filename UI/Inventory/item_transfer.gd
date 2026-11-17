@@ -1,7 +1,7 @@
 extends Control
 
-# Перенос стопок мышью между инвентарём и открытым хранилищем (ящик, накопитель, терминал
-# или диск на верстаке дисков).
+# Перенос стопок мышью между инвентарём и открытым хранилищем (ящик, накопитель, терминал,
+# диск на верстаке дисков или вход и выход машины в её панели).
 # Щелчок ЛКМ — всё, ПКМ — половина, Ctrl+ЛКМ — одна штука, колесо — по одной (Shift — по 10):
 # вверх — туда, вниз — обратно. Зажал и потянул — стопка едет за курсором: над другим окном —
 # переложить, над миром — бросить в точку (не дальше рабочего квадрата). Q — уронить рядом.
@@ -110,13 +110,28 @@ func _click(pressed: Dictionary) -> void:
 	var source: String = pressed["Source"]
 	var item: String = pressed["Item"]
 	var amount: int = _get_amount(source, item)
+	# Строка кармана под курсором пружинит
+	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot() if source == INVENTORY else null
+	if slot:
+		UiJuice.press(slot)
 	if pressed["Button"] == MOUSE_BUTTON_RIGHT:
 		_move(source, item, ceili(amount / 2.0))
 	elif _has_other(source):
 		_move(source, item, 1 if pressed["Ctrl"] else amount)
-	# Хранилище закрыто: щелчок по постройке в инвентаре — начать строить
+	# Хранилище закрыто: щелчок по постройке в инвентаре — начать строить, по снаряжению — надеть
 	elif source == INVENTORY and Database.items[item]["Type"] == "Building":
 		EventBus.build_mode_requested.emit(item)
+	elif source == INVENTORY and Database.items[item]["Type"] == "Equipment":
+		equip_from_pocket(item)
+
+# Надеть снаряжение из кармана: предмет уходит из кармана, прежний из того же слота пропадает
+func equip_from_pocket(item: String) -> void:
+	var equipment: Node = GameManager.player.equipment if GameManager.player else null
+	if equipment == null or equipment.is_equipped(item) or GameManager.player.inventory.get_amount(item) <= 0:
+		return
+	EventBus.remove_item_from_inventory.emit(item, 1)
+	equipment.equip(item)
+	GameManager.show_text("Equipped %s" % item, GameManager.player.global_position, GameManager.TEXT_GOOD)
 
 func _start_drag() -> void:
 	var amount: int = _get_amount(press["Source"], press["Item"])
@@ -221,13 +236,16 @@ func _get_target() -> String:
 		return WORLD
 	return ""
 
-# Открытое окно-хранилище: окно ящика (накопителя, терминала) или верстак с диском.
-# У обоих: get_drop_rect, get_hovered_item, deposit, withdraw и storage (get_items, get_free_space, remove)
+# Открытое окно-хранилище: окно ящика (накопителя, терминала), верстак с диском или панель машины
+# (вход и выход). У всех: get_drop_rect, get_hovered_item, deposit, withdraw и storage (get_items,
+# get_free_space, remove)
 func _get_window() -> Control:
 	if GameManager.storage_panel.is_open():
 		return GameManager.storage_panel
 	if GameManager.disk_workbench_panel.has_disk():
 		return GameManager.disk_workbench_panel
+	if GameManager.station_window and GameManager.station_window.is_open():
+		return GameManager.station_window
 	return null
 
 func _get_other(source: String) -> String:
@@ -248,13 +266,25 @@ func _move(source: String, item: String, amount: int) -> int:
 	if amount <= 0 or not _has_other(source):
 		return 0
 	var moved: int = 0
+	var window: Control = _get_window()
 	if source == INVENTORY:
-		moved = _get_window().deposit(item, amount)
+		moved = window.deposit(item, amount)
 	else:
-		moved = _get_window().withdraw(item, amount)
+		moved = window.withdraw(item, amount)
 	if moved > 0:
 		_pop(("-%d" if source == INVENTORY else "+%d") % moved, GameManager.TEXT_BAD if source == INVENTORY else GameManager.TEXT_GOOD)
+		_fly(item, source, window)
 	return moved
+
+# Иконка летит от курсора туда, куда ушёл предмет: в строку кармана или в ячейку окна (get_drop_point,
+# если окно его знает, иначе середина окна)
+func _fly(item: String, source: String, window: Control) -> void:
+	var to: Vector2 = Vector2.ZERO
+	if source == INVENTORY:
+		to = window.get_drop_point(item) if window.has_method("get_drop_point") else window.get_drop_rect().get_center()
+	else:
+		to = GameManager.player_inventory_ui.get_drop_point(item)
+	UiJuice.fly(self, item, get_viewport().get_mouse_position(), to)
 
 func _take(source: String, item: String, amount: int) -> void:
 	if source == INVENTORY:

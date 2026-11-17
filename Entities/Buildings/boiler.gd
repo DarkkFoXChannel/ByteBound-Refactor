@@ -12,15 +12,13 @@ var steam: float = 0.0
 var steam_rate: float = 0.0
 
 func _physics_process(delta: float) -> void:
-	_exchange_with_network()
 	_transfer_ports(delta)
-	_enqueue_from_input()
 	_exchange_fluids()
 	is_working = false
 	steam_rate = 0.0
-	if queue.is_empty():
+	if paused or not has_job():
 		return
-	var recipe: String = queue[0]["Recipe"]
+	var recipe: String = get_current_recipe()
 	var full_steam: float = Database.craftings[recipe].get("Power", 0.0) * delta / FluidNetwork.STEAM_ENERGY
 	var made: float = minf(full_steam, minf(water, tank_capacity - steam))
 	if made <= 0.0:
@@ -29,10 +27,7 @@ func _physics_process(delta: float) -> void:
 	steam += made
 	steam_rate = made / delta
 	is_working = true
-	progress += delta * made / full_steam
-	if progress >= Database.craftings[recipe].get("Time", 1.0):
-		progress = 0.0
-		_finish_job(recipe)
+	_advance(recipe, delta * made / full_steam)
 
 func _exchange_fluids() -> void:
 	if fluid_network == null:
@@ -42,17 +37,20 @@ func _exchange_fluids() -> void:
 
 # Топливо есть, а воды нет — жёлтый индикатор
 func get_led_color() -> Color:
-	if queue.is_empty():
+	if not has_job() or paused:
 		return LED_OFF
 	return LED_WORKING if is_working else LED_LOW_POWER
 
 func get_status_text() -> String:
 	var lines: PackedStringArray = []
-	if queue.is_empty():
+	if paused:
+		lines.append("Paused")
+	elif not has_job():
 		lines.append("No fuel")
 	else:
-		var recipe: String = queue[0]["Recipe"]
-		lines.append("%s  (%d left)" % [Database.get_recipe_name(recipe), _get_jobs_left()])
+		var recipe: String = get_current_recipe()
+		var fuel: String = Database.craftings[recipe]["Ingredients"].keys()[0]
+		lines.append("%s  (%d %s)" % [Database.get_recipe_name(recipe), get_stock(fuel), fuel])
 		if is_working:
 			lines.append("Water -%d/s   Steam +%d/s" % [roundi(steam_rate), roundi(steam_rate)])
 			# Топливо горит медленнее, если пар некуда девать или воды мало
@@ -67,7 +65,7 @@ func get_status_text() -> String:
 	var steam_text: String = "   Steam %d / %d" % [roundi(steam), roundi(tank_capacity)] if steam >= 1.0 else ""
 	lines.append("Tank: Water %d / %d%s" % [roundi(water), roundi(tank_capacity), steam_text])
 	if auto_recipe != "":
-		lines.append("Auto: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
+		lines.append("Loop: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
 	return "\n".join(lines)
 
 func get_save_data() -> Dictionary:

@@ -104,10 +104,7 @@ func run() -> void:
 	check(solar.network == battery.network and is_equal_approx(solar.network.supply, 10.0), "солнце даёт 10 Вт")
 
 	print("== Сеть данных")
-	# Линия кабеля — над рядом машин 2x2, вплотную к ним, но не под ними
-	var line: Array = []
-	for x in range(4, 34):
-		line.append(place("Data Cable", Vector2i(x, 21)))
+	# Проводов нет: сеть данных одна на весь мир, в ней только устройства сети
 	var generator = place("Burner Generator", c16(Vector2i(2, 11)))
 	var core = place("Network Core", c16(Vector2i(3, 11)))
 	var crate = place("Storage Crate", c16(Vector2i(4, 11)))
@@ -118,41 +115,46 @@ func run() -> void:
 	var furnace = place("Electric Furnace", c16(Vector2i(11, 11)))
 	var terminal = place("Network Terminal", c16(Vector2i(16, 11)))
 	var big_battery = place("Battery", c16(Vector2i(1, 10)))
-	check(buildings.data_networks.size() == 1 and buildings.data_networks[0].endpoints.is_empty(), "дата-кабель рядом машины не подключает")
-	# Кабель под левой верхней клеткой каждой машины, у батареи — под правой нижней
-	for x in [2, 3, 4, 5, 6, 7, 11, 16]:
-		place("Data Cable", c16(Vector2i(x, 11)))
-	place("Data Cable", Vector2i(3, 21))
-	check(buildings.data_networks.size() == 1, "одна сеть данных: %d" % buildings.data_networks.size())
-	var data_network = buildings.data_networks[0]
-	check(data_network.get_cells().size() == 3, "в сети ящик и два диска накопителя")
-	check(data_network.endpoints.size() == 8 and big_battery in data_network.endpoints, "устройств в сети (и батарея на дата-кабеле): %d" % data_network.endpoints.size())
+	var data_network = buildings.data_network
+	check(data_network.get_cells().size() == 2, "склад сети — только два диска накопителя, ящик не в счёт")
+	check(data_network.endpoints.size() == 3 and core in data_network.endpoints and drive in data_network.endpoints and terminal in data_network.endpoints, "в сети ядро, накопитель и терминал; машины, ящик и батарея — нет: %d" % data_network.endpoints.size())
+	check(furnace.data_network == null and crate.data_network == null and big_battery.data_network == null, "электропечь, ящик и батарея не в сети")
 	await frames(3)
 	check(data_network.is_online, "солнце и батарея далеко, но энергия общая — ядро сразу онлайн")
 
+	# Машины со складом не обмениваются: сырьё и топливо им носят руки (из принтера)
 	crate.add("Coal", 60)
+	data_network.put("Coal", 30)
+	data_network.put("Raw Tin", 10)
+	data_network.put("Tin Ingot", 7)
 	generator.auto_recipe = "Burn Coal"
 	crusher.auto_recipe = "Crushed Tin"
-	furnace.auto_recipe = "Electric Tin Dust"
+	generator.put_input("Wood", 1)
 	generator.enqueue("Burn Wood", 1)
 	await wait_game(1.0)
 	check(data_network.is_online, "генератор запустил ядро — сеть онлайн")
 	await wait_game(40.0)
 	var items: Dictionary = data_network.get_items()
 	print("  network items: ", items)
-	print("  generator: ", generator.get_status_text().replace("\n", " | "))
-	print("  crusher:   ", crusher.get_status_text().replace("\n", " | "))
-	print("  furnace:   ", furnace.get_status_text().replace("\n", " | "))
-	print("  grid:      ", core.network.get_summary().replace("\n", " | "))
-	check(items.get("Coal", 0) < 60, "генератор сам берёт уголь из сети")
-	check(items.get("Tin Ingot", 0) > 0, "цепочка бур → дробилка → электропечь дала слитки олова")
-	check(drill.output.is_empty(), "бур сдаёт руду в сеть")
-	check(drive_items(drive).size() > 0 or crate.get_items().size() > 1, "продукция раскладывается по хранилищам")
+	check(items.get("Coal", 0) == 30 and items.get("Raw Tin", 0) == 10, "генератор и дробилка со склада ничего не берут")
+	check(not crusher.has_job() and crusher.output.is_empty(), "дробилка ждёт руки")
+	check(drill.output.get(drill.get_ore(), 0) > 0 and items.get(drill.get_ore(), 0) == 10, "бур в сеть не сдаёт — руда копится в нём: %s" % drill.output)
+	check(drive_items(drive).size() == 3, "на дисках уголь, руда и слитки олова")
 
 	print("== Терминал")
 	bus.storage_opened.emit(terminal)
 	await frames(3)
-	check(gm.storage_panel.is_open() and gm.storage_panel.slots_grid.get_child_count() == items.size(), "терминал показывает склад сети")
+	check(gm.storage_panel.is_open() and gm.storage_panel.slots_grid.get_child_count() == data_network.get_items().size(), "терминал показывает склад сети")
+	check(gm.storage_panel.search_row.visible, "у склада сети есть поиск")
+	gm.storage_panel.search_field.text = "tin"
+	gm.storage_panel._apply_search()
+	var found: Array = gm.storage_panel.slots_grid.get_children().filter(func(slot: Control) -> bool: return slot.visible)
+	check(not found.is_empty() and found.all(func(slot: Control) -> bool: return slot.item.to_lower().contains("tin")), "поиск «tin» оставил только оловянное: %d" % found.size())
+	gm.storage_panel.search_field.text = "zzz"
+	gm.storage_panel._apply_search()
+	check(gm.storage_panel.empty_label.visible and gm.storage_panel.empty_label.text == "Nothing found", "ничего не нашлось — подсказка")
+	gm.storage_panel.search_field.text = ""
+	gm.storage_panel._apply_search()
 	var tin_in_network: int = data_network.get_amount("Tin Ingot")
 	gm.storage_panel.withdraw("Tin Ingot")
 	check(inv.get_amount("Tin Ingot") == tin_in_network and data_network.get_amount("Tin Ingot") == 0, "забрали слитки через терминал")
@@ -198,14 +200,16 @@ func run() -> void:
 	check(inv.max_item_types == expect.Types, "лимит типов")
 	check(world.gather_layer.tile_map_data == expect.Objects, "объекты на карте")
 	check(gm.player.global_position.distance_to(expect.Player) < 1.0, "позиция игрока")
-	check(buildings.data_networks.size() == 1 and buildings.networks.size() >= 1, "сети пересобраны")
+	check(buildings.data_network.endpoints.size() == 3 and buildings.networks.size() >= 1, "сети пересобраны")
 	await wait_game(2.0)
-	check(buildings.data_networks[0].is_online, "после загрузки сеть снова онлайн")
+	check(buildings.data_network.is_online, "после загрузки сеть снова онлайн")
 
 	print("== Офлайн без ядра")
 	gm.player.global_position = Vector2(3, 13) * 32.0 + Vector2(16, 16)
+	for item in inv.inventory_list.keys():
+		bus.remove_item_from_inventory.emit(item, inv.get_amount(item))
 	bus.cell_dismantle.emit(Vector2(3, 11) * 32.0 + Vector2(16, 16))
-	check(not buildings.data_networks[0].is_online or buildings.get_building(c16(Vector2i(3, 11))) == null, "ядро разобрано")
+	check(not buildings.data_network.is_online or buildings.get_building(c16(Vector2i(3, 11))) == null, "ядро разобрано")
 	await wait_game(8.0)
 	var drill2 = buildings.get_building(c16(Vector2i(7, 11)))
 	check(not drill2.output.is_empty(), "без ядра бур копит руду у себя: %s" % str(drill2.output))

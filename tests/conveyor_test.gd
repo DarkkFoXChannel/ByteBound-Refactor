@@ -70,6 +70,7 @@ func run() -> void:
 
 	print("== Бур -> жёлоб -> лента -> рука -> электропечь -> рука -> лента -> ящик")
 	var generator = put("Burner Generator", Vector2i(42, 20))
+	generator.put_input("Coal", 20)
 	generator.enqueue("Burn Coal", 20)
 	var drill = put("Electric Drill", Vector2i(30, 24))
 	var drill_side_belt = put("Conveyor Belt", Vector2i(32, 24))
@@ -200,10 +201,9 @@ func run() -> void:
 	# Уголь — на последнюю ленту: дальше ехать некуда, и пока ждём кадры, общий шаг лент его не увезёт
 	third.insert_item("Coal", 1)
 	var saved: Array = b.get_save_data()
-	for building in b.get_placed_buildings() + b.cables.values():
+	for building in b.get_placed_buildings():
 		building.free()
 	b.buildings.clear()
-	b.cables.clear()
 	b.load_save_data(saved)
 	await frames(2)
 	var loaded_third = b.get_building(Vector2i(43, 37))
@@ -214,6 +214,8 @@ func run() -> void:
 	var coal_before: int = gm.player.inventory.get_amount("Coal")
 	b.dismantle(Vector2i(43, 37))
 	check(gm.player.inventory.get_amount("Coal") == coal_before + 1, "уголь с разобранной ленты вернулся в инвентарь")
+	for item in gm.player.inventory.inventory_list.keys():
+		bus.remove_item_from_inventory.emit(item, gm.player.inventory.get_amount(item))
 	b.dismantle(Vector2i(31, 25))
 	check(b.get_building(Vector2i(30, 24)) == null and gm.world.deposits.get_deposit(Vector2i(31, 25)) == "Copper Deposit" and gm.world.deposits.get_amount(Vector2i(31, 25)) < 1000, "бур разобран за любую клетку, залежь под ним осталась, руды в ней меньше")
 	check(not db.items.has("Servo"), "Servo больше нет")

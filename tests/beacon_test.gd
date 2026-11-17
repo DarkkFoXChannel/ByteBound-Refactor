@@ -102,8 +102,8 @@ func run() -> void:
 	for i in 6:
 		await wheel(false, world_spot)
 	check(camera.zoom_level == 0, "дальше минимального не уходит")
-	bus.add_item_to_inventory.emit("Data Cable", 3)
-	bus.build_mode_requested.emit("Data Cable")
+	bus.add_item_to_inventory.emit("Conveyor Belt", 3)
+	bus.build_mode_requested.emit("Conveyor Belt")
 	await wheel(true, world_spot)
 	check(camera.zoom_level == 1, "в режиме стройки колесо тоже зумит")
 	buildings.set_build_item("")

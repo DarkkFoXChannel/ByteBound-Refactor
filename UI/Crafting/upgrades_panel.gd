@@ -36,14 +36,8 @@ func _process(delta: float) -> void:
 		refresh_timer = 0.0
 		_refresh()
 
-func _get_network() -> DataNetwork:
-	return GameManager.crafting_menu.network
-
 func _get_available(upgrade: String) -> int:
-	var amount: int = GameManager.player.inventory.get_amount(upgrade)
-	if _get_network():
-		amount += _get_network().get_amount(upgrade)
-	return amount
+	return GameManager.player.inventory.get_amount(upgrade)
 
 func _refresh() -> void:
 	if machine == null:
@@ -106,12 +100,9 @@ func _connect_hover(button: Button) -> void:
 	button.mouse_exited.connect(func() -> void: button.get_parent().self_modulate = Color.WHITE)
 
 func _install(upgrade: String) -> void:
-	if not machine.can_install(upgrade):
+	if not machine.can_install(upgrade) or _get_available(upgrade) <= 0:
 		return
-	if GameManager.player.inventory.get_amount(upgrade) > 0:
-		EventBus.remove_item_from_inventory.emit(upgrade, 1)
-	elif _get_network() == null or _get_network().take(upgrade, 1) < 1:
-		return
+	EventBus.remove_item_from_inventory.emit(upgrade, 1)
 	machine.install_upgrade(upgrade)
 	GameManager.show_text("%s installed" % upgrade, machine.global_position, GameManager.TEXT_GOOD)
 	_refresh()

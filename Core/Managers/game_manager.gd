@@ -2,8 +2,6 @@ extends Node
 
 const TEXT_GOOD: Color = Color("8cf08c")
 const TEXT_BAD: Color = Color("ff6b6b")
-# Нет в наличии, но сеть скрафтит сама
-const TEXT_CRAFTABLE: Color = Color("f2c224")
 # Дотягивание: квадрат 17x17 клеток вокруг игрока
 const REACH: int = 8
 
@@ -19,9 +17,15 @@ var list_panel: Control = null
 var network_panel: Control = null
 var disk_workbench_panel: Control = null
 var robot_arm_panel: Control = null
+# Панель принтера и сканера сети (UI/NetworkIO), может не быть
+var network_io_panel: Control = null
+# Окно станции (UI/StationWindow), может не быть
+var station_window: Control = null
 # Перенос стопок мышью (UI/Inventory/item_transfer.gd)
 var item_transfer: Control = null
 var save_manager: Node = null
+# Необязательные цели обучения (Tutorial/tutorial.gd), может не быть
+var tutorial: Node = null
 var settings: Node = null
 # Диски сети со своим содержимым (Core/Managers/disk_manager.gd)
 var disks: Node = null

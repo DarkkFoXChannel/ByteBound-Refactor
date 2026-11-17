@@ -1,0 +1,9 @@
+[gd_resource type="LabelSettings" format=3]
+
+[ext_resource type="FontFile" uid="uid://biojrgutckfx4" path="res://Core/Fonts/Monocraft.ttf" id="1_font"]
+
+[resource]
+font = ExtResource("1_font")
+font_size = 21
+outline_size = 5
+outline_color = Color(0, 0, 0, 1)

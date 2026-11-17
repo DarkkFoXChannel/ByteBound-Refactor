@@ -9,7 +9,6 @@ size = Vector2(26, 12)
 [node name="SolarPanel" type="StaticBody2D"]
 use_parent_material = true
 script = ExtResource("1_script")
-is_data_endpoint = true
 is_power_node = true
 
 [node name="Sprite2D" type="Sprite2D" parent="."]

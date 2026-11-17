@@ -10,7 +10,6 @@ size = Vector2(32, 32)
 [node name="ElectricDrill" type="StaticBody2D"]
 use_parent_material = true
 script = ExtResource("1_script")
-is_data_endpoint = true
 is_power_node = true
 power_use = 20.0
 led_position = Vector2(10, -8)

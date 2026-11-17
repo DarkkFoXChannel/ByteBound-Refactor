@@ -21,17 +21,11 @@ func _gui_input(event: InputEvent) -> void:
 		pressed.emit(item)
 		accept_event()
 
-# have/need: хватает — белым, нет, но сеть скрафтит — жёлтым, нет совсем — красным.
-# Неизученный предмет — «???» и тёмный силуэт
-func set_ingredient(new_item: String, have: int, need: int, is_craftable: bool = false, is_known: bool = true) -> void:
+# have/need: хватает — белым, нет — красным. Неизученный предмет — «???» и тёмный силуэт
+func set_ingredient(new_item: String, have: int, need: int, is_known: bool = true) -> void:
 	item = new_item
 	icon.texture = Database.get_item_icon(item)
 	icon.self_modulate = Color.WHITE if is_known else Color(0, 0, 0, 0.85)
 	name_label.text = item if is_known else "???"
 	amount_label.text = "%d/%d" % [have, need]
-	if have >= need:
-		amount_label.modulate = Color.WHITE
-	else:
-		amount_label.modulate = GameManager.TEXT_CRAFTABLE if is_craftable else GameManager.TEXT_BAD
-		if is_craftable:
-			amount_label.text += "  craft"
+	amount_label.modulate = Color.WHITE if have >= need else GameManager.TEXT_BAD

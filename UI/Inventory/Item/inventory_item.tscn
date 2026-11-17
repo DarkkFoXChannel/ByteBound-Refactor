@@ -4,29 +4,28 @@
 [ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="2_text"]
 
 [node name="InventoryItem" type="HBoxContainer" unique_id=1775824450]
-size_flags_horizontal = 0
-size_flags_vertical = 4
-theme_override_constants/separation = 8
-alignment = 1
+custom_minimum_size = Vector2(198, 34)
+theme_override_constants/separation = 6
 script = ExtResource("1_qb41i")
 
-[node name="VBoxContainerIcon" type="VBoxContainer" parent="." unique_id=1467321085]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-alignment = 1
-
-[node name="Icon" type="TextureRect" parent="VBoxContainerIcon" unique_id=1685324894]
+[node name="Icon" type="TextureRect" parent="."]
+texture_filter = 1
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
-expand_mode = 3
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
-[node name="VBoxContainerAmount" type="VBoxContainer" parent="." unique_id=1912242846]
+[node name="Name" type="Label" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 4
-alignment = 1
-
-[node name="Amount" type="Label" parent="VBoxContainerAmount" unique_id=1197835514]
-layout_mode = 2
-size_flags_horizontal = 0
-size_flags_vertical = 0
+size_flags_horizontal = 3
 label_settings = ExtResource("2_text")
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Amount" type="Label" parent="."]
+layout_mode = 2
+label_settings = ExtResource("2_text")
+horizontal_alignment = 2
+vertical_alignment = 1

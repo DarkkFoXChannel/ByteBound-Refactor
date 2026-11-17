@@ -9,7 +9,6 @@ size = Vector2(24, 12)
 [node name="StorageCrate" type="StaticBody2D"]
 use_parent_material = true
 script = ExtResource("1_script")
-is_data_endpoint = true
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 show_behind_parent = true

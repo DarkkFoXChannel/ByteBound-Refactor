@@ -1,22 +1,57 @@
-extends PanelContainer
+extends Control
 
 signal pressed(item: String)
 
-# У диска с ячейкой вместо числа — заполнение: процент и полоска внизу клетки
+# Ячейка предмета в окнах хранилищ (ящик, накопитель, склад сети, верстак дисков): вдавленный квадрат
+# UiStyle, иконка по центру, число — в правом нижнем углу с чёрной обводкой, большие числа короче (12k).
+# У диска с ячейкой вместо числа — заполнение: процент и полоска по верху клетки
+const SIZE: Vector2 = Vector2(44, 44)
 const FILL_REFRESH: float = 0.25
-const FILL_BACK: Color = Color(0, 0, 0, 0.5)
-
-@onready var button: Button = get_node("Button")
-@onready var icon: TextureRect = get_node("MarginContainer/HBoxContainer/Icon")
-@onready var amount_label: Label = get_node("MarginContainer/HBoxContainer/Amount")
-@onready var fill: Control = get_node("Fill")
+const FILL_BACK: Color = Color(0, 0, 0, 0.6)
 
 var item: String = ""
 var disk_cell: StorageCell = null
 var fill_timer: float = 0.0
+var icon: TextureRect = null
+var amount_label: Label = null
+var fill: Control = null
+var hover_frame: Panel = null
 
-func _ready() -> void:
+func _init() -> void:
+	custom_minimum_size = SIZE
+	size = SIZE
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiStyle.make_slot(self, Rect2(Vector2.ZERO, SIZE)).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon = TextureRect.new()
+	icon.position = Vector2(6, 6)
+	icon.size = Vector2(32, 32)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(icon)
+	amount_label = UiStyle.make_label(self, "", Vector2(2, 27))
+	amount_label.size = Vector2(SIZE.x - 5.0, 16)
+	amount_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fill = Control.new()
+	fill.size = SIZE
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill.draw.connect(_draw_fill)
+	add_child(fill)
+	hover_frame = UiStyle.make_frame(self, Rect2(Vector2(-1, -1), SIZE + Vector2(2, 2)), UiStyle.STEEL)
+	hover_frame.visible = false
+	# Кнопка поверх ячейки: наведение и щелчок (верстак дисков ловит pressed)
+	var button: Button = Button.new()
+	button.name = "Button"
+	button.size = SIZE
+	button.focus_mode = Control.FOCUS_NONE
+	for state in ["normal", "hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	button.pressed.connect(func() -> void: pressed.emit(item))
+	button.mouse_entered.connect(func() -> void: hover_frame.visible = true)
+	button.mouse_exited.connect(func() -> void: hover_frame.visible = false)
+	UiJuice.attach(button, self)
+	add_child(button)
 	set_process(false)
 
 func setup(new_item: String, amount: int) -> void:
@@ -26,7 +61,6 @@ func setup(new_item: String, amount: int) -> void:
 	# Заполнение диска меняется само: машины кладут в сеть
 	set_process(disk_cell != null)
 	set_amount(amount)
-	button.pressed.connect(func() -> void: pressed.emit(item))
 	# Новая ячейка проявляется, а не выскакивает
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0 if amount > 0 else 0.45, 0.15)
@@ -39,7 +73,7 @@ func _process(delta: float) -> void:
 
 # Закончившийся предмет остаётся на месте бледным нулём, чтобы ячейки не прыгали
 func set_amount(amount: int) -> void:
-	amount_label.text = str(amount)
+	amount_label.text = UiStyle.format_count(amount)
 	modulate.a = 1.0 if amount > 0 else 0.45
 	if disk_cell:
 		_update_fill()
@@ -54,7 +88,6 @@ func _get_fill_ratio() -> float:
 func _draw_fill() -> void:
 	if disk_cell == null:
 		return
-	# Под процентом, правее иконки (иконка 32 с отступом 4)
-	var bar: Rect2 = Rect2(40, fill.size.y - 7, fill.size.x - 46, 3)
+	var bar: Rect2 = Rect2(4, 4, SIZE.x - 8.0, 3)
 	fill.draw_rect(bar, FILL_BACK)
 	fill.draw_rect(Rect2(bar.position, Vector2(bar.size.x * _get_fill_ratio(), bar.size.y)), StorageDrive.get_fill_color(disk_cell))

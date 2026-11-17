@@ -36,6 +36,13 @@ func check(cond: bool, what: String) -> void:
 	if not cond:
 		failures += 1
 
+# Заказ на крафты вместе с сырьём во входе: промежуточного буфера нет, сырьё тратится в конце крафта
+func load_machine(machine, recipe: String, crafts: int) -> void:
+	var ingredients: Dictionary = root.get_node("Database").craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		machine.put_input(item, ingredients[item] * crafts)
+	machine.enqueue(recipe, crafts)
+
 func put(item: String, cell: Vector2i):
 	bus.add_item_to_inventory.emit(item, 1)
 	b.place(item, cell)
@@ -78,6 +85,7 @@ func run() -> void:
 	deposits.set_deposit(ore_cell + Vector2i(1, 1), "Copper Deposit", 2)
 	gm.world.gather_layer.set_cell(ore_cell, 0, db.objects["Copper Ore"]["Atlas_Coords"][0])
 	await frames(1)
+	bus.add_item_to_inventory.emit("Electric Drill", 1)
 	check(not b.can_place("Electric Drill", Vector2i(34, 24)), "бур не ставится на траву")
 	check(not b.can_place("Electric Drill", ore_cell), "бур не ставится на глыбу поверх залежи")
 	check(gm.world.get_object_at(ore_cell + Vector2i(1, 1)) == "", "залежь без глыбы — не объект: руками её не добыть")
@@ -85,7 +93,7 @@ func run() -> void:
 	check(b.can_place("Electric Drill", ore_cell), "глыбу сломали — бур ставится")
 
 	print("== Руда на клетке конечна")
-	put("Burner Generator", Vector2i(42, 30)).enqueue("Burn Coal", 20)
+	load_machine(put("Burner Generator", Vector2i(42, 30)), "Burn Coal", 20)
 	var drill = put("Electric Drill", ore_cell)
 	check(drill.get_ore() == "Raw Copper" and drill.get_ore_left() == 4, "бур на меди, под ним 2 + 2")
 	var body = drill.get_node("CollisionShape2D")

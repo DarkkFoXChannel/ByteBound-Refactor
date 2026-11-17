@@ -44,15 +44,14 @@ func run() -> void:
 	for x in range(28, 50):
 		for y in range(18, 36):
 			gm.world.gather_layer.set_cell(Vector2i(x, y), -1)
-	# Клетка 16: машины 2x2 в ряд, кабель под их верхним рядом
-	for x in range(30, 46):
-		put("Data Cable", Vector2i(x, 26))
+	# Клетка 16: машины 2x2 в ряд; сеть общая, проводов нет
 	var gen = put("Burner Generator", Vector2i(30, 26))
 	put("Network Core", Vector2i(32, 26))
 	var drive = put("Storage Drive", Vector2i(34, 26))
 	var bench = put("Disk Workbench", Vector2i(36, 26))
 	var terminal = put("Network Terminal", Vector2i(38, 26))
 	var crate = put("Storage Crate", Vector2i(40, 26))
+	gen.put_input("Wood", 5)
 	gen.enqueue("Burn Wood", 5)
 	drive.add("Data Disk 4K", 1)
 	await ticks(5)

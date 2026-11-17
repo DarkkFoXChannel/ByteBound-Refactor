@@ -34,13 +34,12 @@ func put(item: String, cell: Vector2i, direction: Vector2i = Vector2i.RIGHT):
 	b.place(item, cell)
 	return b.get_building(cell)
 
-# Машина с кабелем под всеми клетками
-func put_on_cable(item: String, cell: Vector2i):
-	var building = put(item, cell)
-	for area_cell in building.get_cells():
-		if b.get_cable(area_cell) == null:
-			put("Data Cable", area_cell)
-	return building
+# Заказ на крафты вместе с сырьём во входе: промежуточного буфера нет, сырьё тратится в конце крафта
+func load_machine(machine, recipe: String, crafts: int) -> void:
+	var ingredients: Dictionary = root.get_node("Database").craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		machine.put_input(item, ingredients[item] * crafts)
+	machine.enqueue(recipe, crafts)
 
 func line(from: Vector2i, direction: Vector2i, count: int) -> Array:
 	var belts: Array = []
@@ -137,10 +136,10 @@ func run() -> void:
 
 	# --- Склад: 7 ящиков с постройками, сырьём и деталями ---
 	var stock: Array = [
-		{"Conveyor Belt": 300, "Robot Arm": 50, "Storage Crate": 30, "Pipe": 100, "Data Cable": 150, "Beacon": 10},
+		{"Conveyor Belt": 300, "Robot Arm": 50, "Storage Crate": 30, "Pipe": 100, "Beacon": 10},
 		{"Stone Furnace": 10, "Electric Furnace": 10, "Crusher": 10, "Electric Drill": 10, "Assembler": 10, "Burner Generator": 10, "Solar Panel": 20, "Battery": 10},
-		{"Water Pump": 5, "Boiler": 5, "Steam Turbine": 5, "Network Core": 3, "Storage Drive": 5, "Disk Workbench": 2, "Pattern Provider": 3, "Crafting CPU": 3},
-		{"Network Terminal": 3, "Wireless Access Point": 2, "Network Link": 1, "Data Disk 4K": 10, "Data Disk 1K": 10, "Data Tape 16K": 5, "Blank Pattern": 20, "Sapling": 20},
+		{"Water Pump": 5, "Boiler": 5, "Steam Turbine": 5, "Network Core": 3, "Storage Drive": 5, "Disk Workbench": 2, "CPU": 3, "Printer": 5, "Scanner": 5},
+		{"Network Terminal": 3, "Network Link": 1, "Data Disk 4K": 10, "Data Disk 1K": 10, "Data Tape 16K": 5, "Sapling": 20},
 		{"Coal": 300, "Raw Copper": 150, "Raw Iron": 150, "Raw Tin": 100, "Stone": 100},
 		{"Copper Ingot": 100, "Iron Ingot": 100, "Tin Ingot": 50, "Bronze Ingot": 50, "Steel Ingot": 50, "Copper Wire": 100, "Iron Gear": 100, "Circuit": 50},
 		{"Motor": 10, "Heating Coil": 10, "Bellows": 10, "Processor": 20, "Glass": 50, "Sand": 50, "Gold Ingot": 30, "Raw Gold": 30},
@@ -163,6 +162,7 @@ func run() -> void:
 		put("Battery", at + Vector2i(9 + n * 2, 2))
 	for n in 3:
 		var generator = put("Burner Generator", at + Vector2i(13 + n * 2, 2))
+		generator.put_input("Coal", 300)
 		generator.enqueue("Burn Coal", 300)
 
 	# --- Производство: медь -> каменная печь (уголь рукой) -> ящик; железо -> электропечь -> ящик ---
@@ -216,33 +216,27 @@ func run() -> void:
 	put("Robot Arm", o + Vector2i(5, 7), Vector2i.UP)
 	put("Conveyor Belt", o + Vector2i(5, 6), Vector2i.UP)
 
-	# --- Сеть данных: ядро, накопитель, шаблоны, процессоры крафта, ассемблеры, печь, дробилка ---
+	# --- Сеть данных: ядро, CPU, накопитель, терминал; принтер -> рука -> машина -> рука -> сканер ---
 	at = find_area(Vector2i(21, 5))
-	claim(at, Vector2i(21, 5), "Сеть данных: склад сети, терминал (T рядом), автокрафт плат, проводов и шестерён", 6)
+	claim(at, Vector2i(21, 5), "Сеть данных: ядро, CPU, склад, терминал; принтер -> рука -> электропечь / дробилка -> рука -> сканер", 6)
 	o = at + Vector2i(3, 0)
-	for x in 18:
-		put("Data Cable", o + Vector2i(x, 2))
-	put_on_cable("Network Core", o)
-	var drive = put_on_cable("Storage Drive", o + Vector2i(2, 0))
+	put("Network Core", o)
+	put("CPU", o + Vector2i(2, 0))
+	var drive = put("Storage Drive", o + Vector2i(4, 0))
 	drive.add("Data Disk 4K", 4)
-	var provider = put_on_cable("Pattern Provider", o + Vector2i(4, 0))
-	provider.patterns.assign(["Copper Wire", "Iron Gear", "Circuit"])
-	put_on_cable("Crafting CPU", o + Vector2i(6, 0))
-	put_on_cable("Crafting CPU", o + Vector2i(8, 0))
-	put_on_cable("Network Terminal", o + Vector2i(10, 0))
-	put_on_cable("Disk Workbench", o + Vector2i(12, 0))
-	put_on_cable("Wireless Access Point", o + Vector2i(14, 0))
-	var net_crate = put_on_cable("Storage Crate", o + Vector2i(16, 0))
-	put_on_cable("Assembler", o + Vector2i(0, 3))
-	put_on_cable("Assembler", o + Vector2i(2, 3))
-	put_on_cable("Electric Furnace", o + Vector2i(4, 3))
-	put_on_cable("Crusher", o + Vector2i(6, 3))
-	var net_generator = put_on_cable("Burner Generator", o + Vector2i(8, 3))
-	net_generator.auto_recipe = "Burn Coal"
-	var net_stock: Dictionary = {"Coal": 400, "Raw Copper": 200, "Raw Iron": 200, "Raw Tin": 100, "Gold Ingot": 40, "Glass": 40, "Blank Pattern": 10}
+	put("Network Terminal", o + Vector2i(6, 0))
+	put("Disk Workbench", o + Vector2i(8, 0))
+	load_machine(put("Burner Generator", o + Vector2i(10, 0)), "Burn Coal", 100)
+	for chain in [[Vector2i(0, 3), "Raw Iron", "Electric Furnace"], [Vector2i(9, 3), "Raw Copper", "Crusher"]]:
+		var start: Vector2i = o + chain[0]
+		put("Printer", start).set_print_item(chain[1])
+		put("Robot Arm", start + Vector2i(2, 0), Vector2i.RIGHT)
+		put(chain[2], start + Vector2i(3, 0))
+		put("Robot Arm", start + Vector2i(5, 0), Vector2i.RIGHT)
+		put("Scanner", start + Vector2i(6, 0))
+	var net_stock: Dictionary = {"Coal": 400, "Raw Copper": 200, "Raw Iron": 200, "Raw Tin": 100, "Gold Ingot": 40, "Glass": 40}
 	for item in net_stock:
 		drive.insert_item(item, net_stock[item])
-	net_crate.add("Raw Gold", 20)
 
 	# --- Пар: насос на берегу -> котёл -> паровой двигатель ---
 	var steam_size: Vector2i = Vector2i(19, 4)
@@ -258,11 +252,12 @@ func run() -> void:
 			put("Pipe", at + Vector2i(x, 3))
 		put("Water Pump", at + Vector2i(0, 3))
 		var boiler = put("Boiler", at + Vector2i(3, 2))
+		boiler.put_input("Coal", 100)
 		boiler.enqueue("Boiler Coal", 100)
 		put("Steam Turbine", at + Vector2i(7, 0))
 		var load_furnace = put("Electric Furnace", at + Vector2i(14, 0))
 		var smelt: String = db.craftings.keys().filter(func(r): return db.craftings[r]["Station"] == "Electric Furnace")[0]
-		load_furnace.enqueue(smelt, 100)
+		load_machine(load_furnace, smelt, 100)
 		var beacon = put("Beacon", at + Vector2i(17, 0))
 		beacon.icon_index = 1
 		beacon.color_index = 7

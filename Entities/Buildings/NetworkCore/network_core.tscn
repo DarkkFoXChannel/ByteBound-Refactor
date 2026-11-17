@@ -10,7 +10,7 @@ size = Vector2(26, 12)
 use_parent_material = true
 script = ExtResource("1_script")
 is_power_node = true
-is_data_node = true
+is_data_endpoint = true
 power_use = 10.0
 led_position = Vector2(7, 8)
 

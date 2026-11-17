@@ -6,6 +6,7 @@
 [ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Theme/title.tres" id="3_label32"]
 [ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="4_label24"]
 [ext_resource type="PackedScene" path="res://UI/Options/options_menu.tscn" id="5_options"]
+[ext_resource type="PackedScene" path="res://UI/Controls/controls_menu.tscn" id="6_controls"]
 
 [node name="PauseMenu" type="Control"]
 texture_filter = 1
@@ -193,6 +194,47 @@ grow_vertical = 2
 focus_mode = 0
 flat = true
 
+[node name="ControlsBackground" type="NinePatchRect" parent="CenterContainer/Panel/Margin/VBox"]
+custom_minimum_size = Vector2(220, 32)
+layout_mode = 2
+texture = ExtResource("8_413xu")
+patch_margin_left = 4
+patch_margin_top = 4
+patch_margin_right = 4
+patch_margin_bottom = 4
+
+[node name="LabelMargin" type="MarginContainer" parent="CenterContainer/Panel/Margin/VBox/ControlsBackground"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -3.0
+offset_bottom = 3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="Label" type="Label" parent="CenterContainer/Panel/Margin/VBox/ControlsBackground/LabelMargin"]
+layout_mode = 2
+text = "Controls"
+label_settings = ExtResource("3_label32")
+horizontal_alignment = 1
+
+[node name="ControlsButton" type="Button" parent="CenterContainer/Panel/Margin/VBox/ControlsBackground"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+flat = true
+
 [node name="NewWorldBackground" type="NinePatchRect" parent="CenterContainer/Panel/Margin/VBox"]
 custom_minimum_size = Vector2(220, 32)
 layout_mode = 2
@@ -279,3 +321,7 @@ flat = true
 [node name="OptionsMenu" parent="CenterContainer" instance=ExtResource("5_options")]
 unique_name_in_owner = true
 layout_mode = 2
+
+[node name="ControlsMenu" parent="." instance=ExtResource("6_controls")]
+unique_name_in_owner = true
+layout_mode = 1

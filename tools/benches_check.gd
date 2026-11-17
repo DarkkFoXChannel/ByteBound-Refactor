@@ -19,12 +19,11 @@ func run() -> void:
 	for building in b.get_placed_buildings():
 		counts[building.item_name] = counts.get(building.item_name, 0) + 1
 	print("buildings: ", counts)
-	print("cables ", b.cables.size(), " pipes ", b.pipes.size(), " data networks ", b.data_networks.size())
+	print("pipes ", b.pipes.size(), " data devices ", b.data_network.endpoints.size())
 	Engine.time_scale = 4.0
 	await create_timer(6.0).timeout
 	Engine.time_scale = 1.0
-	for network in b.data_networks:
-		print("data network online ", network.is_online, " items ", network.get_items().size(), " patterns ", network.get_patterns() if network.has_method("get_patterns") else "")
+	print("data network online ", b.data_network.is_online, " items ", b.data_network.get_items().size(), " ", b.data_network.get_process_text())
 	var power = b.networks[0]
 	print("power supply %.0f demand %.0f satisfaction %.2f" % [power.supply, power.demand, power.satisfaction])
 	var crates: int = 0

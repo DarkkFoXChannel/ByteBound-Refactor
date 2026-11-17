@@ -5,13 +5,12 @@ const LED_OFF: Color = Color("3a3a48")
 const LED_WORKING: Color = Color("5ee05e")
 const LED_LOW_POWER: Color = Color("f2c224")
 const LED_NO_POWER: Color = Color("ff4a4a")
-const BADGE_BACKGROUND: Color = Color(0.075, 0.075, 0.15, 0.85)
-# Задание не от вычислительного ядра (обычное: вручную или Auto)
-const NO_OWNER: Vector2i = Vector2i.MIN
 # Как часто бур кладёт руду на ленту под жёлобом: чаще шага лент, чтобы не пропускать свободное место
 const TRANSFER_INTERVAL: float = 0.05
-# Сколько крафтов сырья для авторецепта машина держит во входном буфере
+# Сколько крафтов сырья для Loop руки держат во входе (так они несут только нужное)
 const INPUT_CRAFTS: int = 2
+# Готового набралось столько — Loop не начинает новых крафтов, пока его не заберут
+const OUTPUT_LIMIT: int = 50
 
 # Имя станции в Database.craftings: какие рецепты умеет машина ("" — меню нет)
 @export var station: String = ""
@@ -28,18 +27,25 @@ const INPUT_CRAFTS: int = 2
 
 @onready var sprite: Sprite2D = get_node("Sprite2D")
 
-# Задания по порядку: [{Recipe = "Copper Ingot", Count = 3, Owner = NO_OWNER}]. Ингредиенты уже заплачены.
-# Owner — клетка вычислительного ядра: результат такого задания уходит ему, а не в выход машины
+# Заказы Craft N по порядку: [{Recipe = "Copper Ingot", Count = 3}]. Промежуточного буфера нет: сырьё
+# лежит во входе, пока крафт не закончится, — тогда оно уходит из входа, а результат появляется в выходе
 var queue: Array[Dictionary] = []
 var progress: float = 0.0
+# Рецепт, к которому относится прогресс: сменился текущий рецепт — прогресс с нуля
+var progress_recipe: String = ""
 var output: Dictionary[String, int] = {}
-# Рецепт, который машина сама берёт из сети данных ("" — выключено)
+# Рецепт Loop: машина держит его и делает из сырья во входе, которое приносят руки ("" — выключено)
 var auto_recipe: String = ""
+# Выбирать рецепт по принесённому сырью самой (как печь в Factorio) — пока игрок машину не настраивал:
+# после Stop, Craft или Loop она ничего сама не включает
+var auto_pick: bool = true
+# Пауза Loop: рецепт, вход и начатая плавка остаются как есть, машина не работает, руки сырья не носят
+var paused: bool = false
 var is_working: bool = false
 var animation_time: float = 0.0
 # Установленные улучшения: {"Motor": 2}. Что они дают — Database.upgrades
 var upgrades: Dictionary[String, int] = {}
-# Сырьё для авторецепта, которое привезли ленты
+# Вход: сырьё, которое принесли руки или положил игрок. Тратится в конце каждого крафта
 var input: Dictionary[String, int] = {}
 var transfer_timer: float = 0.0
 var idle_texture: Texture2D = null
@@ -61,19 +67,25 @@ func _flip() -> void:
 		led_position.x = -led_position.x - 2.0
 	queue_redraw()
 
+# Машина ничего не знает о сети данных: у неё вход, выход и рецепт. Сырьё приносят руки (например,
+# из принтера), готовое уносят руки (например, в сканер)
 func _physics_process(delta: float) -> void:
-	_exchange_with_network()
 	_transfer_ports(delta)
-	_enqueue_from_input()
 	is_working = false
-	if queue.is_empty():
+	if paused or not has_job():
 		return
 	var rate: float = get_power_ratio() * get_speed()
 	if rate <= 0.0:
 		return
 	is_working = true
-	var recipe: String = queue[0]["Recipe"]
-	progress += delta * rate
+	_advance(get_current_recipe(), delta * rate)
+
+# Прогресс текущего крафта; дошёл до конца — крафт готов. Сменился рецепт — прогресс с нуля
+func _advance(recipe: String, amount: float) -> void:
+	if recipe != progress_recipe:
+		progress_recipe = recipe
+		progress = 0.0
+	progress += amount
 	if progress >= Database.craftings[recipe].get("Time", 1.0):
 		progress = 0.0
 		_finish_job(recipe)
@@ -105,43 +117,40 @@ func _show_sheet_frame(delta: float) -> void:
 		var width: float = float(work_sheet.get_width()) / work_frames
 		sprite.region_rect = Rect2(width * (int(animation_time * work_fps) % work_frames), 0, width, work_sheet.get_height())
 
+# Что машина делает и сколько готового — значок над ней (get_badge, рисует UI/MachineBadges)
 func _draw() -> void:
-	# Готовая продукция — значок в левом верхнем углу постройки, чтобы не налезать на соседей
-	if not output.is_empty():
-		var corner: Vector2 = -Vector2(size) * 8.0
-		draw_rect(Rect2(corner + Vector2(0, -1), Vector2(14, 14)), BADGE_BACKGROUND)
-		draw_texture_rect(Database.get_item_icon(output.keys()[0]), Rect2(corner + Vector2(-1, -2), Vector2(16, 16)), false)
 	if led_position != Vector2.ZERO:
 		draw_rect(Rect2(led_position, Vector2(2, 2)), get_led_color())
 
+# Крафт готов: сырьё уходит из входа, результат — в выход, заказ Craft N уменьшается
 func _finish_job(recipe: String) -> void:
+	var ingredients: Dictionary = Database.craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		_remove_input(item, ingredients[item])
 	var result: String = Database.get_recipe_result(recipe)
-	var job_owner: Building = _get_job_owner(queue[0])
 	if result != "":
-		var amount: int = Database.get_recipe_amount(recipe)
-		if job_owner:
-			job_owner.receive_result(recipe, result, amount)
-		else:
-			output[result] = output.get(result, 0) + amount
+		output[result] = output.get(result, 0) + Database.get_recipe_amount(recipe)
 		GameManager.discover(result)
-	queue[0]["Count"] -= 1
-	if queue[0]["Count"] <= 0:
-		queue.pop_front()
+	if not queue.is_empty() and queue[0]["Recipe"] == recipe:
+		queue[0]["Count"] -= 1
+		if queue[0]["Count"] <= 0:
+			queue.pop_front()
 
-# В сети данных готовое уходит в хранилища, а для авторецепта сырьё берётся из них
-func _exchange_with_network() -> void:
-	if not is_data_online():
-		return
-	# Ленты важнее сети: если у машины есть лента на выходе (бур), продукция идёт на неё
-	if get_output_belt() == null:
-		for item in output.keys():
-			_remove_output(item, data_network.put(item, output[item]))
-	if auto_recipe != "" and _get_jobs_left() < 2:
-		var ingredients: Dictionary = Database.craftings[auto_recipe]["Ingredients"]
-		if data_network.has_items(ingredients):
-			for item in ingredients:
-				data_network.take(item, ingredients[item])
-			enqueue(auto_recipe, 1)
+# Что машина делает или будет делать: первый заказ Craft N, иначе рецепт Loop (пока выход не полон)
+func get_current_recipe() -> String:
+	if not queue.is_empty():
+		return queue[0]["Recipe"]
+	if auto_recipe != "" and not is_output_full():
+		return auto_recipe
+	return ""
+
+# Хватает ли во входе сырья на один крафт
+func has_ingredients(recipe: String) -> bool:
+	var ingredients: Dictionary = Database.craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		if input.get(item, 0) < ingredients[item]:
+			return false
+	return true
 
 # ---------- улучшения ----------
 
@@ -175,9 +184,63 @@ func get_power_use() -> float:
 
 # Сырьё в машины с рецептами (печи, дробилка, ассемблер, генератор, котёл) кладут руки — с любой
 # стороны. Лентами машины ничего не принимают и не отдают: соединение с лентой — только там, где
-# оно видно на спрайте (жёлоб бура)
+# оно видно на спрайте (жёлоб бура). Ручную станцию (верстак) загружает только игрок
 func has_input_port() -> bool:
-	return station != ""
+	return station != "" and not is_manual()
+
+# Ручная станция (Manual в Database): рецепты загружает игрок в очередь, руки её не кормят
+func is_manual() -> bool:
+	return Database.items.get(item_name, {}).get("Manual", false)
+
+# Готового авторецепта набралось до потолка — новые задания не начинаются
+func is_output_full() -> bool:
+	if auto_recipe == "":
+		return false
+	var result: String = Database.get_recipe_result(auto_recipe)
+	return result != "" and output.get(result, 0) >= OUTPUT_LIMIT
+
+# ---------- панель машины: Loop, пауза, Stop, вход руками ----------
+
+# Loop: машина держит рецепт и делает его из сырья во входе, которое приносят руки. Сменить рецепт можно
+# всегда: заказы Craft N доделываются, сырьё прошлого рецепта остаётся во входе (его забирают из ячейки
+# входа), готовое прошлого рецепта — в выходе своей ячейкой. Руки старое сырьё не уносят — берут только из выхода
+func select_recipe(recipe: String) -> void:
+	auto_recipe = recipe
+	auto_pick = false
+	paused = false
+
+func set_paused(value: bool) -> void:
+	paused = value
+
+# Остановить машину: Loop, пауза и заказы Craft N снимаются, начатый крафт с нуля. Вход и выход не трогаются:
+# сырьё и так лежит во входе, пока крафт не закончится
+func stop() -> void:
+	auto_recipe = ""
+	auto_pick = false
+	paused = false
+	progress = 0.0
+	queue.clear()
+
+# Сырьё станции во вход (игрок из кармана). Возвращает, сколько легло
+func put_input(item: String, amount: int) -> int:
+	if amount <= 0 or not accepts_input(item):
+		return 0
+	input[item] = input.get(item, 0) + amount
+	return amount
+
+# Забрать сырьё из входа: сколько вышло
+func take_input(item: String, amount: int) -> int:
+	var taken: int = mini(amount, input.get(item, 0))
+	_remove_input(item, taken)
+	return taken
+
+# Сырьё ли это для какого-нибудь рецепта станции
+func accepts_input(item: String) -> bool:
+	for recipe in Database.craftings:
+		var data: Dictionary = Database.craftings[recipe]
+		if data["Station"] == station and data["Ingredients"].has(item):
+			return true
+	return false
 
 func accepts_items_from(_direction: Vector2i) -> bool:
 	return has_input_port()
@@ -225,20 +288,6 @@ func _find_recipe_for(item: String) -> String:
 		found = recipe
 	return found
 
-# Сырьё из буфера превращается в задания авторецепта, как сырьё из сети
-func _enqueue_from_input() -> void:
-	if auto_recipe == "" or input.is_empty() or _get_jobs_left() >= 2:
-		return
-	var ingredients: Dictionary = Database.craftings[auto_recipe]["Ingredients"]
-	for item in ingredients:
-		if input.get(item, 0) < ingredients[item]:
-			return
-	for item in ingredients:
-		input[item] -= ingredients[item]
-		if input[item] <= 0:
-			input.erase(item)
-	enqueue(auto_recipe, 1)
-
 func get_extractable(item: String) -> int:
 	return output.get(item, 0)
 
@@ -264,13 +313,15 @@ func _get_recipe_for_input(item: String) -> String:
 		return ""
 	if auto_recipe != "" and Database.craftings[auto_recipe]["Ingredients"].has(item):
 		return auto_recipe
-	if auto_recipe == "" or (queue.is_empty() and input.is_empty()):
+	# Рецепт по сырью машина выбирает сама, только пока игрок её не настраивал (auto_pick), и только
+	# пустая: готовое прошлого рецепта сначала забирают
+	if auto_pick and (auto_recipe == "" or (queue.is_empty() and input.is_empty() and output.is_empty())):
 		return _find_recipe_for(item)
 	return ""
 
 func get_insert_space(item: String) -> int:
 	var recipe: String = _get_recipe_for_input(item)
-	if recipe == "":
+	if recipe == "" or paused:
 		return 0
 	return maxi(Database.craftings[recipe]["Ingredients"][item] * INPUT_CRAFTS - input.get(item, 0), 0)
 
@@ -282,6 +333,13 @@ func get_takeable_items() -> Array[String]:
 func get_stock(item: String) -> int:
 	return input.get(item, 0)
 
+func _remove_input(item: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	input[item] -= amount
+	if input[item] <= 0:
+		input.erase(item)
+
 func _remove_output(item: String, amount: int) -> void:
 	if amount <= 0:
 		return
@@ -289,31 +347,16 @@ func _remove_output(item: String, amount: int) -> void:
 	if output[item] <= 0:
 		output.erase(item)
 
-func enqueue(recipe: String, count: int, job_owner: Vector2i = NO_OWNER) -> void:
-	if not queue.is_empty() and queue[-1]["Recipe"] == recipe and queue[-1].get("Owner", NO_OWNER) == job_owner:
+func enqueue(recipe: String, count: int) -> void:
+	if not queue.is_empty() and queue[-1]["Recipe"] == recipe:
 		queue[-1]["Count"] += count
 	else:
-		queue.append({Recipe = recipe, Count = count, Owner = job_owner})
+		queue.append({Recipe = recipe, Count = count})
 
-# Ядро, которое ждёт результат этого задания. Ядро убрали или заказ отменили — null
-func _get_job_owner(job: Dictionary) -> Building:
-	var owner_cell: Vector2i = job.get("Owner", NO_OWNER)
-	if owner_cell == NO_OWNER:
-		return null
-	var job_owner: Building = GameManager.buildings.get_building(owner_cell)
-	if job_owner and job_owner.has_method("is_waiting_for") and job_owner.is_waiting_for(job["Recipe"]):
-		return job_owner
-	return null
-
-# Машину разбирают: ядра забирают сырьё своих заданий и раздадут их заново
-func release_owned_jobs() -> void:
-	for job in queue:
-		var job_owner: Building = _get_job_owner(job)
-		if job_owner:
-			job_owner.on_jobs_lost(job["Recipe"], job["Count"])
-
+# Есть что делать прямо сейчас: текущий рецепт и сырьё на один крафт во входе
 func has_job() -> bool:
-	return not queue.is_empty()
+	var recipe: String = get_current_recipe()
+	return recipe != "" and has_ingredients(recipe)
 
 func get_power_ratio() -> float:
 	if power_use <= 0.0:
@@ -323,30 +366,67 @@ func get_power_ratio() -> float:
 	return network.satisfaction
 
 func get_power_demand() -> float:
-	return get_power_use() if has_job() else 0.0
+	return get_power_use() if has_job() and not paused else 0.0
 
 func get_progress_ratio() -> float:
-	if queue.is_empty():
+	var recipe: String = get_current_recipe()
+	if recipe == "" or recipe != progress_recipe:
 		return 0.0
-	return progress / Database.craftings[queue[0]["Recipe"]].get("Time", 1.0)
+	return progress / Database.craftings[recipe].get("Time", 1.0)
 
 func get_led_color() -> Color:
-	if not has_job():
+	if not has_job() or paused:
 		return LED_OFF
 	var ratio: float = get_power_ratio()
 	if ratio <= 0.0:
 		return LED_NO_POWER if Time.get_ticks_msec() % 800 < 400 else LED_OFF
 	return LED_WORKING if ratio >= 1.0 else LED_LOW_POWER
 
-# Забрать готовое в инвентарь, сколько влезет. Сырьё, не нужное авторецепту, — тоже
-func collect_output() -> void:
-	var ingredients: Dictionary = Database.craftings[auto_recipe]["Ingredients"] if auto_recipe != "" else {}
-	for item in input.keys():
-		if not ingredients.has(item):
-			output[item] = output.get(item, 0) + input[item]
-			input.erase(item)
+# Значок в мире: что делает машина (результат текущего задания или выбранного рецепта), прогресс и состояние
+func get_badge() -> Dictionary:
+	var recipe: String = queue[0]["Recipe"] if not queue.is_empty() else auto_recipe
+	if recipe == "" and output.is_empty():
+		return {}
+	var item: String = output.keys()[0] if recipe == "" else Database.get_recipe_result(recipe)
+	if item == "":
+		item = Database.craftings[recipe]["Ingredients"].keys()[0]
+	var count: int = 0
+	for ready_item in output:
+		count += output[ready_item]
+	return {Item = item, Progress = get_progress_ratio(), State = _get_badge_state(recipe != ""), Count = count}
+
+# На паузе машина стоит по воле игрока — не тревога
+func get_alert() -> String:
+	if paused:
+		return ""
+	if is_output_full():
+		return "Output full"
+	if has_job() and power_use > 0.0 and get_power_ratio() <= 0.0:
+		return "No power"
+	return ""
+
+func _get_badge_state(has_recipe: bool) -> String:
+	if paused:
+		return "paused"
+	if is_output_full():
+		return "full"
+	if has_job():
+		var ratio: float = get_power_ratio()
+		if ratio <= 0.0:
+			return "no_power"
+		return "working" if ratio >= 1.0 else "low_power"
+	return "waiting" if has_recipe else "idle"
+
+# Что заберёт Take: готовое (сырьё входа забирают из его ячеек — take_input)
+func get_collectable() -> Dictionary:
+	return output.duplicate()
+
+# Забрать готовое в инвентарь, сколько влезет: всё или один предмет
+func collect_output(only_item: String = "") -> void:
 	var inventory: Node = GameManager.player.inventory
 	for item in output.keys():
+		if only_item != "" and item != only_item:
+			continue
 		var amount: int = mini(output[item], inventory.get_free_space(item))
 		if amount <= 0:
 			GameManager.show_text("Inventory full", global_position, GameManager.TEXT_BAD)
@@ -357,10 +437,12 @@ func collect_output() -> void:
 		if output[item] <= 0:
 			output.erase(item)
 
+# F только открывает окно, готовое забирает кнопка Collect в нём. Машина без окна отдаёт готовое по F
 func interact() -> void:
-	collect_output()
 	if _has_menu():
 		EventBus.station_opened.emit(self)
+	else:
+		collect_output()
 
 func can_interact() -> bool:
 	return _has_menu() or not output.is_empty() or not input.is_empty()
@@ -372,35 +454,29 @@ func shows_energy() -> bool:
 func _has_menu() -> bool:
 	return station != "" or not Database.get_upgrades_for(item_name).is_empty()
 
-# Сырьё заданий от ядра сюда не входит: при разборке оно вернётся ядру.
-# Буфер и улучшения возвращаются игроку
+# Готовое, вход и улучшения возвращаются игроку
 func get_contents() -> Dictionary:
 	var contents: Dictionary = output.duplicate()
 	for item in input:
 		contents[item] = contents.get(item, 0) + input[item]
 	for upgrade in upgrades:
 		contents[upgrade] = contents.get(upgrade, 0) + upgrades[upgrade]
-	for job in queue:
-		if _get_job_owner(job):
-			continue
-		var ingredients: Dictionary = Database.craftings[job["Recipe"]]["Ingredients"]
-		for item in ingredients:
-			contents[item] = contents.get(item, 0) + ingredients[item] * job["Count"]
 	return contents
 
 func get_status_text() -> String:
 	var lines: PackedStringArray = []
-	if queue.is_empty():
+	if paused:
+		lines.append("Paused")
+	elif queue.is_empty():
 		lines.append("Idle")
 	else:
-		var autocraft_mark: String = "  [order]" if _get_job_owner(queue[0]) else ""
-		lines.append("%s  (%d left)%s" % [Database.get_recipe_name(queue[0]["Recipe"]), _get_jobs_left(), autocraft_mark])
+		lines.append("%s  (%d left)" % [Database.get_recipe_name(queue[0]["Recipe"]), _get_jobs_left()])
 	if power_use > 0.0:
 		lines.append(_get_power_text())
 	if get_speed() != speed:
 		lines.append("Speed %d%%" % roundi(get_speed() / speed * 100.0))
 	if auto_recipe != "":
-		lines.append("Auto: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
+		lines.append("Loop: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
 	if not input.is_empty():
 		lines.append("Input: %s" % _get_items_text(input))
 	for item in output:
@@ -410,9 +486,9 @@ func get_status_text() -> String:
 func get_info() -> String:
 	return item_name + "\n" + get_status_text()
 
-# Сырьё для авторецепта приносят руки или даёт сеть — иначе подсказка
+# Сырьё для авторецепта приносят руки — иначе подсказка
 func _get_auto_source_note() -> String:
-	if is_data_online() or not input.is_empty() or _has_input_arm():
+	if not input.is_empty() or _has_input_arm():
 		return ""
 	return "  (no arm brings items)"
 
@@ -434,17 +510,29 @@ func _get_power_text() -> String:
 	return "Power %d%%  (%d W)" % [roundi(get_power_ratio() * 100.0), roundi(get_power_use())]
 
 func get_save_data() -> Dictionary:
-	return {Queue = queue, Progress = progress, Output = output, Auto = auto_recipe, Upgrades = upgrades, Input = input}
+	return {Orders = queue, Progress = progress, Progress_Recipe = progress_recipe, Output = output, Auto = auto_recipe, Upgrades = upgrades, Input = input, Auto_Pick = auto_pick, Paused = paused}
 
 func load_save_data(data: Dictionary) -> void:
 	# Рецепты и улучшения, которых больше нет в игре (медный провод, Servo), пропускаются
-	queue.assign(data.get("Queue", []).filter(func(job: Dictionary) -> bool: return Database.craftings.has(job["Recipe"])))
+	var known: Callable = func(job: Dictionary) -> bool: return Database.craftings.has(job["Recipe"])
+	input.assign(Database.known_items(data.get("Input", {})))
+	if data.has("Orders"):
+		queue.assign(data["Orders"].filter(known))
+	else:
+		# Старое сохранение: задания были оплачены заранее — их сырьё возвращается во вход, заказы остаются
+		queue.assign(data.get("Queue", []).filter(known))
+		for job in queue:
+			var ingredients: Dictionary = Database.craftings[job["Recipe"]]["Ingredients"]
+			for item in Database.known_items(ingredients):
+				input[item] = input.get(item, 0) + ingredients[item] * job["Count"]
 	progress = data.get("Progress", 0.0)
+	progress_recipe = data.get("Progress_Recipe", queue[0]["Recipe"] if not queue.is_empty() else "")
 	output.assign(Database.known_items(data.get("Output", {})))
 	auto_recipe = data.get("Auto", "")
 	if not Database.craftings.has(auto_recipe):
 		auto_recipe = ""
+	auto_pick = data.get("Auto_Pick", true)
+	paused = data.get("Paused", false)
 	for upgrade in data.get("Upgrades", {}):
 		if Database.upgrades.has(upgrade):
 			upgrades[upgrade] = data["Upgrades"][upgrade]
-	input.assign(Database.known_items(data.get("Input", {})))

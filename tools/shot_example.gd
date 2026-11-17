@@ -22,6 +22,13 @@ func put(item: String, cell: Vector2i, direction: Vector2i = Vector2i.RIGHT):
 	b.place(item, cell)
 	return b.get_building(cell)
 
+# Заказ на крафты вместе с сырьём во входе: промежуточного буфера нет, сырьё тратится в конце крафта
+func load_machine(machine, recipe: String, crafts: int) -> void:
+	var ingredients: Dictionary = root.get_node("Database").craftings[recipe]["Ingredients"]
+	for item in ingredients:
+		machine.put_input(item, ingredients[item] * crafts)
+	machine.enqueue(recipe, crafts)
+
 func hover(world_pos: Vector2) -> void:
 	var at: Vector2 = root.get_final_transform() * (root.get_canvas_transform() * world_pos)
 	Input.warp_mouse(at)
@@ -53,7 +60,7 @@ func run() -> void:
 	for x in range(24, 48):
 		for y in range(18, 38):
 			gm.world.gather_layer.set_cell(Vector2i(x, y), -1)
-	put("Burner Generator", Vector2i(44, 20)).enqueue("Burn Coal", 20)
+	load_machine(put("Burner Generator", Vector2i(44, 20)), "Burn Coal", 20)
 	ore(Vector2i(30, 24))
 	put("Electric Drill", Vector2i(30, 24))
 	for x in range(31, 34):

@@ -9,7 +9,6 @@ size = Vector2(26, 12)
 [node name="Crusher" type="StaticBody2D"]
 use_parent_material = true
 script = ExtResource("1_script")
-is_data_endpoint = true
 is_power_node = true
 station = "Crusher"
 power_use = 30.0

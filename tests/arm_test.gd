@@ -50,7 +50,7 @@ func run() -> void:
 		for y in range(18, 40):
 			gm.world.gather_layer.set_cell(Vector2i(x, y), -1)
 	await frames(2)
-	check(db.items.has("Robot Arm") and db.craftings.has("Robot Arm"), "рука есть в предметах и рецептах")
+	check(db.items.has("Robot Arm") and not db.craftings.has("Robot Arm") and not db.get_build_cost("Robot Arm").is_empty(), "рука есть в предметах, покупается в меню построек, рецепта нет")
 
 	print("== Без энергии рука стоит")
 	var from_crate = put("Storage Crate", Vector2i(30, 20))
@@ -61,6 +61,7 @@ func run() -> void:
 	check(to_crate.get_items().is_empty() and keep_arm.held == "", "генератора нет — рука ничего не взяла")
 	check(keep_arm.get_status_text().contains("No power"), "в состоянии: No power")
 	var generator = put("Burner Generator", Vector2i(44, 34))
+	generator.put_input("Coal", 50)
 	generator.enqueue("Burn Coal", 50)
 
 	print("== Keep amount в ящике")

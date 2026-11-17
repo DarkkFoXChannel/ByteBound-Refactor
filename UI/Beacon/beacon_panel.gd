@@ -16,6 +16,8 @@ var icon_buttons: Array[Button] = []
 var color_buttons: Array[Button] = []
 
 func _ready() -> void:
+	# Окно: пока оно открыто, мир позади приглушается (UI/WindowDim)
+	add_to_group("ui_windows")
 	visible = false
 	GameManager.beacon_panel = self
 	EventBus.beacon_opened.connect(open)
@@ -105,6 +107,7 @@ func _make_choice_button(group: ButtonGroup, content: Control) -> Button:
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 7)
 	button.add_child(content)
+	UiJuice.attach(button)
 	return button
 
 func _make_style(color: Color, is_selected: bool) -> StyleBoxFlat:

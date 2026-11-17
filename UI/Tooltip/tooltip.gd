@@ -89,9 +89,10 @@ func _get_hover_content() -> Dictionary:
 	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot()
 	if slot:
 		var item: String = slot.name
+		var drop_key: String = _key("drop_item")
 		if GameManager.storage_panel.is_open() or GameManager.disk_workbench_panel.has_disk():
-			return _get_item_content(item, [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"], ["Ctrl+Q", "stack"]]])
-		var keys: Array = [[["Drag", "throw"], ["Q", "drop"], ["Ctrl+Q", "drop stack"]]]
+			return _get_item_content(item, [TRANSFER_KEYS, [["Drag", "move / throw"], [drop_key, "drop"], ["Ctrl+" + drop_key, "stack"]]])
+		var keys: Array = [[["Drag", "throw"], [drop_key, "drop"], ["Ctrl+" + drop_key, "drop stack"]]]
 		if Database.items[item]["Type"] == "Building":
 			keys.push_front([["LMB", "build"]])
 		return _get_item_content(item, keys)
@@ -99,7 +100,7 @@ func _get_hover_content() -> Dictionary:
 	if stored_item == "":
 		stored_item = GameManager.disk_workbench_panel.get_hovered_item()
 	if stored_item != "":
-		return _get_item_content(stored_item, [TRANSFER_KEYS, [["Drag", "move / throw"], ["Q", "drop"]]])
+		return _get_item_content(stored_item, [TRANSFER_KEYS, [["Drag", "move / throw"], [_key("drop_item"), "drop"]]])
 	var bench: Dictionary = GameManager.disk_workbench_panel.get_hovered()
 	if bench.has("Hint"):
 		return {Title = bench["Title"], Body = bench["Hint"]}
@@ -121,7 +122,7 @@ func _get_hover_content() -> Dictionary:
 		if building is Machine:
 			content["Led"] = (building as Machine).get_led_color()
 		if is_near:
-			content["Keys"] = [[["F", "use"], ["X", "dismantle"]]] if building.can_interact() else [[["X", "dismantle"]]]
+			content["Keys"] = [[[_key("interact"), "use"], [_key("dismantle"), "dismantle"]]] if building.can_interact() else [[[_key("dismantle"), "dismantle"]]]
 		return content
 	var object: String = buildings.get_parent().get_object_at(cell)
 	if object != "" and is_near:
@@ -137,6 +138,10 @@ func _get_hover_content() -> Dictionary:
 		var drop: String = Database.deposits[deposits.get_deposit(cell)]["Drop"]
 		return {Title = deposits.get_deposit(cell), Icon = Database.get_item_icon(drop), Body = "%s: %d\nMined only by a drill" % [drop, deposits.get_amount(cell)]}
 	return {}
+
+# Клавиша действия из раскладки игрока — подсказка не врёт после переназначения
+func _key(action: String) -> String:
+	return GameManager.settings.get_binding_text(action)
 
 # Предмет в инвентаре или окне. У дисков ниже названия — заполнение, фильтр и содержимое
 func _get_item_content(item: String, keys: Array) -> Dictionary:

@@ -8,7 +8,6 @@ extends Machine
 # Залежи конечны, кончились все — бур стоит. Глыбы на залежи мешают поставить бур, их ломают руками
 
 func _physics_process(delta: float) -> void:
-	_exchange_with_network()
 	_transfer_ports(delta)
 	is_working = false
 	if not has_job():
@@ -71,6 +70,25 @@ func has_job() -> bool:
 func get_progress_ratio() -> float:
 	return progress / mine_time
 
+# Значок в мире: руда залежи и прогресс добычи; выход полон — «full»
+func get_badge() -> Dictionary:
+	var ore: String = get_ore()
+	var count: int = 0
+	for item in output:
+		count += output[item]
+	if ore == "" and count == 0:
+		return {}
+	var state: String = "full" if ore != "" and not has_job() else _get_badge_state(ore != "")
+	return {Item = ore if ore != "" else output.keys()[0], Progress = get_progress_ratio(), State = state, Count = count}
+
+func get_alert() -> String:
+	var ore: String = get_ore()
+	if ore == "":
+		return "Deposit depleted"
+	if output.get(ore, 0) >= output_limit:
+		return "Output full"
+	return super()
+
 func get_status_text() -> String:
 	var ore: String = get_ore()
 	var lines: PackedStringArray = []
@@ -90,8 +108,6 @@ func get_status_text() -> String:
 		lines.append("Speed %d%%" % roundi(get_speed() / speed * 100.0))
 	if get_output_belt() != null:
 		lines.append("Drops ore onto the belt under its chute")
-	elif is_data_online():
-		lines.append("Sends ore to the network")
 	return "\n".join(lines)
 
 func load_save_data(data: Dictionary) -> void:

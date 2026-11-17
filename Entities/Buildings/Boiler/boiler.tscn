@@ -10,7 +10,6 @@ size = Vector2(58, 12)
 [node name="Boiler" type="StaticBody2D"]
 use_parent_material = true
 script = ExtResource("1_script")
-is_data_endpoint = true
 is_fluid_node = true
 station = "Boiler"
 led_position = Vector2(20, -6)

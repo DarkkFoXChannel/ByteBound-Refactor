@@ -1,12 +1,36 @@
 extends Node
 
-# Настройки игры (пока только графика). Хранятся отдельно от сохранения мира
+# Настройки игры: графика и раскладка клавиш. Хранятся отдельно от сохранения мира
 # Интерфейс и мир всегда в масштабе 1280x720: на большом экране всё крупнее, а не мельче.
 # То же стоит в project.godot, здесь — на случай, если редактор перезапишет настройки
 const BASE_SIZE: Vector2i = Vector2i(1280, 720)
 const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900),
 	Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160),
+]
+# Действия и их клавиши по умолчанию: Id — действие InputMap, Label — строка в меню управления,
+# Section — раздел, Key — физическая клавиша. Меню управления строит список из этого массива
+const BINDINGS: Array = [
+	{Id = "move_up", Label = "Move Up", Section = "Movement", Key = KEY_W},
+	{Id = "move_down", Label = "Move Down", Section = "Movement", Key = KEY_S},
+	{Id = "move_left", Label = "Move Left", Section = "Movement", Key = KEY_A},
+	{Id = "move_right", Label = "Move Right", Section = "Movement", Key = KEY_D},
+	{Id = "interact", Label = "Use", Section = "Actions", Key = KEY_F},
+	{Id = "dismantle", Label = "Dismantle", Section = "Actions", Key = KEY_X},
+	{Id = "drop_item", Label = "Drop Item", Section = "Actions", Key = KEY_Q},
+	{Id = "rotate", Label = "Rotate / Mirror", Section = "Actions", Key = KEY_R},
+	{Id = "crafting_menu", Label = "Recipe Book", Section = "Interface", Key = KEY_C},
+	{Id = "open_network", Label = "Network Storage", Section = "Interface", Key = KEY_T},
+	{Id = "map_view", Label = "Map", Section = "Interface", Key = KEY_M},
+	{Id = "build_tab_1", Label = "Build Tab 1", Section = "Build Tabs", Key = KEY_1},
+	{Id = "build_tab_2", Label = "Build Tab 2", Section = "Build Tabs", Key = KEY_2},
+	{Id = "build_tab_3", Label = "Build Tab 3", Section = "Build Tabs", Key = KEY_3},
+	{Id = "build_tab_4", Label = "Build Tab 4", Section = "Build Tabs", Key = KEY_4},
+	{Id = "build_tab_5", Label = "Build Tab 5", Section = "Build Tabs", Key = KEY_5},
+	{Id = "build_tab_6", Label = "Build Tab 6", Section = "Build Tabs", Key = KEY_6},
+	{Id = "build_tab_7", Label = "Build Tab 7", Section = "Build Tabs", Key = KEY_7},
+	{Id = "build_tab_8", Label = "Build Tab 8", Section = "Build Tabs", Key = KEY_8},
+	{Id = "build_tab_9", Label = "Build Tab 9", Section = "Build Tabs", Key = KEY_9},
 ]
 
 var settings_path: String = "user://settings.cfg"
@@ -18,6 +42,7 @@ var resolution: Vector2i = Vector2i(1920, 1080)
 
 func _ready() -> void:
 	get_window().content_scale_size = BASE_SIZE
+	_setup_bindings()
 	_start.call_deferred()
 
 func _start() -> void:
@@ -32,12 +57,68 @@ func load_settings() -> void:
 		return
 	is_fullscreen = config.get_value("graphics", "fullscreen", is_fullscreen)
 	resolution = config.get_value("graphics", "resolution", resolution)
+	for binding in BINDINGS:
+		_apply_key(binding.Id, int(config.get_value("controls", binding.Id, binding.Key)))
 
 func save_settings() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value("graphics", "fullscreen", is_fullscreen)
 	config.set_value("graphics", "resolution", resolution)
+	for binding in BINDINGS:
+		config.set_value("controls", binding.Id, get_binding_key(binding.Id))
 	config.save(settings_path)
+
+# ---------- клавиши ----------
+
+# Действия из BINDINGS должны существовать до первого нажатия: в project.godot их девять,
+# остальные (поворот, цели, вкладки построек) заводятся здесь с клавишей по умолчанию
+func _setup_bindings() -> void:
+	for binding in BINDINGS:
+		if not InputMap.has_action(binding.Id):
+			InputMap.add_action(binding.Id)
+		if InputMap.action_get_events(binding.Id).is_empty():
+			_apply_key(binding.Id, binding.Key)
+
+func _apply_key(action: String, keycode: int) -> void:
+	InputMap.action_erase_events(action)
+	if keycode == 0:
+		return
+	var event: InputEventKey = InputEventKey.new()
+	event.physical_keycode = keycode
+	InputMap.action_add_event(action, event)
+
+# Физическая клавиша действия; 0 — клавиша снята
+func get_binding_key(action: String) -> int:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			return event.physical_keycode
+	return 0
+
+func get_binding_text(action: String) -> String:
+	var key: int = get_binding_key(action)
+	return "-" if key == 0 else OS.get_keycode_string(key)
+
+# Клавиша не может быть занята двумя действиями: у другого действия она снимается
+func set_binding(action: String, keycode: int) -> void:
+	for binding in BINDINGS:
+		if binding.Id != action and get_binding_key(binding.Id) == keycode:
+			_apply_key(binding.Id, 0)
+	_apply_key(action, keycode)
+	save_settings()
+
+func get_default_key(action: String) -> int:
+	for binding in BINDINGS:
+		if binding.Id == action:
+			return binding.Key
+	return 0
+
+func reset_binding(action: String) -> void:
+	set_binding(action, get_default_key(action))
+
+func reset_all_bindings() -> void:
+	for binding in BINDINGS:
+		_apply_key(binding.Id, binding.Key)
+	save_settings()
 
 func apply() -> void:
 	var window: Window = get_window()

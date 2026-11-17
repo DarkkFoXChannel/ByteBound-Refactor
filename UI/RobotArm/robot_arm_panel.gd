@@ -14,6 +14,8 @@ var arm: RobotArm = null
 var refresh_timer: float = 0.0
 
 func _ready() -> void:
+	# Окно: пока оно открыто, мир позади приглушается (UI/WindowDim)
+	add_to_group("ui_windows")
 	visible = false
 	GameManager.robot_arm_panel = self
 	EventBus.robot_arm_opened.connect(open)

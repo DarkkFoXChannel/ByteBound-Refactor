@@ -5,8 +5,6 @@
 [ext_resource type="PackedScene" uid="uid://chu3mb8t3k8xk" path="res://UI/Inventory/inventory.tscn" id="4_1bvp3"]
 [ext_resource type="Script" uid="uid://de07vpcq4x6mq" path="res://UI/FloatingText/floating_texts.gd" id="5_texts"]
 [ext_resource type="PackedScene" path="res://UI/Tooltip/tooltip.tscn" id="6_tooltip"]
-[ext_resource type="Script" uid="uid://h55ynlwfnkre" path="res://UI/hints.gd" id="7_hints"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="8_label"]
 [ext_resource type="PackedScene" path="res://UI/Storage/storage_panel.tscn" id="9_storage"]
 [ext_resource type="PackedScene" path="res://UI/PauseMenu/pause_menu.tscn" id="10_pause"]
 [ext_resource type="Script" uid="uid://qlpu3hp1x5qr" path="res://UI/Markers/markers_overlay.gd" id="11_markers"]
@@ -15,6 +13,18 @@
 [ext_resource type="PackedScene" path="res://UI/NetworkPanel/network_panel.tscn" id="14_network"]
 [ext_resource type="PackedScene" path="res://UI/DiskWorkbench/disk_workbench_panel.tscn" id="15_workbench"]
 [ext_resource type="PackedScene" path="res://UI/RobotArm/robot_arm_panel.tscn" id="16_arm"]
+[ext_resource type="Script" uid="uid://djmbyebf1ojo5" path="res://UI/BuildMenu/build_menu.gd" id="17_build"]
+[ext_resource type="Script" uid="uid://d25nb2hefv8l0" path="res://UI/RecipeBook/recipe_book.gd" id="18_book"]
+[ext_resource type="Script" uid="uid://ddytjulw36etn" path="res://UI/StationWindow/station_window.gd" id="19_station"]
+[ext_resource type="Script" uid="uid://dp4v21slf34j3" path="res://UI/WindowDim/window_dim.gd" id="20_dim"]
+[ext_resource type="Script" uid="uid://1wsnvvki5ip7" path="res://UI/MachineBadges/machine_badges.gd" id="21_badges"]
+[ext_resource type="Script" uid="uid://dgw3bolqyl3fg" path="res://UI/NetworkIO/network_io_panel.gd" id="22_io"]
+[ext_resource type="Script" uid="uid://ta0qs62ie6u7" path="res://UI/TopBar/top_bar.gd" id="23_topbar"]
+[ext_resource type="Script" uid="uid://dguq7x8x5mlx1" path="res://World/Effects/world_fx.gd" id="24_fx"]
+[ext_resource type="Script" uid="uid://suedk1eqhr3a" path="res://UI/MainMenu/main_menu.gd" id="25_menu"]
+[ext_resource type="Script" uid="uid://cpn7bqkxbnnjw" path="res://Tutorial/tutorial.gd" id="26_tutorial"]
+[ext_resource type="PackedScene" path="res://UI/QuestHud/quest_hud.tscn" id="27_quest"]
+[ext_resource type="Script" uid="uid://dt566j6f1xhms" path="res://UI/Questbook/questbook.gd" id="28_questbook"]
 
 [node name="Main" type="Node2D" unique_id=1201469331]
 y_sort_enabled = true
@@ -22,7 +32,23 @@ y_sort_enabled = true
 [node name="Game" parent="." unique_id=12779936 instance=ExtResource("1_0xm2m")]
 y_sort_enabled = true
 
+[node name="MachineBadges" type="Node2D" parent="." unique_id=2107557528]
+script = ExtResource("21_badges")
+
+[node name="WorldFx" type="Node2D" parent="." unique_id=1294196166]
+script = ExtResource("24_fx")
+
 [node name="UI" type="CanvasLayer" parent="." unique_id=24504128]
+
+[node name="WindowDim" type="ColorRect" parent="UI" unique_id=55943868]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+script = ExtResource("20_dim")
 
 [node name="FloatingTexts" type="Control" parent="UI" unique_id=469037126]
 texture_filter = 1
@@ -35,25 +61,6 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("5_texts")
 
-[node name="Hints" type="Label" parent="UI" unique_id=568330591]
-modulate = Color(1, 1, 1, 0.7)
-texture_filter = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -600.0
-offset_top = -36.0
-offset_right = -16.0
-offset_bottom = -10.0
-grow_horizontal = 0
-grow_vertical = 0
-text = "WASD  move"
-label_settings = ExtResource("8_label")
-horizontal_alignment = 2
-script = ExtResource("7_hints")
-
 [node name="MarkersOverlay" type="Control" parent="UI" unique_id=1233755385]
 layout_mode = 3
 anchors_preset = 15
@@ -64,6 +71,29 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("11_markers")
 
+[node name="TopBar" type="Control" parent="UI" unique_id=843446277]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("23_topbar")
+
+[node name="Tutorial" type="Control" parent="UI" unique_id=1494409800]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("26_tutorial")
+
+[node name="QuestHud" parent="UI" unique_id=1560256528 instance=ExtResource("27_quest")]
+unique_name_in_owner = true
+
 [node name="Inventory" parent="UI" unique_id=791990285 instance=ExtResource("4_1bvp3")]
 anchors_preset = 2
 anchor_top = 1.0
@@ -72,6 +102,55 @@ offset_top = -40.0
 offset_right = 36.0
 grow_horizontal = 1
 grow_vertical = 0
+
+[node name="BuildMenu" type="Control" parent="UI" unique_id=1988698133]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("17_build")
+
+[node name="RecipeBook" type="Control" parent="UI" unique_id=1031650419]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("18_book")
+
+[node name="Questbook" type="Control" parent="UI" unique_id=795935904]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("28_questbook")
+
+[node name="StationWindow" type="Control" parent="UI" unique_id=1239496095]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("19_station")
+
+[node name="NetworkIOPanel" type="Control" parent="UI" unique_id=1711507582]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("22_io")
 
 [node name="StoragePanel" parent="UI" unique_id=551646172 instance=ExtResource("9_storage")]
 
@@ -83,10 +162,21 @@ grow_vertical = 0
 
 [node name="DiskWorkbenchPanel" parent="UI" unique_id=1214159344 instance=ExtResource("15_workbench")]
 
-[node name="RobotArmPanel" parent="UI" instance=ExtResource("16_arm")]
+[node name="RobotArmPanel" parent="UI" unique_id=1599031803 instance=ExtResource("16_arm")]
 
 [node name="CraftingMenu" parent="UI" unique_id=157641948 instance=ExtResource("3_h2yge")]
 
 [node name="Tooltip" parent="UI" unique_id=2087122307 instance=ExtResource("6_tooltip")]
 
 [node name="PauseMenu" parent="UI" unique_id=385702083 instance=ExtResource("10_pause")]
+
+[node name="MainMenu" type="Control" parent="UI" unique_id=1056519856]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("25_menu")
+
+[connection signal="questbook_requested" from="UI/QuestHud" to="UI/Questbook" method="toggle"]

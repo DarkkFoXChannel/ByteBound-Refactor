@@ -29,7 +29,7 @@ static func make(text: String, action: Callable, min_size: Vector2 = Vector2(84,
 	button.focus_mode = Control.FOCUS_NONE
 	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.pressed.connect(action)
-	button.mouse_entered.connect(func() -> void: background.self_modulate = Color(1.25, 1.25, 1.25))
-	button.mouse_exited.connect(func() -> void: background.self_modulate = Color.WHITE)
 	background.add_child(button)
+	# Под курсором подложка светлеет, нажатие — пружинка (UiJuice)
+	UiJuice.attach(button, background)
 	return background
