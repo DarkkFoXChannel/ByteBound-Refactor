@@ -6,16 +6,15 @@ extends RefCounted
 # правок UI/Questbook.
 #
 # Поля главы: Id, Title, Summary, Icon (значок UiIcons), Quests.
-# Поля задания: Id, Title, Description, Requirements, Rewards, Requires, Column, Row.
+# Поля задания: Id, Title, Description, Requirements, Rewards, Requires, Optional, Key, Column, Row.
 # Requirements используют те же Kind, что Tutorial:
-#   Inventory    — сколько предмета лежит в рюкзаке
+#   Inventory    — сколько предмета лежит в инвентаре игрока
 #   AnyInventory — хватает любого предмета из Items
 #   Crafted      — сколько предмета скрафчено
 #   Placed       — сколько таких построек стоит в мире
 # Column/Row — место узла на карте главы; Requires — задания-предшественники.
 #
-# Первая глава пока повторяет пять целей обучения. Дальше сюда добавляются
-# металлургия, пар, электричество, автоматизация и цифровая эпоха.
+# Необязательные задания — боковые ветки и не входят в обязательный прогресс главы.
 
 const GROUPS: Array = [
 	{
@@ -25,13 +24,13 @@ const GROUPS: Array = [
 			{
 				Id = "start",
 				Title = "Начало",
-				Summary = "Дерево, камень и первая мастерская.",
+				Summary = "Первые материалы, мастерская и подготовка к плавке.",
 				Icon = "mining",
 				Quests = [
 					{
 						Id = "FirstWood",
-						Title = "Добудь 10 дерева",
-						Description = "Сруби дерево и собери первые материалы.",
+						Title = "Собери древесину",
+						Description = "Собери 10 дерева для первой мастерской.",
 						Requirements = [{Kind = "Inventory", Item = "Wood", Amount = 10}],
 						Rewards = [{Item = "Sapling", Amount = 4}],
 						Requires = [],
@@ -40,52 +39,87 @@ const GROUPS: Array = [
 					},
 					{
 						Id = "FirstStone",
-						Title = "Добудь 16 камня",
-						Description = "Камня хватит на печь и первые постройки.",
+						Title = "Собери камень",
+						Description = "Собери 16 камня: он понадобится для мастерской и печи.",
 						Requirements = [{Kind = "Inventory", Item = "Stone", Amount = 16}],
-						Rewards = [{Item = "Coal", Amount = 8}],
-						Requires = ["FirstWood"],
-						Column = 1,
-						Row = 0,
+						Rewards = [],
+						Requires = [],
+						Column = 0,
+						Row = 2,
 					},
 					{
 						Id = "BuildWorkbench",
 						Title = "Построй верстак",
-						Description = "Верстак открывает детали и первые механизмы.",
+						Description = "Соедини первые запасы дерева и камня в рабочее место.",
 						Requirements = [{Kind = "Placed", Item = "Workbench", Amount = 1}],
 						Rewards = [{Item = "Wood", Amount = 8}],
-						Requires = ["FirstStone"],
+						Requires = ["FirstWood", "FirstStone"],
+						Key = true,
+						Column = 1,
+						Row = 1,
+					},
+					{
+						Id = "FirstOre",
+						Title = "Найди первую руду",
+						Description = "Разведай остров и принеси 2 единицы любой руды: медной, оловянной или железной.",
+						Requirements = [{Kind = "AnyInventory", Label = "Любая сырая руда", Items = ["Raw Copper", "Raw Tin", "Raw Iron"], Amount = 2}],
+						Rewards = [],
+						Requires = ["BuildWorkbench"],
 						Column = 2,
 						Row = 0,
 					},
 					{
-						Id = "BuildFurnace",
-						Title = "Построй каменную печь",
-						Description = "Печь превращает руду в слитки.",
-						Requirements = [{Kind = "Placed", Item = "Stone Furnace", Amount = 1}],
+						Id = "FirstCoal",
+						Title = "Подготовь топливо",
+						Description = "Собери уголь для первой плавки.",
+						Requirements = [{Kind = "Inventory", Item = "Coal", Amount = 1}],
 						Rewards = [{Item = "Coal", Amount = 8}],
 						Requires = ["BuildWorkbench"],
-						Column = 3,
-						Row = 0,
+						Column = 2,
+						Row = 2,
 					},
 					{
-						Id = "FirstIngot",
-						Title = "Выплавь первый слиток",
-						Description = "Первый слиток открывает металлургию.",
-						Requirements = [{Kind = "AnyInventory", Items = ["Copper Ingot", "Tin Ingot", "Iron Ingot", "Bronze Ingot"], Amount = 1}],
-						Rewards = [{Item = "Backpack", Amount = 1}],
-						Requires = ["BuildFurnace"],
-						Column = 4,
-						Row = 0,
+						Id = "BuildFurnace",
+						Title = "Построй каменную печь",
+						Description = "Подготовь место для переработки руды. Сама печь ещё не завершает путь: для плавки нужны сырьё и топливо.",
+						Requirements = [{Kind = "Placed", Item = "Stone Furnace", Amount = 1}],
+						Rewards = [{Item = "Coal", Amount = 8}],
+						Requires = ["FirstOre", "FirstCoal"],
+						Key = true,
+						Column = 3,
+						Row = 1,
+					},
+					{
+						Id = "OptionalStorage",
+						Title = "Поставь ящик для запасов",
+						Description = "Ящик поможет освободить карманы. Это полезная, но необязательная остановка.",
+						Requirements = [{Kind = "Placed", Item = "Storage Crate", Amount = 1}],
+						Rewards = [{Item = "Wood", Amount = 8}],
+						Requires = ["BuildWorkbench"],
+						Optional = true,
+						Column = 1,
+						Row = 3,
 					},
 				],
 			},
 			{
 				Id = "metallurgy",
 				Title = "Металлургия",
-				Summary = "Слитки, сплавы и первые детали.",
+				Summary = "Первая плавка и освоение металлов.",
 				Icon = "production",
-				Quests = [],
+				Quests = [
+					{
+						Id = "FirstIngot",
+						Title = "Выплавь первый слиток",
+						Description = "Подай в каменную печь руду и уголь. Это начало металлургии.",
+						Requirements = [{Kind = "AnyInventory", Items = ["Copper Ingot", "Tin Ingot", "Iron Ingot", "Bronze Ingot"], Amount = 1}],
+						Rewards = [],
+						Requires = ["BuildFurnace"],
+						Key = true,
+						Column = 0,
+						Row = 0,
+					},
+				],
 			},
 		],
 	},

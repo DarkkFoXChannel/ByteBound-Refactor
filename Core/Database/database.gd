@@ -11,7 +11,7 @@ var objects: Dictionary = {
 		Icon_Path = null,
 		Health = 5,
 		Drop = "Wood",
-		Drop_Amount = [1, 30],
+		Drop_Amount = [1, 4],
 		Bonus_Drop = "Sapling",
 		Bonus_Amount = [0, 2],
 		Atlas_Coords = [Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(5, 0)],
@@ -20,7 +20,7 @@ var objects: Dictionary = {
 		Icon_Path = null,
 		Health = 5,
 		Drop = "Stone",
-		Drop_Amount = [1, 30],
+		Drop_Amount = [1, 4],
 		Atlas_Coords = [Vector2i(0, 0), Vector2i(1, 0)],
 		Old_Atlas_Coords = [Vector2i(2, 0)],
 	},
@@ -28,7 +28,7 @@ var objects: Dictionary = {
 		Icon_Path = null,
 		Health = 7,
 		Drop = "Coal",
-		Drop_Amount = [1, 30],
+		Drop_Amount = [1, 4],
 		Atlas_Coords = [Vector2i(3, 4)],
 		Old_Atlas_Coords = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
 	},
@@ -36,7 +36,7 @@ var objects: Dictionary = {
 		Icon_Path = null,
 		Health = 7,
 		Drop = "Raw Copper",
-		Drop_Amount = [1, 30],
+		Drop_Amount = [1, 4],
 		Atlas_Coords = [Vector2i(2, 4)],
 		Old_Atlas_Coords = [Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3)],
 	},
@@ -44,14 +44,14 @@ var objects: Dictionary = {
 		Icon_Path = null,
 		Health = 7,
 		Drop = "Raw Tin",
-		Drop_Amount = [1, 30],
+		Drop_Amount = [1, 4],
 		Atlas_Coords = [Vector2i(1, 4)],
 	},
 	"Iron Ore" = {
 		Icon_Path = null,
 		Health = 9,
 		Drop = "Raw Iron",
-		Drop_Amount = [1, 30],
+		Drop_Amount = [1, 3],
 		Atlas_Coords = [Vector2i(4, 4)],
 		Old_Atlas_Coords = [Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)],
 	},
@@ -59,7 +59,7 @@ var objects: Dictionary = {
 		Icon_Path = null,
 		Health = 11,
 		Drop = "Raw Gold",
-		Drop_Amount = [1, 30],
+		Drop_Amount = [1, 3],
 		Atlas_Coords = [Vector2i(0, 4)],
 	},
 }
@@ -93,9 +93,10 @@ var items: Dictionary = {
 	"Wood" = {
 		Icon_Path = ITEMS_PATH + "Wood/Wood.png",
 		Is_Fuel = true,
+		Fuel_Time = 5.0,
 		Stacksize = 100,
 		Type = "Material",
-		Description = "Fuel for generators. Grows on trees.",
+		Description = "Fuel for furnaces and generators. Grows on trees.",
 	},
 	"Stone" = {
 		Icon_Path = ITEMS_PATH + "Stone/Stone.png",
@@ -107,9 +108,10 @@ var items: Dictionary = {
 	"Coal" = {
 		Icon_Path = ITEMS_PATH + "Ores/Coal.png",
 		Is_Fuel = true,
+		Fuel_Time = 20.0,
 		Stacksize = 100,
 		Type = "Material",
-		Description = "Burns long and hot. Needed for smelting.",
+		Description = "Burns long and hot. Fuel for furnaces and generators.",
 	},
 	"Raw Copper" = {
 		Icon_Path = ITEMS_PATH + "Ores/Raw/Raw Copper.png",
@@ -297,13 +299,6 @@ var items: Dictionary = {
 		Type = "Component",
 		Description = "Electric furnace upgrade: +50% speed and +50% power per coil, up to 2.",
 	},
-	"Bellows" = {
-		Icon_Path = ITEMS_PATH + "Components/Bellows.png",
-		Is_Fuel = false,
-		Stacksize = 100,
-		Type = "Component",
-		Description = "Stone furnace upgrade: blows air into the fire, +50% speed per bellows, up to 2.",
-	},
 	"Conveyor Belt" = {
 		Category = "Logistics",
 		Build_Cost = {"Iron Ingot": 1},
@@ -381,10 +376,8 @@ var items: Dictionary = {
 		Stacksize = 1,
 		Type = "Equipment",
 		Slot = "Back",
-		Stats = {
-			Add_Slots = 4,
-		},
-		Description = "Click it in your pockets to wear. +4 item types.",
+		Legacy = true,
+		Description = "Legacy item. Inventory capacity is fixed.",
 	},
 	"Network Link" = {
 		Icon_Path = ITEMS_PATH + "Equipment/Network Link/Network Link.png",
@@ -606,11 +599,6 @@ var items: Dictionary = {
 # Name — как показывать (по умолчанию = ключ), Result (по умолчанию = ключ, "" — ничего),
 # Amount (1), Time в секундах (0 — мгновенно), Power — сколько Вт даёт топливо в генераторе
 var craftings: Dictionary = {
-	"Backpack" = {
-		Station = "Workbench",
-		Ingredients = {"Wood": 12},
-		Time = 3.0,
-	},
 	# Верстак: базовые детали медленнее ассемблера (его рецепты — ниже, станция "Hand")
 	"Workbench Iron Gear" = {
 		Station = "Workbench",
@@ -633,13 +621,6 @@ var craftings: Dictionary = {
 		Result = "Circuit",
 		Ingredients = {"Copper Wire": 3, "Gold Ingot": 1},
 		Time = 4.0,
-	},
-	"Workbench Bellows" = {
-		Station = "Workbench",
-		Name = "Bellows",
-		Result = "Bellows",
-		Ingredients = {"Wood": 6, "Iron Ingot": 1},
-		Time = 3.0,
 	},
 	"Copper Wire" = {
 		Station = "Hand",
@@ -678,10 +659,6 @@ var craftings: Dictionary = {
 		Station = "Hand",
 		Ingredients = {"Copper Wire": 4, "Iron Ingot": 1, "Stone": 2},
 	},
-	"Bellows" = {
-		Station = "Hand",
-		Ingredients = {"Wood": 6, "Iron Ingot": 1},
-	},
 	# Топливо котла: Power — тепло в Вт, Time — сколько горит. Из угля вдвое больше энергии, чем в генераторе
 	"Boiler Wood" = {
 		Station = "Boiler",
@@ -707,67 +684,63 @@ var craftings: Dictionary = {
 
 	"Copper Ingot" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Raw Copper": 2, "Coal": 1},
-		Amount = 2,
-		Time = 4.0,
+		Ingredients = {"Raw Copper": 1},
+		Time = 10.0,
 	},
 	"Tin Ingot" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Raw Tin": 2, "Coal": 1},
-		Amount = 2,
-		Time = 4.0,
+		Ingredients = {"Raw Tin": 1},
+		Time = 10.0,
 	},
 	"Iron Ingot" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Raw Iron": 2, "Coal": 1},
-		Amount = 2,
-		Time = 5.0,
+		Ingredients = {"Raw Iron": 1},
+		Time = 10.0,
 	},
 	"Gold Ingot" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Raw Gold": 2, "Coal": 1},
-		Amount = 2,
-		Time = 5.0,
+		Ingredients = {"Raw Gold": 1},
+		Time = 10.0,
 	},
 	"Bronze Ingot" = {
-		Station = "Stone Furnace",
+		Station = "Alloy Smelter",
 		Ingredients = {"Copper Ingot": 3, "Tin Ingot": 1},
 		Amount = 4,
-		Time = 6.0,
+		Time = 10.0,
 	},
 	"Copper Ingot (Dust)" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Crushed Copper": 2, "Coal": 1},
+		Ingredients = {"Crushed Copper": 2},
 		Result = "Copper Ingot",
 		Amount = 2,
-		Time = 3.0,
+		Time = 10.0,
 	},
 	"Tin Ingot (Dust)" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Crushed Tin": 2, "Coal": 1},
+		Ingredients = {"Crushed Tin": 2},
 		Result = "Tin Ingot",
 		Amount = 2,
-		Time = 3.0,
+		Time = 10.0,
 	},
 	"Iron Ingot (Dust)" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Crushed Iron": 2, "Coal": 1},
+		Ingredients = {"Crushed Iron": 2},
 		Result = "Iron Ingot",
 		Amount = 2,
-		Time = 4.0,
+		Time = 10.0,
 	},
 	"Gold Ingot (Dust)" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Crushed Gold": 2, "Coal": 1},
+		Ingredients = {"Crushed Gold": 2},
 		Result = "Gold Ingot",
 		Amount = 2,
-		Time = 4.0,
+		Time = 10.0,
 	},
 	"Glass" = {
 		Station = "Stone Furnace",
-		Ingredients = {"Sand": 2, "Coal": 1},
+		Ingredients = {"Sand": 2},
 		Amount = 2,
-		Time = 4.0,
+		Time = 10.0,
 	},
 
 	"Electric Copper Ingot" = {
@@ -900,11 +873,6 @@ var upgrades: Dictionary = {
 		Max = 2,
 		Speed = 0.5,
 		Power = 0.5,
-	},
-	"Bellows" = {
-		Machines = ["Stone Furnace"],
-		Max = 2,
-		Speed = 0.5,
 	},
 }
 

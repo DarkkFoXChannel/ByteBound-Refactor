@@ -42,6 +42,8 @@ var text: String = ""
 var number_regex: RegEx = RegEx.create_from_string("[-+]?\\d+(\\.\\d+)?(/\\d+)?%?")
 var word_icon_regex: RegEx = RegEx.create_from_string("\\b(Water|Steam|Batteries) (?=[-+]?\\d)")
 var key_style: StyleBoxFlat = StyleBoxFlat.new()
+var world_hover_key: String = ""
+var world_hover_time: float = 0.0
 
 func _ready() -> void:
 	visible = false
@@ -57,8 +59,25 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED:
 		visible = false
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var content: Dictionary = _get_hover_content()
+	var world_anchor: Vector2 = Vector2.ZERO
+	if content.has("WorldAnchor"):
+		var target_key: String = str(content["WorldKey"])
+		if target_key != world_hover_key:
+			world_hover_key = target_key
+			world_hover_time = 0.0
+		world_hover_time += delta
+		if world_hover_time < 2.0:
+			visible = false
+			text = ""
+			return
+		world_anchor = content["WorldAnchor"]
+		content.erase("WorldAnchor")
+		content.erase("WorldKey")
+	else:
+		world_hover_key = ""
+		world_hover_time = 0.0
 	visible = not content.is_empty()
 	if not visible:
 		text = ""
@@ -74,6 +93,8 @@ func _process(_delta: float) -> void:
 	reset_size()
 	var screen_size: Vector2 = get_viewport_rect().size
 	var tooltip_pos: Vector2 = get_viewport().get_mouse_position() + Vector2(18.0, 18.0)
+	if world_hover_key != "":
+		tooltip_pos = world_anchor - Vector2(size.x / 2.0, size.y + 8.0)
 	tooltip_pos.x = minf(tooltip_pos.x, screen_size.x - size.x - 4.0)
 	tooltip_pos.y = minf(tooltip_pos.y, screen_size.y - size.y - 4.0)
 	position = tooltip_pos.round()
@@ -83,12 +104,15 @@ func _get_hover_content() -> Dictionary:
 	# Курсор за окном: его последняя позиция ничего не значит
 	if not GameManager.is_mouse_in_window:
 		return {}
+	# Полноэкранная модальная книга перекрывает карман, даже если его строки геометрически под курсором
+	if GameManager.is_modal_ui_open():
+		return {}
 	# Стопка на курсоре: подсказка только мешает
 	if GameManager.item_transfer and GameManager.item_transfer.is_busy():
 		return {}
-	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot()
-	if slot:
-		var item: String = slot.name
+	var slot: InventorySlot = GameManager.player_inventory_ui.get_hovered_inv_slot()
+	if slot and slot.get_item_name() != "":
+		var item: String = slot.get_item_name()
 		var drop_key: String = _key("drop_item")
 		if GameManager.storage_panel.is_open() or GameManager.disk_workbench_panel.has_disk():
 			return _get_item_content(item, [TRANSFER_KEYS, [["Drag", "move / throw"], [drop_key, "drop"], ["Ctrl+" + drop_key, "stack"]]])
@@ -114,30 +138,40 @@ func _get_hover_content() -> Dictionary:
 	# Свои постройки видно издалека, а ресурсы — только в пределах дотягивания,
 	# чтобы подсказка не работала как радар
 	var is_near: bool = GameManager.is_in_reach(buildings.terrain.map_to_local(cell))
+	var deposit_near: bool = is_near
 	var building: Building = buildings.get_building(cell)
-	if building:
-		# Первая строка get_info() — название, остальное — состояние
-		var info: PackedStringArray = building.get_info().split("\n", true, 1)
-		var content: Dictionary = {Title = info[0], Icon = Database.get_item_icon(building.item_name), Body = info[1] if info.size() > 1 else "", Network = building.get_network_text()}
+	if building and is_near:
+		var status: String = (building as Machine).get_status_text().get_slice("\n", 0) if building is Machine else ""
+		var content: Dictionary = {Title = building.item_name, Icon = Database.get_item_icon(building.item_name), Body = status}
 		if building is Machine:
 			content["Led"] = (building as Machine).get_led_color()
-		if is_near:
-			content["Keys"] = [[[_key("interact"), "use"], [_key("dismantle"), "dismantle"]]] if building.can_interact() else [[[_key("dismantle"), "dismantle"]]]
-		return content
-	var object: String = buildings.get_parent().get_object_at(cell)
+		content["Keys"] = [[[_key("interact"), "use"], [_key("dismantle"), "dismantle"]]] if building.can_interact() else [[[_key("dismantle"), "dismantle"]]]
+		var anchor: Vector2 = building.global_position - Vector2(0, building.size.y * 8.0 + 18.0)
+		return _with_world_anchor(content, "building:%s:%s" % [building.cell, building.item_name], anchor)
+	var world: Node2D = buildings.get_parent()
+	var object_cell: Vector2i = world.get_object_cell_at_mouse(world.get_global_mouse_position())
+	var object: String = world.get_object_at(object_cell)
+	is_near = object_cell != Vector2i(-1, -1) and world.is_in_hit_reach(object_cell)
 	if object != "" and is_near:
 		var content: Dictionary = {Title = object, Keys = [[["LMB", "break"]]]}
 		var max_health: float = Database.objects[object].get("Health", 1)
-		var health: float = buildings.get_parent().get_object_health(cell)
+		var health: float = world.get_object_health(object_cell)
 		if health < max_health:
 			content["Body"] = "Health: %d / %d" % [ceili(health), roundi(max_health)]
-		return content
+		var world_pos: Vector2 = world.gather_layer.to_global(world.gather_layer.map_to_local(object_cell)) - Vector2(world.gather_layer.get_cell_tile_data(object_cell).texture_origin)
+		return _with_world_anchor(content, "object:%s:%s" % [object_cell, object], world_pos + Vector2(0, -24))
 	# Залежь руками не добывается — только буром
 	var deposits: Deposits = buildings.get_parent().deposits
-	if object == "" and is_near and deposits and deposits.get_deposit(cell) != "":
+	if object == "" and deposit_near and deposits and deposits.get_deposit(cell) != "":
 		var drop: String = Database.deposits[deposits.get_deposit(cell)]["Drop"]
-		return {Title = deposits.get_deposit(cell), Icon = Database.get_item_icon(drop), Body = "%s: %d\nMined only by a drill" % [drop, deposits.get_amount(cell)]}
+		var world_pos: Vector2 = buildings.get_parent().terrain.to_global(buildings.get_parent().terrain.map_to_local(cell))
+		return _with_world_anchor({Title = deposits.get_deposit(cell), Icon = Database.get_item_icon(drop), Body = "%s: %d" % [drop, deposits.get_amount(cell)]}, "deposit:%s" % cell, world_pos + Vector2(0, -18))
 	return {}
+
+func _with_world_anchor(content: Dictionary, key: String, world_pos: Vector2) -> Dictionary:
+	content["WorldKey"] = key
+	content["WorldAnchor"] = Vector2(get_viewport().get_canvas_transform() * world_pos)
+	return content
 
 # Клавиша действия из раскладки игрока — подсказка не врёт после переназначения
 func _key(action: String) -> String:

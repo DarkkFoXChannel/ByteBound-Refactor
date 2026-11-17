@@ -14,16 +14,23 @@ const CHECK_INTERVAL: float = 0.25
 var completed: Dictionary = {}
 # Условия выполнены, награда ещё не получена: Id -> true
 var awaiting_reward: Dictionary = {}
+# Условия закрытого задания уже выполнялись, но цепочка ещё не дошла до него.
+# В интерфейсе эти задания остаются закрытыми без прогресса и подробностей.
+var pending_completion: Dictionary = {}
 # Сколько предметов скрафчено за игру: для требований Kind = "Crafted"
 var counters: Dictionary = {}
+var auto_claim: bool = false
 
 var _check_timer: float = 0.0
 var _all_done_announced: bool = false
+var _checking_goals: bool = false
 
 func _ready() -> void:
 	GameManager.tutorial = self
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	EventBus.item_crafted.connect(_on_item_crafted)
+	EventBus.inventory_changed.connect(_on_progress_source_changed)
+	EventBus.building_placed.connect(_on_building_placed)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(GameManager.world) or not GameManager.world.is_started:
@@ -108,6 +115,8 @@ func is_quest_complete(quest: Dictionary) -> bool:
 # Требования задания для интерфейса: подпись, предмет для значка, сколько есть и нужно
 func get_quest_requirements(quest: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	var quest_id: String = String(quest.get("Id", ""))
+	var requirement_was_met: bool = completed.has(quest_id) or awaiting_reward.has(quest_id)
 	for requirement in quest.get("Requirements", []):
 		var kind: String = String(requirement.get("Kind", ""))
 		var amount: int = int(requirement.get("Amount", 1))
@@ -116,8 +125,10 @@ func get_quest_requirements(quest: Dictionary) -> Array[Dictionary]:
 			var current: int = 0
 			for item in items:
 				current = maxi(current, _inventory_amount(String(item)))
+			if requirement_was_met:
+				current = maxi(current, amount)
 			result.append({
-				Label = "Any ingot",
+				Label = String(requirement.get("Label", "Any ingot")),
 				Item = String(items[0]) if not items.is_empty() else "",
 				Current = current,
 				Amount = amount,
@@ -126,6 +137,8 @@ func get_quest_requirements(quest: Dictionary) -> Array[Dictionary]:
 			continue
 		var item: String = String(requirement.get("Item", ""))
 		var have: int = _requirement_progress(requirement)
+		if requirement_was_met:
+			have = maxi(have, amount)
 		result.append({
 			Label = item,
 			Item = item,
@@ -150,10 +163,52 @@ func get_goal_progress(goal: Dictionary) -> int:
 func get_chapter_progress(chapter: Dictionary) -> Dictionary:
 	var quests: Array = chapter.get("Quests", [])
 	var done: int = 0
+	var total: int = 0
 	for quest in quests:
+		if bool(quest.get("Optional", false)):
+			continue
+		total += 1
 		if completed.has(String(quest.get("Id", ""))):
 			done += 1
-	return {Done = done, Total = quests.size()}
+	return {Done = done, Total = total}
+
+func get_chapter_state(chapter_id: String) -> String:
+	var chapters: Array[Dictionary] = Data.all_chapters()
+	if chapters.is_empty():
+		return "locked"
+	var current_index: int = -1
+	var last_populated_index: int = -1
+	for index in range(chapters.size()):
+		var chapter: Dictionary = chapters[index]
+		var has_required: bool = false
+		var all_required_done: bool = true
+		for quest in chapter.get("Quests", []):
+			if bool(quest.get("Optional", false)):
+				continue
+			has_required = true
+			if not completed.has(String(quest.get("Id", ""))):
+				all_required_done = false
+		if has_required:
+			last_populated_index = index
+			if current_index < 0 and not all_required_done:
+				current_index = index
+	# После выполнения всей известной прогрессии её последняя глава остаётся
+	# читаемой, а следующая раскрывается только как неизвестная.
+	if current_index < 0:
+		current_index = last_populated_index
+	if current_index < 0:
+		return "unknown" if chapter_id == String(chapters[0].get("Id", "")) else "locked"
+	for index in range(chapters.size()):
+		if String(chapters[index].get("Id", "")) != chapter_id:
+			continue
+		if index < current_index:
+			return "completed"
+		if index == current_index:
+			return "current"
+		if index == current_index + 1:
+			return "unknown"
+		return "locked"
+	return "locked"
 
 func _inventory_amount(item: String) -> int:
 	if is_instance_valid(GameManager.player) and GameManager.player.inventory:
@@ -181,24 +236,46 @@ func _requirement_progress(requirement: Dictionary) -> int:
 	return 0
 
 func _check_goals() -> void:
-	# Условия закрываем отдельно от выполнения: задание ждёт, пока игрок заберёт награду.
-	# За один проход может стать готовым не одно задание, если материалы уже в рюкзаке.
-	var newly_ready: Array[Dictionary] = []
-	for chapter in Data.all_chapters():
-		for quest in chapter.get("Quests", []):
-			var quest_id: String = String(quest.get("Id", ""))
-			if completed.has(quest_id) or awaiting_reward.has(quest_id):
-				continue
-			if not is_quest_unlocked(quest) or not is_quest_complete(quest):
-				continue
-			awaiting_reward[quest_id] = true
-			newly_ready.append(quest)
-	for quest in newly_ready:
-		EventBus.quest_ready.emit(quest)
-		_announce("Условия выполнены: %s" % quest.Title, GameManager.TEXT_GOOD)
-	if not _all_done_announced and _has_quests() and get_active_goals().is_empty():
+	if _checking_goals:
+		return
+	_checking_goals = true
+	# Условия могут быть выполнены до открытия задания. Запоминаем это скрыто,
+	# чтобы игроку не пришлось повторять уже сделанную работу после разблокировки.
+	var changed: bool = true
+	while changed:
+		changed = false
+		for chapter in Data.all_chapters():
+			for quest in chapter.get("Quests", []):
+				var quest_id: String = String(quest.get("Id", ""))
+				if completed.has(quest_id) or awaiting_reward.has(quest_id):
+					continue
+				if is_quest_unlocked(quest):
+					if not pending_completion.has(quest_id) and not is_quest_complete(quest):
+						continue
+					pending_completion.erase(quest_id)
+					awaiting_reward[quest_id] = true
+					EventBus.quest_ready.emit(quest)
+					_announce("Условия выполнены: %s" % quest.Title, GameManager.TEXT_GOOD)
+					changed = true
+				elif is_quest_complete(quest):
+					pending_completion[quest_id] = true
+		if auto_claim:
+			var claimable_id: String = ""
+			for chapter in Data.all_chapters():
+				for quest in chapter.get("Quests", []):
+					var quest_id: String = String(quest.get("Id", ""))
+					if awaiting_reward.has(quest_id) and is_quest_unlocked(quest):
+						claimable_id = quest_id
+						break
+				if claimable_id != "":
+					break
+			if claimable_id != "":
+				_grant_reward(claimable_id)
+				changed = true
+	_checking_goals = false
+	if not _all_done_announced and _has_required_quests() and not _has_required_active_quests():
 		_all_done_announced = true
-		_announce("Обучение завершено — дальше свободная игра", GameManager.TEXT_GOOD)
+		_announce("Основная линия заданий завершена", GameManager.TEXT_GOOD)
 
 # Забрать награду и только тогда завершить задание
 func claim_reward(quest_id: String) -> bool:
@@ -211,7 +288,17 @@ func claim_reward(quest_id: String) -> bool:
 	# за заданием, которое ещё закрыто предшественником
 	if not is_quest_unlocked(quest):
 		return false
+	_grant_reward(quest_id)
+	# Следующее задание может быть уже готово к награде — проверяем сразу
+	_check_goals()
+	return true
+
+func _grant_reward(quest_id: String) -> void:
+	var quest: Dictionary = find_quest(quest_id)
+	if quest.is_empty() or not awaiting_reward.has(quest_id) or not is_quest_unlocked(quest):
+		return
 	awaiting_reward.erase(quest_id)
+	pending_completion.erase(quest_id)
 	completed[quest_id] = true
 	for reward in quest.get("Rewards", []):
 		var item: String = String(reward.get("Item", ""))
@@ -219,14 +306,44 @@ func claim_reward(quest_id: String) -> bool:
 		if item != "" and amount > 0:
 			EventBus.add_item_to_inventory.emit(item, amount)
 	EventBus.quest_completed.emit(quest)
-	# Следующее задание может быть уже готово к награде — проверяем сразу
-	_check_goals()
-	return true
 
-func _has_quests() -> bool:
+func claim_all_available_rewards() -> int:
+	var claimed: int = 0
+	_check_goals()
+	while true:
+		var claimable_id: String = ""
+		for chapter in Data.all_chapters():
+			for quest in chapter.get("Quests", []):
+				var quest_id: String = String(quest.get("Id", ""))
+				if awaiting_reward.has(quest_id) and is_quest_unlocked(quest):
+					claimable_id = quest_id
+					break
+			if claimable_id != "":
+				break
+		if claimable_id == "":
+			break
+		_grant_reward(claimable_id)
+		claimed += 1
+		_check_goals()
+	return claimed
+
+func set_auto_claim(enabled: bool) -> void:
+	auto_claim = enabled
+	if auto_claim:
+		_check_goals()
+
+func _has_required_quests() -> bool:
 	for chapter in Data.all_chapters():
-		if not (chapter.get("Quests", []) as Array).is_empty():
-			return true
+		for quest in chapter.get("Quests", []):
+			if not bool(quest.get("Optional", false)):
+				return true
+	return false
+
+func _has_required_active_quests() -> bool:
+	for chapter in Data.all_chapters():
+		for quest in chapter.get("Quests", []):
+			if not bool(quest.get("Optional", false)) and is_quest_active(quest):
+				return true
 	return false
 
 func _announce(text: String, color: Color) -> void:
@@ -235,18 +352,29 @@ func _announce(text: String, color: Color) -> void:
 
 func _on_item_crafted(item: String, amount: int) -> void:
 	counters[item] = int(counters.get(item, 0)) + amount
+	_check_goals()
+
+func _on_progress_source_changed() -> void:
+	_check_goals()
+
+func _on_building_placed(_building: Node) -> void:
+	_check_goals()
 
 func get_save_data() -> Dictionary:
 	return {
 		Completed = completed.keys(),
 		Ready = awaiting_reward.keys(),
+		Pending = pending_completion.keys(),
 		Counters = counters.duplicate(),
+		AutoClaim = auto_claim,
 	}
 
 func load_save_data(data: Dictionary) -> void:
 	completed.clear()
 	awaiting_reward.clear()
+	pending_completion.clear()
 	counters.clear()
+	auto_claim = bool(data.get("AutoClaim", false))
 	var saved_completed = data.get("Completed", [])
 	if saved_completed is Array:
 		for id in saved_completed:
@@ -257,8 +385,29 @@ func load_save_data(data: Dictionary) -> void:
 		for id in saved_ready:
 			if id is String and not completed.has(id):
 				awaiting_reward[id] = true
+	var saved_pending = data.get("Pending", [])
+	if saved_pending is Array:
+		for id in saved_pending:
+			if id is String and not completed.has(id) and not awaiting_reward.has(id):
+				pending_completion[id] = true
 	var saved_counters = data.get("Counters", {})
 	if saved_counters is Dictionary:
 		counters.assign(saved_counters)
+	# Старые сохранения могли отметить поздний этап до новых предшественников.
+	# Снимаем такое состояние каскадом: оно станет снова доступным по мере цепочки.
+	var invalidated: bool = true
+	while invalidated:
+		invalidated = false
+		for chapter in Data.all_chapters():
+			for quest in chapter.get("Quests", []):
+				var quest_id: String = String(quest.get("Id", ""))
+				if is_quest_unlocked(quest):
+					continue
+				# Pending — корректное скрытое состояние невыполненного predecessor.
+				# Сбрасываем только пометки о завершении/награде, которые обошли цепочку.
+				if completed.has(quest_id) or awaiting_reward.has(quest_id):
+					completed.erase(quest_id)
+					awaiting_reward.erase(quest_id)
+					invalidated = true
 	# Загруженный мир с уже пройденным обучением не хвалим повторно
 	_all_done_announced = not completed.is_empty() and get_current_goal().is_empty()

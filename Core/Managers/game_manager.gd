@@ -51,6 +51,15 @@ func _ready() -> void:
 func is_mouse_over_ui() -> bool:
 	return get_viewport().gui_get_hovered_control() != null
 
+func is_modal_ui_open() -> bool:
+	for window in get_tree().get_nodes_in_group("modal_ui_windows"):
+		if window is CanvasItem and not window.is_visible_in_tree():
+			continue
+		var flag: Variant = window.get("is_open")
+		if flag is bool and flag:
+			return true
+	return false
+
 # Курсор в окне и над миром, а не над интерфейсом
 func is_mouse_over_world() -> bool:
 	return is_mouse_in_window and not is_mouse_over_ui()

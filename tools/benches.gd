@@ -142,7 +142,7 @@ func run() -> void:
 		{"Network Terminal": 3, "Network Link": 1, "Data Disk 4K": 10, "Data Disk 1K": 10, "Data Tape 16K": 5, "Sapling": 20},
 		{"Coal": 300, "Raw Copper": 150, "Raw Iron": 150, "Raw Tin": 100, "Stone": 100},
 		{"Copper Ingot": 100, "Iron Ingot": 100, "Tin Ingot": 50, "Bronze Ingot": 50, "Steel Ingot": 50, "Copper Wire": 100, "Iron Gear": 100, "Circuit": 50},
-		{"Motor": 10, "Heating Coil": 10, "Bellows": 10, "Processor": 20, "Glass": 50, "Sand": 50, "Gold Ingot": 30, "Raw Gold": 30},
+		{"Motor": 10, "Heating Coil": 10, "Processor": 20, "Glass": 50, "Sand": 50, "Gold Ingot": 30, "Raw Gold": 30},
 	]
 	var at: Vector2i = find_area(Vector2i(24, 2))
 	claim(at, Vector2i(24, 2), "Склад: 7 ящиков (постройки, сырьё, слитки, детали, диски)", 2)

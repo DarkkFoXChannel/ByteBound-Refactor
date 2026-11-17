@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Улучшения машин (Motor, Heating Coil, Bellows) и вход/выход машин без Servo
+# Улучшения машин (Motor, Heating Coil) и вход/выход машин без Servo
 var main: Node
 var gm
 var bus
@@ -99,7 +99,7 @@ func run() -> void:
 	check(crusher.get_upgrade_level("Motor") == 2 and inv.get_amount("Motor") == 1, "больше 2 моторов не ставится")
 	check(is_equal_approx(crusher.get_speed(), 2.0) and is_equal_approx(crusher.get_power_use(), 60.0), "2 мотора: 200%, 60 Вт")
 	check(crusher.get_status_text().contains("Speed 200%"), "в состоянии видна скорость")
-	check(not crusher.can_install("Heating Coil") and not crusher.can_install("Bellows"), "спираль и меха дробилке не подходят")
+	check(not crusher.can_install("Heating Coil"), "спираль дробилке не подходит")
 	# Работа вдвое быстрее: рецепт на 2 с по времени — за ~1 с
 	var crush_recipe: String = db.craftings.keys().filter(func(r): return db.craftings[r]["Station"] == "Crusher")[0]
 	var crush_time: float = db.craftings[crush_recipe].get("Time", 1.0)
@@ -110,7 +110,7 @@ func run() -> void:
 	check(crusher.get_upgrade_level("Motor") == 1 and inv.get_amount("Motor") == 2, "снятый мотор вернулся в инвентарь")
 	panel.close()
 
-	print("== Heating Coil и Bellows")
+	print("== Heating Coil")
 	var e_furnace = put("Electric Furnace", Vector2i(24, 12))
 	bus.add_item_to_inventory.emit("Heating Coil", 2)
 	await open_menu(e_furnace)
@@ -118,15 +118,6 @@ func run() -> void:
 	panel._install_upgrade("Heating Coil")
 	check(is_equal_approx(e_furnace.get_speed(), 2.0) and e_furnace.get_power_use() > e_furnace.power_use, "2 спирали: 200%% скорости, больше энергии")
 	panel.close()
-	var stone = put("Stone Furnace", Vector2i(28, 18))
-	bus.add_item_to_inventory.emit("Bellows", 1)
-	await open_menu(stone)
-	check(db.get_upgrades_for("Stone Furnace") == ["Bellows"], "каменной печи подходят меха")
-	panel._install_upgrade("Bellows")
-	check(is_equal_approx(stone.get_speed(), 1.5) and stone.get_power_use() == 0.0, "меха: 150%, энергии не нужно")
-	panel.close()
-
-
 	print("== Улучшения — только из кармана, склад сети не трогается")
 	var gen2 = put("Burner Generator", Vector2i(34, 8))
 	put("Network Core", Vector2i(36, 8))

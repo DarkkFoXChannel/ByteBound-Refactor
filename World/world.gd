@@ -35,6 +35,13 @@ var water_body: StaticBody2D = null
 var map_rect: Rect2 = Rect2()
 # Здоровье начатых объектов; нетронутые берут Health из Database.objects
 var object_health: Dictionary[Vector2i, float] = {}
+# Прозрачный пиксельный контур текущего объекта; текстуры контуров переиспользуются по тайлу атласа.
+var hover_outline_sprites: Dictionary[String, Sprite2D] = {}
+var hover_outline_cell: Vector2i = Vector2i(-1, -1)
+var active_hover_outline: Sprite2D = null
+var active_hover_building: Building = null
+var active_building_outline: Sprite2D = null
+var hover_outline_textures: Dictionary[String, Texture2D] = {}
 # Предметы на земле
 var drops: Node2D = null
 # Залежи руды под постройками (World/Deposits). Если их нет ни в сохранении, ни от генератора
@@ -118,7 +125,7 @@ func get_object_health(cell: Vector2i) -> float:
 
 # Удар по объекту под курсором. Здоровье кончилось — объект рассыпается добычей
 func hit_object(world_pos: Vector2, damage: float = 1.0) -> void:
-	var cell: Vector2i = gather_layer.local_to_map(world_pos)
+	var cell: Vector2i = get_object_cell_at_mouse(world_pos)
 	var object: String = get_object_at(cell)
 	if object == "" or not is_in_hit_reach(cell):
 		return
@@ -234,6 +241,121 @@ func get_object_at(cell: Vector2i) -> String:
 		if Database.objects[object]["Atlas_Coords"].has(atlas_coords):
 			return object
 	return ""
+
+# Курсор может попасть в крону выше клетки основания. Сверяем его с видимыми границами
+# ближайших плиток, чтобы подсветка, выбор инструмента и удар указывали на одно дерево.
+func get_object_cell_at_mouse(world_pos: Vector2) -> Vector2i:
+	var local_pos: Vector2 = gather_layer.to_local(world_pos)
+	var center_cell: Vector2i = gather_layer.local_to_map(local_pos)
+	var best_cell: Vector2i = Vector2i(-1, -1)
+	var best_distance: float = INF
+	for y in range(center_cell.y - 3, center_cell.y + 2):
+		for x in range(center_cell.x - 2, center_cell.x + 3):
+			var cell: Vector2i = Vector2i(x, y)
+			if get_object_at(cell) == "":
+				continue
+			var source: TileSetAtlasSource = gather_layer.tile_set.get_source(gather_layer.get_cell_source_id(cell)) as TileSetAtlasSource
+			var tile_data: TileData = gather_layer.get_cell_tile_data(cell)
+			if source == null or tile_data == null:
+				continue
+			var region: Rect2i = source.get_tile_texture_region(gather_layer.get_cell_atlas_coords(cell))
+			var sprite_center: Vector2 = gather_layer.map_to_local(cell) - Vector2(tile_data.texture_origin)
+			var bounds: Rect2 = Rect2(sprite_center - Vector2(region.size) / 2.0, Vector2(region.size))
+			if not bounds.has_point(local_pos):
+				continue
+			var distance: float = local_pos.distance_squared_to(sprite_center)
+			if distance < best_distance:
+				best_cell = cell
+				best_distance = distance
+	return best_cell
+
+func set_hovered_object(cell: Vector2i, building: Building = null) -> void:
+	# Each tile keeps its own overlay at its own transform. Switching targets only toggles visibility;
+	# no outline sprite is moved from the old target to the new one.
+	if active_hover_outline and cell != hover_outline_cell:
+		active_hover_outline.visible = false
+		active_hover_outline = null
+	if is_instance_valid(active_hover_building) and active_hover_building != building and is_instance_valid(active_building_outline):
+		active_building_outline.visible = false
+		active_hover_building = null
+		active_building_outline = null
+	hover_outline_cell = cell
+	if cell != Vector2i(-1, -1) and get_object_at(cell) != "":
+		var source_id: int = gather_layer.get_cell_source_id(cell)
+		var atlas: Vector2i = gather_layer.get_cell_atlas_coords(cell)
+		var key: String = "%d:%d:%d:%d:%d" % [cell.x, cell.y, source_id, atlas.x, atlas.y]
+		if not hover_outline_sprites.has(key):
+			var texture_key: String = "%d:%d:%d" % [source_id, atlas.x, atlas.y]
+			if not hover_outline_textures.has(texture_key):
+				hover_outline_textures[texture_key] = _make_hover_outline(cell)
+			var tile_data: TileData = gather_layer.get_cell_tile_data(cell)
+			var outline := Sprite2D.new()
+			outline.name = "ObjectHoverOutline_%d_%d" % [cell.x, cell.y]
+			outline.texture = hover_outline_textures[texture_key]
+			outline.use_parent_material = true
+			# Outer edge stays behind the selected art and the player, so it cannot paint over either.
+			outline.z_index = -1
+			outline.visible = false
+			outline.position = gather_layer.map_to_local(cell) + Vector2(0, tile_data.y_sort_origin + 0.5)
+			outline.offset = Vector2(0, -tile_data.y_sort_origin - 0.5) - Vector2(tile_data.texture_origin)
+			gather_layer.add_child(outline)
+			hover_outline_sprites[key] = outline
+		active_hover_outline = hover_outline_sprites[key]
+		active_hover_outline.visible = true
+	if is_instance_valid(building):
+		var building_sprite: Sprite2D = building.get_node_or_null("Sprite2D") as Sprite2D
+		if building_sprite:
+			if active_hover_building != building or not is_instance_valid(active_building_outline):
+				active_hover_building = building
+				active_building_outline = building_sprite.get_node_or_null("HoverSilhouette") as Sprite2D
+				if active_building_outline == null:
+					active_building_outline = Sprite2D.new()
+					active_building_outline.name = "HoverSilhouette"
+					active_building_outline.use_parent_material = true
+					active_building_outline.z_index = -1
+					building_sprite.add_child(active_building_outline)
+				active_building_outline.position = building_sprite.offset
+				active_building_outline.offset = Vector2.ZERO
+				active_building_outline.flip_h = building_sprite.flip_h
+			active_building_outline.texture = _make_sprite_outline(building_sprite)
+			active_building_outline.visible = active_building_outline.texture != null
+
+func _make_hover_outline(cell: Vector2i) -> Texture2D:
+	var source: TileSetAtlasSource = gather_layer.tile_set.get_source(gather_layer.get_cell_source_id(cell)) as TileSetAtlasSource
+	var region: Rect2i = source.get_tile_texture_region(gather_layer.get_cell_atlas_coords(cell))
+	var tile_image: Image = source.texture.get_image().get_region(region)
+	return _make_silhouette_outline(tile_image)
+
+func _make_sprite_outline(source_sprite: Sprite2D) -> Texture2D:
+	if source_sprite.texture == null:
+		return null
+	var image: Image = source_sprite.texture.get_image()
+	if source_sprite.region_enabled:
+		image = image.get_region(Rect2i(source_sprite.region_rect))
+	elif source_sprite.hframes > 1 or source_sprite.vframes > 1:
+		var frame_size := Vector2i(image.get_width() / source_sprite.hframes, image.get_height() / source_sprite.vframes)
+		var frame_rect := Rect2i(Vector2i(source_sprite.frame_coords) * frame_size, frame_size)
+		image = image.get_region(frame_rect)
+	return _make_silhouette_outline(image)
+
+func _make_silhouette_outline(source_image: Image) -> Texture2D:
+	var tile_image: Image = source_image.duplicate()
+	tile_image.convert(Image.FORMAT_RGBA8)
+	var outline_image: Image = Image.create(tile_image.get_width() + 2, tile_image.get_height() + 2, false, Image.FORMAT_RGBA8)
+	for y in tile_image.get_height():
+		for x in tile_image.get_width():
+			if tile_image.get_pixel(x, y).a <= 0.1:
+				continue
+			for offset_y in range(-1, 2):
+				for offset_x in range(-1, 2):
+					var outline_x: int = x + offset_x
+					var outline_y: int = y + offset_y
+					var source_x: int = outline_x
+					var source_y: int = outline_y
+					if source_x >= 0 and source_y >= 0 and source_x < tile_image.get_width() and source_y < tile_image.get_height() and tile_image.get_pixel(source_x, source_y).a > 0.1:
+						continue
+					outline_image.set_pixel(outline_x + 1, outline_y + 1, Color.WHITE)
+	return ImageTexture.create_from_image(outline_image)
 
 # Суша — клетка с землёй, на которую не заходит вода
 func is_land(cell: Vector2i) -> bool:

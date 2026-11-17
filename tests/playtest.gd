@@ -175,29 +175,30 @@ func run() -> void:
 
 	print("== 4. Плавка меди")
 	clear_inventory()
-	give("Coal", 3)
+	give("Coal", 4)
 	give("Raw Copper", 6)
 	var furnace = buildings.get_building(c16(Vector2i(11, 3)))
 	interact_at(Vector2i(11, 3))
 	await frames(2)
 	check(station.machine == furnace and not menu.visible, "F по печи открыл панель печи")
-	check(station.get_recipes().has("Copper Ingot") and station.get_state()[0] == "Idle", "рецепт слитка меди в печи, печь стоит")
+	check(station.get_recipes().has("Copper Ingot") and station.get_state()[0].begins_with("Needs "), "рецепт слитка меди в печи, печь просит сырьё")
 	station._pick("Copper Ingot")
-	station._set_max()
-	check(station.amount == 3, "Max: сырья на 3 плавки")
-	station._make()
-	check(inv.get_amount("Coal") == 0 and inv.get_amount("Raw Copper") == 0 and furnace.queue[0]["Count"] == 3, "Make 3: в печь ушло 6 руды и 3 угля")
-	await frames(2)
-	check(furnace.has_job() and station.get_state()[0] == "Working", "печь работает")
-	await wait_game(1.5)
+	check(station.deposit("Coal") == 4 and furnace.fuel_count == 3 and furnace.fuel_remaining > 0.0 and furnace.input.is_empty(), "уголь из кармана лёг в топку, один сразу горит")
+	check(station.deposit("Raw Copper") == 6 and furnace.input.get("Raw Copper", 0) == 6 and inv.get_amount("Raw Copper") == 0, "вся руда легла во вход")
+	await frames(3)
+	check(furnace.is_working and station.get_state()[0] == "Smelting", "печь плавит сама, без кнопок")
+	Engine.time_scale = 8.0
+	await create_timer(1.0).timeout
 	await shot("02_furnace_working")
-	await wait_game(11.0)
+	var waited: float = 0.0
+	while furnace.output.get("Copper Ingot", 0) < 6 and waited < 240.0:
+		await create_timer(1.0).timeout
+		waited += 1.0
+	Engine.time_scale = 1.0
 	check(furnace.output.get("Copper Ingot", 0) == 6, "печь выдала 6 слитков: %s" % str(furnace.output))
-	check(furnace.queue.is_empty() and furnace.input.is_empty(), "печь пуста — сделала ровно 3 и встала")
+	check(furnace.input.is_empty() and furnace.progress_recipe == "", "руда кончилась, печь встала")
 	station._pick("Tin Ingot")
-	station._toggle_endless()
-	check(furnace.auto_recipe == "Tin Ingot" and furnace.output.get("Copper Ingot", 0) == 6, "Loop на олове включается сразу, медь остаётся в выходе")
-	station._stop()
+	check(furnace.auto_recipe == "Tin Ingot" and furnace.output.get("Copper Ingot", 0) == 6, "рецепт сменился на олово, медь осталась в выходе")
 	station.close()
 	interact_at(Vector2i(11, 3))
 	check(station.machine == furnace and furnace.output.get("Copper Ingot", 0) == 6 and inv.get_amount("Copper Ingot") == 0, "F открыл окно печи и ничего не забрал")

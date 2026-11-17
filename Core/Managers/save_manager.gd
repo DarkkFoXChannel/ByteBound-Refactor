@@ -109,6 +109,7 @@ func save_game() -> void:
 		Player = {
 			Position = player.global_position,
 			Inventory = player.inventory.inventory_list,
+			InventorySlots = player.inventory.get_slot_save_data(),
 			Discovered = player.inventory.discovered_items,
 			Equipment = player.equipment.equipped_items,
 			Zoom = GameManager.camera.zoom_level,
@@ -141,13 +142,33 @@ func load_game() -> bool:
 	var player_data: Dictionary = data["Player"]
 	player.global_position = player_data["Position"]
 	GameManager.camera.zoom_level = player_data.get("Zoom", GameManager.camera.default_zoom_level)
+	var legacy_equipment: Array[String] = []
 	for slot in player_data["Equipment"]:
 		if player_data["Equipment"][slot] != "":
-			player.equipment.equip(player_data["Equipment"][slot])
+			var equipped: String = player_data["Equipment"][slot]
+			if Database.items.get(equipped, {}).get("Legacy", false):
+				legacy_equipment.append(equipped)
+			else:
+				player.equipment.equip(equipped)
 	player.inventory.discovered_items.assign(Database.known_items(player_data["Discovered"]))
-	var inventory: Dictionary = Database.known_items(player_data["Inventory"])
-	for item in inventory:
-		EventBus.add_item_to_inventory.emit(item, inventory[item])
+	if player_data.has("InventorySlots"):
+		var overflow: Dictionary = player.inventory.load_slot_save_data(player_data["InventorySlots"])
+		for item in overflow:
+			GameManager.world.drop_near_player(item, overflow[item])
+	else:
+		var inventory: Dictionary = Database.known_items(player_data["Inventory"])
+		for item in inventory:
+			var amount: int = int(inventory[item])
+			var accepted: int = mini(amount, player.inventory.get_free_space(item))
+			if accepted > 0:
+				EventBus.add_item_to_inventory.emit(item, accepted)
+			if amount > accepted:
+				GameManager.world.drop_near_player(item, amount - accepted)
+	for item in legacy_equipment:
+		if player.inventory.get_free_space(item) > 0:
+			EventBus.add_item_to_inventory.emit(item, 1)
+		else:
+			GameManager.world.drop_near_player(item, 1)
 	if is_instance_valid(GameManager.tutorial):
 		GameManager.tutorial.load_save_data(data.get("Tutorial", {}))
 	return true

@@ -70,6 +70,10 @@ func _draw() -> void:
 		draw_rect(highlight_rect.grow(-2.0), highlight_color, false, 2.0)
 
 func _input(event: InputEvent) -> void:
+	if GameManager.is_modal_ui_open():
+		if is_busy():
+			cancel()
+		return
 	if not drag.is_empty():
 		_drag_input(event)
 	elif event is InputEventMouseButton:
@@ -98,43 +102,43 @@ func _button_input(event: InputEventMouseButton) -> void:
 	if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var step: int = 10 if event.shift_pressed else 1
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_move(source, item, step)
+			_move(source, item, step, int(hovered.get("Slot", -1)))
 		elif _has_other(source):
 			_move(_get_other(source), item, step)
 		get_viewport().set_input_as_handled()
 	elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-		press = {Source = source, Item = item, Button = event.button_index, Position = get_viewport().get_mouse_position(), Ctrl = event.ctrl_pressed}
+		press = {Source = source, Item = item, Amount = hovered["Amount"], Slot = hovered.get("Slot", -1), Button = event.button_index, Position = get_viewport().get_mouse_position(), Ctrl = event.ctrl_pressed}
 		get_viewport().set_input_as_handled()
 
 func _click(pressed: Dictionary) -> void:
 	var source: String = pressed["Source"]
 	var item: String = pressed["Item"]
-	var amount: int = _get_amount(source, item)
+	var amount: int = mini(pressed["Amount"], _get_amount(source, item))
 	# Строка кармана под курсором пружинит
 	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot() if source == INVENTORY else null
 	if slot:
 		UiJuice.press(slot)
 	if pressed["Button"] == MOUSE_BUTTON_RIGHT:
-		_move(source, item, ceili(amount / 2.0))
+		_move(source, item, ceili(amount / 2.0), int(pressed.get("Slot", -1)))
 	elif _has_other(source):
-		_move(source, item, 1 if pressed["Ctrl"] else amount)
+		_move(source, item, 1 if pressed["Ctrl"] else amount, int(pressed.get("Slot", -1)))
 	# Хранилище закрыто: щелчок по постройке в инвентаре — начать строить, по снаряжению — надеть
 	elif source == INVENTORY and Database.items[item]["Type"] == "Building":
 		EventBus.build_mode_requested.emit(item)
-	elif source == INVENTORY and Database.items[item]["Type"] == "Equipment":
+	elif source == INVENTORY and Database.items[item]["Type"] == "Equipment" and not Database.items[item].get("Legacy", false):
 		equip_from_pocket(item)
 
 # Надеть снаряжение из кармана: предмет уходит из кармана, прежний из того же слота пропадает
 func equip_from_pocket(item: String) -> void:
 	var equipment: Node = GameManager.player.equipment if GameManager.player else null
-	if equipment == null or equipment.is_equipped(item) or GameManager.player.inventory.get_amount(item) <= 0:
+	if equipment == null or Database.items[item].get("Legacy", false) or equipment.is_equipped(item) or GameManager.player.inventory.get_amount(item) <= 0:
 		return
 	EventBus.remove_item_from_inventory.emit(item, 1)
 	equipment.equip(item)
 	GameManager.show_text("Equipped %s" % item, GameManager.player.global_position, GameManager.TEXT_GOOD)
 
 func _start_drag() -> void:
-	var amount: int = _get_amount(press["Source"], press["Item"])
+	var amount: int = mini(press["Amount"], _get_amount(press["Source"], press["Item"]))
 	if amount <= 0:
 		press = {}
 		return
@@ -143,7 +147,7 @@ func _start_drag() -> void:
 		held = ceili(amount / 2.0)
 	elif press["Ctrl"]:
 		held = 1
-	drag = {Source = press["Source"], Item = press["Item"], Amount = held, Button = press["Button"]}
+	drag = {Source = press["Source"], Item = press["Item"], Amount = held, Maximum = amount, Slot = press.get("Slot", -1), Button = press["Button"]}
 	press = {}
 	held_icon.texture = Database.get_item_icon(drag["Item"])
 	held_icon.visible = true
@@ -156,7 +160,7 @@ func _drag_input(event: InputEvent) -> void:
 			var step: int = 10 if event.shift_pressed else 1
 			if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				step = -step
-			drag["Amount"] = clampi(drag["Amount"] + step, 1, _get_amount(drag["Source"], drag["Item"]))
+			drag["Amount"] = clampi(drag["Amount"] + step, 1, mini(drag["Maximum"], _get_amount(drag["Source"], drag["Item"])))
 			_update_held_label()
 		elif not event.pressed and event.button_index == drag["Button"]:
 			_finish_drag()
@@ -171,15 +175,33 @@ func _finish_drag() -> void:
 	var target: String = _get_target()
 	var source: String = drag["Source"]
 	var item: String = drag["Item"]
-	var amount: int = mini(drag["Amount"], _get_amount(source, item))
+	var source_slot: int = int(drag.get("Slot", -1))
+	var available: int = _get_amount(source, item)
+	if source == INVENTORY and source_slot >= 0:
+		var source_data: Array[Dictionary] = GameManager.player.inventory.get_slots()
+		if source_slot >= source_data.size() or source_data[source_slot]["Item"] != item:
+			available = 0
+		else:
+			available = int(source_data[source_slot]["Amount"])
+	var amount: int = mini(drag["Amount"], mini(drag["Maximum"], available))
+	if source == INVENTORY and target == INVENTORY:
+		var target_slot: InventorySlot = GameManager.player_inventory_ui.get_hovered_inv_slot()
+		var target_index: int = target_slot.slot_index if target_slot else -1
+		var is_full_stack_drag: bool = drag["Button"] == MOUSE_BUTTON_LEFT and drag["Amount"] == drag["Maximum"]
+		cancel()
+		if is_full_stack_drag and amount > 0 and target_index >= 0:
+			GameManager.player.inventory.swap_slots(source_slot, target_index)
+			if target_slot:
+				UiJuice.press(target_slot)
+		return
 	cancel()
 	if amount <= 0 or target == "" or target == source:
 		return
 	if target == WORLD:
-		_take(source, item, amount)
+		_take(source, item, amount, source_slot)
 		GameManager.world.throw_item(item, amount, GameManager.world.get_global_mouse_position())
 	else:
-		_move(source, item, amount)
+		_move(source, item, amount, source_slot)
 
 func cancel() -> void:
 	press = {}
@@ -200,30 +222,35 @@ func _update_highlight() -> void:
 	if target == STORAGE and drag["Source"] != STORAGE:
 		highlight_rect = _get_window().get_drop_rect()
 		highlight_color = FITS_COLOR if _get_window().storage.get_free_space(item) > 0 else NO_SPACE_COLOR
-	elif target == INVENTORY and drag["Source"] != INVENTORY:
-		highlight_rect = GameManager.player_inventory_ui.get_drop_rect()
-		highlight_color = FITS_COLOR if GameManager.player.inventory.get_free_space(item) > 0 else NO_SPACE_COLOR
+	elif target == INVENTORY:
+		var slot: InventorySlot = GameManager.player_inventory_ui.get_hovered_inv_slot()
+		if slot:
+			highlight_rect = slot.get_global_rect()
+			highlight_color = FITS_COLOR if drag["Source"] == INVENTORY or GameManager.player.inventory.get_free_space(item) > 0 else NO_SPACE_COLOR
 
 # Q — одна штука, Ctrl+Q — стак, Ctrl+Shift+Q — всё; падает рядом с игроком
 func _drop(source: String, item: String) -> void:
-	var amount: int = _get_amount(source, item)
+	var hovered: Dictionary = _get_hovered()
+	var amount: int = int(hovered.get("Amount", 0))
 	if amount <= 0:
 		return
 	var dropped: int = 1
 	if Input.is_key_pressed(KEY_CTRL):
-		dropped = amount if Input.is_key_pressed(KEY_SHIFT) else mini(Database.items[item]["Stacksize"], amount)
-	_take(source, item, dropped)
+		dropped = _get_amount(source, item) if Input.is_key_pressed(KEY_SHIFT) else mini(Database.items[item]["Stacksize"], amount)
+	_take(source, item, dropped, int(hovered.get("Slot", -1)) if not Input.is_key_pressed(KEY_SHIFT) else -1)
 	GameManager.world.drop_near_player(item, dropped)
 
 # ---------- источники ----------
 
 func _get_hovered() -> Dictionary:
-	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot()
+	var slot: InventorySlot = GameManager.player_inventory_ui.get_hovered_inv_slot()
 	if slot:
-		return {Source = INVENTORY, Item = String(slot.name)}
+		var item: String = slot.get_item_name()
+		if item != "":
+			return {Source = INVENTORY, Item = item, Amount = slot.amount, Slot = slot.slot_index}
 	var stored: String = _get_window().get_hovered_item() if _get_window() else ""
 	if stored != "":
-		return {Source = STORAGE, Item = stored}
+		return {Source = STORAGE, Item = stored, Amount = _get_amount(STORAGE, stored)}
 	return {}
 
 func _get_target() -> String:
@@ -262,13 +289,15 @@ func _get_amount(source: String, item: String) -> int:
 	return _get_window().storage.get_items().get(item, 0)
 
 # Переложить в другое окно. Числа над курсором — сколько пришло в инвентарь или ушло из него
-func _move(source: String, item: String, amount: int) -> int:
+func _move(source: String, item: String, amount: int, source_slot: int = -1) -> int:
 	if amount <= 0 or not _has_other(source):
 		return 0
 	var moved: int = 0
 	var window: Control = _get_window()
 	if source == INVENTORY:
+		GameManager.player.inventory.prefer_next_removal_from_slot(source_slot)
 		moved = window.deposit(item, amount)
+		GameManager.player.inventory.preferred_remove_slot = -1
 	else:
 		moved = window.withdraw(item, amount)
 	if moved > 0:
@@ -286,9 +315,12 @@ func _fly(item: String, source: String, window: Control) -> void:
 		to = GameManager.player_inventory_ui.get_drop_point(item)
 	UiJuice.fly(self, item, get_viewport().get_mouse_position(), to)
 
-func _take(source: String, item: String, amount: int) -> void:
+func _take(source: String, item: String, amount: int, slot_index: int = -1) -> void:
 	if source == INVENTORY:
-		EventBus.remove_item_from_inventory.emit(item, amount)
+		if slot_index >= 0:
+			GameManager.player.inventory.take_from_slot(slot_index, amount)
+		else:
+			EventBus.remove_item_from_inventory.emit(item, amount)
 	else:
 		_get_window().storage.remove(item, amount)
 
