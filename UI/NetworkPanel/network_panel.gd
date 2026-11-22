@@ -34,10 +34,8 @@ func _process(delta: float) -> void:
 func open(new_core: NetworkCore) -> void:
 	core = new_core
 	visible = true
-	GameManager.crafting_menu.close()
 	GameManager.storage_panel.close()
 	GameManager.beacon_panel.close()
-	GameManager.list_panel.close()
 	GameManager.disk_workbench_panel.close()
 	GameManager.robot_arm_panel.close()
 	_refresh_status()

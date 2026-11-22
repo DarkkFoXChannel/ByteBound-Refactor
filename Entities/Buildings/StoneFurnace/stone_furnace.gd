@@ -24,10 +24,12 @@ func _physics_process(delta: float) -> void:
 			break
 		if fuel_remaining <= 0.0 and not _light_fuel():
 			break
-		var burn: float = minf(seconds_left, fuel_remaining)
 		if progress_recipe != recipe:
 			progress_recipe = recipe
 			progress = 0.0
+		# Жжём не дольше, чем осталось плавке: лишние доли кадра съели бы уголь последней плавки
+		var left: float = maxf(float(Database.craftings[recipe].get("Time", 10.0)) - progress, 0.0)
+		var burn: float = minf(seconds_left, minf(fuel_remaining, left))
 		progress += burn
 		fuel_remaining = maxf(fuel_remaining - burn, 0.0)
 		seconds_left -= burn
@@ -47,8 +49,6 @@ func _finish_smelt(recipe: String) -> void:
 		GameManager.discover(result)
 	progress = 0.0
 	progress_recipe = ""
-	if input.is_empty():
-		auto_recipe = ""
 
 func _light_fuel() -> bool:
 	if fuel_item == "" or fuel_count <= 0:
@@ -71,6 +71,8 @@ func get_current_recipe() -> String:
 		return progress_recipe
 	if auto_recipe != "" and Database.craftings.has(auto_recipe) and Database.craftings[auto_recipe].get("Station", "") == station:
 		return auto_recipe
+	if not auto_pick:
+		return ""
 	for item in input:
 		var recipe: String = _find_recipe_for(item)
 		if recipe != "":
@@ -101,7 +103,8 @@ func _is_output_full(recipe: String) -> bool:
 func accepts_input(item: String) -> bool:
 	if auto_recipe != "" and Database.craftings.has(auto_recipe) and Database.craftings[auto_recipe].get("Station", "") == station:
 		return Database.craftings[auto_recipe]["Ingredients"].has(item)
-	return _find_recipe_for(item) != ""
+	# Рецепт по руде печь выбирает сама, только пока игрок её не настраивал; снял выбор — стоит
+	return auto_pick and _find_recipe_for(item) != ""
 
 func put_input(item: String, amount: int) -> int:
 	if amount <= 0 or not accepts_input(item):
@@ -116,8 +119,8 @@ func put_input(item: String, amount: int) -> int:
 func take_input(item: String, amount: int) -> int:
 	var taken: int = mini(amount, input.get(item, 0))
 	_remove_input(item, taken)
+	# Рецепт остаётся выбранным, как в Captain of Industry: его меняет только игрок
 	if input.is_empty():
-		auto_recipe = ""
 		progress = 0.0
 		progress_recipe = ""
 	return taken
@@ -209,6 +212,12 @@ func get_contents() -> Dictionary:
 		contents[fuel_item] = contents.get(fuel_item, 0) + fuel_count
 	return contents
 
+# Снять выбор рецепта (повторный щелчок по способу в окне): печь стоит, сырьё остаётся во входе,
+# топливо не горит, новая руда не принимается, пока способ не выберут снова
+func stop() -> void:
+	super.stop()
+	progress_recipe = ""
+
 func get_save_data() -> Dictionary:
 	var data: Dictionary = super.get_save_data()
 	data["Fuel_Item"] = fuel_item
@@ -221,8 +230,10 @@ func get_save_data() -> Dictionary:
 func load_save_data(data: Dictionary) -> void:
 	super.load_save_data(data)
 	queue.clear()
-	auto_recipe = ""
 	paused = false
+	# Выбранный рецепт переживает сохранение; рецепт другой станции или исчезнувший — сбрасываем
+	if auto_recipe != "" and (not Database.craftings.has(auto_recipe) or Database.craftings[auto_recipe].get("Station", "") != station):
+		auto_recipe = ""
 	fuel_item = str(data.get("Fuel_Item", ""))
 	fuel_count = int(data.get("Fuel_Count", 0))
 	# Старые печи хранили уголь во входе и расходовали его рецептом. Переносим его в новую ячейку топлива.
@@ -242,5 +253,5 @@ func load_save_data(data: Dictionary) -> void:
 	fuel_duration = maxf(float(data.get("Fuel_Duration", fuel_remaining)), fuel_remaining)
 	if fuel_remaining <= 0.0:
 		burning_item = ""
-	if auto_recipe == "" and not input.is_empty():
+	if auto_recipe == "" and auto_pick and not input.is_empty():
 		auto_recipe = _find_recipe_for(input.keys()[0])

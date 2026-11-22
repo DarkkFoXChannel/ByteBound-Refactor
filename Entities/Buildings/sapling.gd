@@ -1,7 +1,7 @@
 class_name Sapling
 extends Building
 
-@export var grow_time: float = 90.0
+@export var grow_time: float = 300.0
 
 @onready var sprite: Sprite2D = get_node("Sprite2D")
 

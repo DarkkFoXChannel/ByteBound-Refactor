@@ -65,7 +65,7 @@ func get_status_text() -> String:
 	var steam_text: String = "   Steam %d / %d" % [roundi(steam), roundi(tank_capacity)] if steam >= 1.0 else ""
 	lines.append("Tank: Water %d / %d%s" % [roundi(water), roundi(tank_capacity), steam_text])
 	if auto_recipe != "":
-		lines.append("Loop: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
+		lines.append("Recipe: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
 	return "\n".join(lines)
 
 func get_save_data() -> Dictionary:

@@ -24,6 +24,7 @@ var auto_claim: bool = false
 var _check_timer: float = 0.0
 var _all_done_announced: bool = false
 var _checking_goals: bool = false
+var _loading_save_data: bool = false
 
 func _ready() -> void:
 	GameManager.tutorial = self
@@ -236,7 +237,7 @@ func _requirement_progress(requirement: Dictionary) -> int:
 	return 0
 
 func _check_goals() -> void:
-	if _checking_goals:
+	if _checking_goals or _loading_save_data:
 		return
 	_checking_goals = true
 	# Условия могут быть выполнены до открытия задания. Запоминаем это скрыто,
@@ -368,6 +369,16 @@ func get_save_data() -> Dictionary:
 		Counters = counters.duplicate(),
 		AutoClaim = auto_claim,
 	}
+
+# Состояние квестов загружается до предметов и построек, чтобы события их
+# восстановления не засчитали уже выполненные задания повторно.
+func begin_save_load(data: Dictionary) -> void:
+	_loading_save_data = true
+	load_save_data(data)
+
+func finish_save_load() -> void:
+	_loading_save_data = false
+	_check_goals()
 
 func load_save_data(data: Dictionary) -> void:
 	completed.clear()

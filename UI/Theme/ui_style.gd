@@ -24,6 +24,14 @@ const DIVIDER: Color = Color("3d4b72")
 # Парящие плашки: прозрачность фона и скругление
 const FLOATING_ALPHA: float = 0.8
 const FLOATING_RADIUS: int = 4
+# Мягкие окна (макет B3, 2026-11-20): плотный синий, скругления, группы выделены фоном, а не рамками.
+# Строки — NAVY_2, выбранная строка — NAVY_3 с оранжевой рамкой, второстепенный текст — LIGHT
+const SOFT_WINDOW: Color = Color("1c2337")
+const SOFT_SECTION: Color = Color("151b2c")
+const SOFT_EDGE: Color = Color("0a0e19")
+const SOFT_SLOT: Color = Color("0e1320")
+const YELLOW: Color = Color("f2c224")
+const FIRE: Color = Color("ff7a3c")
 const MAGNIFIER: PackedStringArray = ["..XXX....", ".X...X...", "X.....X..", "X.....X..", "X.....X..", ".X...X...", "..XXX.X..", ".......X.", "........X"]
 
 static func panel_style(bg: Color = NAVY_1, border: Color = Color.BLACK) -> StyleBoxFlat:
@@ -32,6 +40,17 @@ static func panel_style(bg: Color = NAVY_1, border: Color = Color.BLACK) -> Styl
 	style.set_border_width_all(1)
 	style.border_color = border
 	style.set_corner_radius_all(RADIUS)
+	style.anti_aliasing = false
+	return style
+
+# Мягкая плашка: фон и скругление, рамка — только у выбранного. Отступов внутри нет
+static func soft_style(bg: Color, radius: int, border: Color = Color.TRANSPARENT, border_width: int = 0) -> StyleBoxFlat:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = bg
+	style.set_corner_radius_all(radius)
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_content_margin_all(0)
 	style.anti_aliasing = false
 	return style
 

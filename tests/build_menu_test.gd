@@ -19,6 +19,8 @@ func _initialize() -> void:
 	gm.settings.settings_path = "user://test_settings.cfg"
 	gm.settings.apply_on_start = false
 	main = load("res://main.tscn").instantiate()
+	# Весь контент сразу: эры проверяет progression_test
+	main.get_node("Progression").open_all = true
 	main.get_node("Game/World").use_generated_map = false
 	root.add_child(main)
 	run.call_deferred()
@@ -116,7 +118,7 @@ func run() -> void:
 	tab = menu.tab_looks[last]["Tab"]
 	check(menu.active == last and absf(menu.tray.position.x + menu.tray.size.x - (tab.position.x + tab.size.x)) < 1.0, "у последней — по правому")
 	var theme_icons: bool = true
-	for look in menu.tab_looks:
+	for look in menu.tab_looks.values():
 		var icon: TextureRect = look["Face"].get_child(0)
 		theme_icons = theme_icons and icon.texture.get_size() == Vector2(9, 9)
 	check(theme_icons, "на вкладках — белые значки тем, а не иконки построек")
@@ -173,13 +175,11 @@ func run() -> void:
 	bus.add_item_to_inventory.emit("Sapling", 1)
 	check(b.can_pay("Sapling"), "саженец ставится из кармана")
 
-	print("== Ручной крафт")
-	var crafting = main.get_node("UI/CraftingMenu")
-	var recipes: Array = crafting.get_visible_recipes()
+	print("== Рецепты")
 	var has_buildings: bool = false
-	for recipe in recipes:
+	for recipe in db.craftings:
 		has_buildings = has_buildings or db.items.get(db.get_recipe_result(recipe), {}).has("Category")
-	check(not has_buildings, "в ручном крафте нет построек из меню")
+	check(not has_buildings, "ни один рецепт не делает постройку из меню")
 
 	print("FAILURES: ", failures)
 	quit(failures)

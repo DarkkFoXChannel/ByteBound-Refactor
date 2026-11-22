@@ -132,6 +132,8 @@ func load_game() -> bool:
 	if not data is Dictionary or data.get("Version") != SAVE_VERSION:
 		push_warning("Сохранение не подходит к этой версии игры, создаётся новый мир")
 		return false
+	if is_instance_valid(GameManager.tutorial):
+		GameManager.tutorial.begin_save_load(data.get("Tutorial", {}))
 
 	# Диски первыми: предметы на земле, в постройках и в инвентаре ищутся по имени в Database
 	GameManager.disks.load_save_data(data.get("Disks", {}))
@@ -170,7 +172,7 @@ func load_game() -> bool:
 		else:
 			GameManager.world.drop_near_player(item, 1)
 	if is_instance_valid(GameManager.tutorial):
-		GameManager.tutorial.load_save_data(data.get("Tutorial", {}))
+		GameManager.tutorial.finish_save_load()
 	return true
 
 # Стереть сохранение и начать на новом острове

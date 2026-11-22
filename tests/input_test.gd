@@ -5,7 +5,6 @@ var gm
 var bus
 var inv
 var buildings
-var menu
 var failures: int = 0
 
 func _initialize() -> void:
@@ -90,7 +89,6 @@ func run() -> void:
 	bus = root.get_node("EventBus")
 	inv = gm.player.inventory
 	buildings = gm.buildings
-	menu = gm.crafting_menu
 	gm.player.global_position = Vector2(11, 5) * 32.0 + Vector2(16, 16)
 	await frames(30)
 

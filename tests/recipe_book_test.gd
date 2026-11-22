@@ -18,6 +18,8 @@ func _initialize() -> void:
 	gm.settings.settings_path = "user://test_settings.cfg"
 	gm.settings.apply_on_start = false
 	main = load("res://main.tscn").instantiate()
+	# Весь контент сразу: эры проверяет progression_test
+	main.get_node("Progression").open_all = true
 	main.get_node("Game/World").use_generated_map = false
 	root.add_child(main)
 	run.call_deferred()

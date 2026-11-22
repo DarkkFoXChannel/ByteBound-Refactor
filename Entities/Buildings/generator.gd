@@ -39,5 +39,5 @@ func get_status_text() -> String:
 			var seconds_per_fuel: float = Database.craftings[recipe].get("Time", 1.0) / get_power_ratio()
 			lines.append("1 %s per %d s" % [fuel, roundi(seconds_per_fuel)])
 	if auto_recipe != "":
-		lines.append("Loop: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
+		lines.append("Recipe: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
 	return "\n".join(lines)

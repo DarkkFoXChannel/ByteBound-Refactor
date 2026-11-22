@@ -51,10 +51,8 @@ func _process(delta: float) -> void:
 func open(new_arm: RobotArm) -> void:
 	arm = new_arm
 	visible = true
-	GameManager.crafting_menu.close()
 	GameManager.storage_panel.close()
 	GameManager.beacon_panel.close()
-	GameManager.list_panel.close()
 	GameManager.network_panel.close()
 	GameManager.disk_workbench_panel.close()
 	_refresh()

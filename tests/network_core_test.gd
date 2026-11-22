@@ -123,7 +123,7 @@ func run() -> void:
 	await frames(2)
 	check(storage.search_field.text == "Fox CTQM wasd", "текст набран: " + storage.search_field.text)
 	check(gm.player.global_position.distance_to(pos) < 0.5, "игрок не сдвинулся от WASD в поле")
-	check(not gm.crafting_menu.visible and not gm.camera.is_map_view and storage.visible, "C, T, M не открыли и не закрыли окна")
+	check(not main.get_node("UI/RecipeBook").is_open and not gm.camera.is_map_view and storage.visible, "C, T, M не открыли и не закрыли окна")
 	check(b.get_building(Vector2i(32, 20)) == core and gm.player.inventory.get_amount("Pipe") == items_before, "X и Q ничего не сделали")
 	await key(KEY_ESCAPE, 0)
 	await frames(2)

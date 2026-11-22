@@ -83,19 +83,22 @@ func run() -> void:
 	ore_crate.add("Coal", 10)
 	var max_ore: int = 0
 	var max_coal: int = 0
-	for n in 60:
+	# Шесть плавок по времени рецепта и запас на руки
+	for n in ceili((6.0 * db.craftings["Copper Ingot"]["Time"] + 10.0) / 0.5):
 		await wait_game(0.5)
 		max_ore = maxi(max_ore, stone.input.get("Raw Copper", 0))
 		max_coal = maxi(max_coal, stone.input.get("Coal", 0))
 	print("  печь: ", stone.get_status_text().replace("\n", " | "))
 	check(ingots_crate.get_items().get("Copper Ingot", 0) == 6, "6 слитков в ящике: %s" % ingots_crate.get_items())
-	check(max_ore <= 4 and max_coal <= 2, "рука не переполняет печь: руды до %d, угля до %d" % [max_ore, max_coal])
-	check(ore_crate.get_items().get("Coal", 0) + stone.input.get("Coal", 0) + (1 if furnace_arm.held == "Coal" else 0) == 7, "угля сожжено ровно на 3 плавки, остальное в ящике и буфере: %s" % ore_crate.get_items())
+	check(max_ore <= 6 and max_coal == 0, "руда — во вход, уголь — в топку, а не во вход: руды до %d, угля во входе %d" % [max_ore, max_coal])
+	check(ore_crate.get_items().get("Coal", 0) + stone.fuel_count + (1 if furnace_arm.held == "Coal" else 0) == 10 - ceili(6.0 * db.craftings["Copper Ingot"]["Time"] / db.items["Coal"]["Fuel_Time"]), "угля сожжено ровно на 3 плавки, остальное в ящике и буфере: %s" % ore_crate.get_items())
 
 	print("== Из смешанного ящика рука берёт только нужное")
-	ore_crate.add("Raw Iron", 5)
+	# Печь держит рецепт меди: железо из того же ящика рука не берёт
 	ore_crate.add("Raw Copper", 2)
-	await wait_game(8.0)
+	await wait_game(3.0)
+	ore_crate.add("Raw Iron", 5)
+	await wait_game(4.0)
 	check(ore_crate.get_items().get("Raw Iron", 0) == 5 and stone.auto_recipe == "Copper Ingot", "железо не взято, пока печь плавит медь: %s, %s" % [ore_crate.get_items(), stone.auto_recipe])
 	check(ore_crate.get_items().get("Raw Copper", 0) == 0, "медь взята")
 

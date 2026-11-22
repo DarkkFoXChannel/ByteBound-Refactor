@@ -7,7 +7,6 @@ var player
 var inv
 var world
 var buildings
-var menu
 var station
 var storage_panel
 var shots_dir: String
@@ -89,11 +88,6 @@ func clear_inventory() -> void:
 	for item in inv.inventory_list.keys():
 		bus.remove_item_from_inventory.emit(item, inv.inventory_list[item])
 
-func craft(recipe: String, amount: int = 1) -> void:
-	menu._select_recipe(recipe)
-	menu.amount_field.value = amount
-	menu._on_craftbutton_pressed()
-
 # Дрова генератора: лежат во входе, пока не сгорят (промежуточного буфера нет)
 func fuel(generator) -> int:
 	return generator.input.get("Wood", 0)
@@ -119,33 +113,15 @@ func run() -> void:
 	inv = player.inventory
 	world = main.get_node("Game/World")
 	buildings = gm.buildings
-	menu = gm.crafting_menu
 	station = gm.station_window
 	storage_panel = gm.storage_panel
 
-	print("== 1. Пустое меню крафта")
-	menu.open(null)
-	await frames(2)
-	check(menu.empty_label.visible, "без ресурсов рецептов нет, видна подсказка")
-	await shot("01_empty_menu")
-	menu.close()
-
-	print("== 2. Сбор и рюкзак")
+	print("== 2. Сбор")
 	for x in range(2, 6):
 		harvest(Vector2i(x, 1))
 	check(inv.get_amount("Wood") > 0, "дерево собрано: %d" % inv.get_amount("Wood"))
 	while inv.get_amount("Wood") < 12:
 		give("Wood", 5)
-	# Рюкзак делает верстак (workbench_test), здесь — как его надевают из кармана
-	var types_before: int = inv.max_item_types
-	var transfer = main.get_node("UI/ItemTransfer")
-	give("Backpack", 1)
-	transfer.equip_from_pocket("Backpack")
-	check(inv.max_item_types == types_before + 4 and inv.get_amount("Backpack") == 0, "рюкзак надет щелчком из кармана: +4 типа")
-	give("Backpack", 1)
-	transfer.equip_from_pocket("Backpack")
-	check(inv.get_amount("Backpack") == 1 and inv.max_item_types == types_before + 4, "второй рюкзак не надевается")
-	bus.remove_item_from_inventory.emit("Backpack", 1)
 
 	print("== 3. Печь")
 	for x in range(7, 11):
@@ -153,7 +129,7 @@ func run() -> void:
 	while inv.get_amount("Stone") < 12:
 		give("Stone", 5)
 	bus.remove_item_from_inventory.emit("Stone", inv.get_amount("Stone") - 12)
-	check(not menu.get_visible_recipes().has("Stone Furnace"), "печи нет в ручном крафте: постройки — в меню построек")
+	check(not root.get_node("Database").craftings.has("Stone Furnace"), "рецепта печи нет: постройки — в меню построек")
 	var build_menu = main.get_node("UI/BuildMenu")
 	build_menu.toggle(2)
 	check(build_menu.is_open() and build_menu.get_category_items(2).has("Stone Furnace"), "вкладка Production открыта, в ней печь")
@@ -180,9 +156,10 @@ func run() -> void:
 	var furnace = buildings.get_building(c16(Vector2i(11, 3)))
 	interact_at(Vector2i(11, 3))
 	await frames(2)
-	check(station.machine == furnace and not menu.visible, "F по печи открыл панель печи")
-	check(station.get_recipes().has("Copper Ingot") and station.get_state()[0].begins_with("Needs "), "рецепт слитка меди в печи, печь просит сырьё")
+	check(station.machine == furnace, "F по печи открыл панель печи")
+	check(station.get_recipes().has("Copper Ingot") and station.selected == "", "рецепт слитка меди в печи, способ ещё не выбран")
 	station._pick("Copper Ingot")
+	check(station.get_state()[0].begins_with("Needs "), "выбран способ — печь просит руду")
 	check(station.deposit("Coal") == 4 and furnace.fuel_count == 3 and furnace.fuel_remaining > 0.0 and furnace.input.is_empty(), "уголь из кармана лёг в топку, один сразу горит")
 	check(station.deposit("Raw Copper") == 6 and furnace.input.get("Raw Copper", 0) == 6 and inv.get_amount("Raw Copper") == 0, "вся руда легла во вход")
 	await frames(3)
@@ -198,13 +175,16 @@ func run() -> void:
 	check(furnace.output.get("Copper Ingot", 0) == 6, "печь выдала 6 слитков: %s" % str(furnace.output))
 	check(furnace.input.is_empty() and furnace.progress_recipe == "", "руда кончилась, печь встала")
 	station._pick("Tin Ingot")
-	check(furnace.auto_recipe == "Tin Ingot" and furnace.output.get("Copper Ingot", 0) == 6, "рецепт сменился на олово, медь осталась в выходе")
+	check(furnace.auto_recipe == "Copper Ingot" and furnace.output.get("Copper Ingot", 0) == 6, "пока медь в выходе, на олово не переключить")
 	station.close()
 	interact_at(Vector2i(11, 3))
 	check(station.machine == furnace and furnace.output.get("Copper Ingot", 0) == 6 and inv.get_amount("Copper Ingot") == 0, "F открыл окно печи и ничего не забрал")
-	station._take()
-	check(inv.get_amount("Copper Ingot") == 6, "слитки забраны кнопкой Take")
+	station.hovered_kind = "out"
+	station.withdraw("Copper Ingot")
+	check(inv.get_amount("Copper Ingot") == 6, "слитки забраны щелчком по ячейке выхода")
 	check(furnace.output.is_empty(), "выход печи пуст")
+	station._pick("Tin Ingot")
+	check(furnace.auto_recipe == "Tin Ingot", "выход пуст — рецепт сменился на олово")
 	station.close()
 
 	print("== 5. Ящик и цепочка деталей в пределах 8 типов")
@@ -275,16 +255,13 @@ func run() -> void:
 	await frames(1)
 	check(station.machine == crusher, "панель дробилки")
 	station._pick("Crushed Copper")
-	station.amount = 4
-	station._make()
-	check(inv.get_amount("Raw Copper") == 0 and station.get_jobs_left() == 4, "руда в дробилке: 4 дробления")
+	check(station.deposit("Raw Copper") == 4 and inv.get_amount("Raw Copper") == 0, "руда легла в дробилку")
 	interact_at(Vector2i(22, 2))
 	await frames(1)
 	check(station.machine == generator, "панель генератора")
 	check(station.get_recipes().has("Burn Wood") and station.get_recipes().has("Burn Coal"), "в генераторе топливо: дерево и уголь")
 	station._pick("Burn Wood")
-	station.amount = 10
-	station._make()
+	station.deposit("Wood", 10)
 	check(inv.get_amount("Wood") == 10, "в генератор ушло 10 дерева")
 	station.close()
 

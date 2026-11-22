@@ -7,7 +7,6 @@ var gm
 var bus
 var inv
 var buildings
-var menu
 var panel
 var failures: int = 0
 
@@ -34,7 +33,6 @@ func bind() -> void:
 	bus = root.get_node("EventBus")
 	inv = gm.player.inventory
 	buildings = gm.buildings
-	menu = gm.crafting_menu
 	panel = gm.storage_panel
 
 func frames(n: int) -> void:
@@ -89,12 +87,9 @@ func run() -> void:
 
 	print("== Крафт берёт только из кармана")
 	await move_player(Vector2i(8, 12))
-	menu.open(null)
-	await frames(2)
-	menu._select_recipe("Iron Gear")
-	check(menu.craft_hint.text == "Not enough resources" and menu.craft_button.disabled, "у терминала шестерню не скрафтить: железо только в сети")
-	menu.close()
-	check(not "network" in menu.logic, "у логики крафта нет сети")
+	var logic = load("res://UI/Crafting/crafting_logic.gd").new()
+	check(logic.get_block_reason("Iron Gear", 1) == "Not enough resources", "у терминала шестерню не скрафтить: железо только в сети")
+	check(not "network" in logic, "у логики крафта нет сети")
 
 	print("== Без Link")
 	await move_player(Vector2i(40, 10))

@@ -129,14 +129,18 @@ func run() -> void:
 	dead_belt.insert_item("Raw Copper", 1)
 	await wait_game(1.5)
 	check(dead_belt.items.size() == 1 and stone.input.is_empty() and stone.auto_recipe == "" and dead_belt.edges == 0, "лента в печь стоит с рудой: печь с лент не берёт")
-	# Сначала уголь: он подходит ко всем плавкам, поэтому рука ждёт, пока руда не выберет рецепт
+	# Сначала уголь: рука кладёт его в топку, но без руды печь не горит
 	await feed(coal_belt, "Coal", 3)
 	await wait_game(1.5)
-	check(stone.auto_recipe == "" and coal_belt.items.size() > 0, "уголь без руды ждёт на ленте")
+	check(stone.auto_recipe == "" and stone.input.is_empty() and is_equal_approx(stone.fuel_remaining, db.items["Coal"]["Fuel_Time"]), "уголь без руды лёг в топку и не горит")
 	await feed(ore_belt, "Raw Copper", 6)
-	await wait_game(24.0)
+	# Ждём шесть слитков в ящике: шесть плавок по времени рецепта, с большим запасом на ленты и нагрузку
+	var waited: float = 0.0
+	while stone_crate.get_items().get("Copper Ingot", 0) < 6 and waited < 3.0 * 6.0 * db.craftings["Copper Ingot"]["Time"]:
+		await wait_game(1.0)
+		waited += 1.0
 	print("  печь: ", stone.get_status_text().replace("\n", " | "))
-	check(stone.auto_recipe == "Copper Ingot", "руда выбрала рецепт с двумя ингредиентами: %s" % stone.auto_recipe)
+	check(stone.input.is_empty() and stone.auto_recipe == "Copper Ingot", "руда переплавлена, рецепт меди остался выбранным: %s" % stone.auto_recipe)
 	check(stone_crate.get_items().get("Copper Ingot", 0) == 6, "6 слитков в ящике: %s" % stone_crate.get_items())
 	check(passing.items.is_empty() and away_belt.items.is_empty() and away_belt.edges & 2 == 0, "ленты вдоль печи и от печи слитков не получили")
 
@@ -209,7 +213,7 @@ func run() -> void:
 	var loaded_third = b.get_building(Vector2i(43, 37))
 	check(loaded_third != null and "items" in loaded_third and loaded_third.direction == Vector2i.LEFT and loaded_third.items.size() == 1, "повёрнутая лента, её направление и уголь на ней сохранились")
 	check(b.get_building(Vector2i(42, 36)).direction == Vector2i.RIGHT, "первая лента и её направление сохранились")
-	check(b.get_building(Vector2i(37, 33)).auto_recipe == "Copper Ingot", "рецепт печи сохранился, печь занимает 2x2")
+	check(b.get_building(Vector2i(37, 33)) == b.get_building(Vector2i(36, 32)) and b.get_building(Vector2i(37, 33)).auto_recipe == "Copper Ingot", "рецепт печи сохранился, печь занимает 2x2")
 	check(b.get_building(Vector2i(27, 30)).mirrored and b.get_building(Vector2i(27, 30)).sprite.flip_h, "отражённый бур сохранился отражённым")
 	var coal_before: int = gm.player.inventory.get_amount("Coal")
 	b.dismantle(Vector2i(43, 37))

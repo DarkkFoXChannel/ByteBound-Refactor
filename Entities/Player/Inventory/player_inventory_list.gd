@@ -3,9 +3,6 @@ extends Node
 @export var max_item_types: int = 8
 @export var default_stacksize: int = 100
 
-var is_types_full: bool
-var is_amount_full: bool
-
 # Отдельные ячейки задают раскладку; сводный словарь оставлен для систем игры и старых сохранений.
 var inventory_slots: Array[Dictionary] = []
 var inventory_list: Dictionary[String, int] = {}
@@ -17,7 +14,6 @@ func _ready() -> void:
 	_ensure_slot_count()
 	EventBus.add_item_to_inventory.connect(_on_add_item_to_inventory)
 	EventBus.remove_item_from_inventory.connect(_on_remove_item_from_inventory)
-	EventBus.request_limits_labels_info.connect(_on_request_limits_labels_info)
 
 func _on_add_item_to_inventory(item: String, amount: int) -> void:
 	item = GameManager.disks.normalize(item)
@@ -29,11 +25,6 @@ func _on_add_item_to_inventory(item: String, amount: int) -> void:
 		return
 	discovered_items[item] = true
 	_add_to_slots(item, added)
-	if inventory_list[item] == added:
-		EventBus.add_item_to_new_slot.emit(item, added)
-	else:
-		EventBus.add_item_to_existing_slot.emit(item, added)
-	_check_limit_reaching()
 	EventBus.inventory_changed.emit()
 
 func _on_remove_item_from_inventory(item: String, amount: int) -> void:
@@ -45,19 +36,8 @@ func _on_remove_item_from_inventory(item: String, amount: int) -> void:
 		if preferred < inventory_slots.size() and inventory_slots[preferred]["Item"] == item:
 			take_from_slot(preferred, amount)
 			return
-	var removed: int = _remove_from_slots(item, amount)
-	EventBus.remove_item_from_existing_slot.emit(item, removed)
-	_check_limit_reaching()
+	_remove_from_slots(item, amount)
 	EventBus.inventory_changed.emit()
-
-func _check_limit_reaching() -> void:
-	var occupied: int = get_occupied_slots().size()
-	is_types_full = occupied >= max_item_types
-	is_amount_full = occupied >= max_item_types
-	EventBus.update_limits_data_label.emit(get_total_amount(), occupied, default_stacksize, max_item_types)
-
-func _on_request_limits_labels_info() -> void:
-	_check_limit_reaching()
 
 func get_amount(item: String) -> int:
 	return inventory_list.get(item, 0)
@@ -115,7 +95,6 @@ func load_slot_save_data(saved_slots: Array) -> Dictionary:
 		if amount > accepted:
 			overflow[item] = overflow.get(item, 0) + amount - accepted
 	_rebuild_inventory_list()
-	_check_limit_reaching()
 	EventBus.inventory_changed.emit()
 	return overflow
 
@@ -130,7 +109,6 @@ func swap_slots(first: int, second: int) -> bool:
 	inventory_slots[first] = second_slot
 	inventory_slots[second] = first_slot
 	_rebuild_inventory_list()
-	_check_limit_reaching()
 	EventBus.inventory_changed.emit()
 	return true
 
@@ -146,8 +124,6 @@ func take_from_slot(index: int, amount: int) -> int:
 	if slot["Amount"] <= 0:
 		inventory_slots[index] = _empty_slot()
 	_rebuild_inventory_list()
-	EventBus.remove_item_from_existing_slot.emit(slot["Item"], removed)
-	_check_limit_reaching()
 	EventBus.inventory_changed.emit()
 	return removed
 

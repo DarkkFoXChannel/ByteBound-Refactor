@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 	_build_pin()
 
 func open(start_item: String = "") -> void:
-	for panel_name in ["crafting_menu", "storage_panel", "beacon_panel", "list_panel", "network_panel", "robot_arm_panel", "disk_workbench_panel", "station_window", "network_io_panel"]:
+	for panel_name in ["storage_panel", "beacon_panel", "network_panel", "robot_arm_panel", "disk_workbench_panel", "station_window", "network_io_panel"]:
 		var panel: Variant = GameManager.get(panel_name)
 		if panel and panel.has_method("close"):
 			panel.close()
@@ -140,7 +140,7 @@ func _get_section_index(of_item: String) -> int:
 func _get_section_items(index: int) -> Array[String]:
 	var result: Array[String] = []
 	for candidate in Database.items:
-		if candidate.contains("#") or _get_section_index(candidate) != index:
+		if candidate.contains("#") or _get_section_index(candidate) != index or not Database.is_item_open(candidate):
 			continue
 		if only_craftable and not _can_make(candidate):
 			continue
@@ -222,7 +222,7 @@ func _get_list_groups() -> Array:
 		return groups
 	var named: Array[String] = []
 	for candidate in Database.items:
-		if not candidate.contains("#") and candidate.to_lower().contains(query) and (not only_craftable or _can_make(candidate)):
+		if not candidate.contains("#") and Database.is_item_open(candidate) and candidate.to_lower().contains(query) and (not only_craftable or _can_make(candidate)):
 			named.append(candidate)
 	# Внутри раздела — точное совпадение первым, дальше по порядку Database: сырьё раньше слитков и деталей
 	var order: Array = Database.items.keys()

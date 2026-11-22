@@ -7,3 +7,5 @@
 
 # Логи тестов (tests/run.sh)
 tests/logs/
+# Запрос запускатора тестов (tests/claude_runner.sh)
+tests/run_request.txt

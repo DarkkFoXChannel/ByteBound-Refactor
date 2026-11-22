@@ -107,11 +107,12 @@ func run() -> void:
 	await wheel(true, world_spot)
 	check(camera.zoom_level == 1, "в режиме стройки колесо тоже зумит")
 	buildings.set_build_item("")
-	gm.crafting_menu.open(null)
+	var book = main.get_node("UI/RecipeBook")
+	book.open()
 	await frames(2)
-	await wheel(true, gm.crafting_menu.get_global_rect().get_center())
-	check(camera.zoom_level == 1, "колесо над меню крафта не зумит")
-	gm.crafting_menu.close()
+	await wheel(true, book.list_panel.get_global_rect().get_center())
+	check(camera.zoom_level == 1, "колесо над книгой рецептов не зумит")
+	book.close()
 	camera.zoom_level = 3
 
 	print("== Маяки")

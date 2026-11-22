@@ -68,7 +68,7 @@ func run() -> void:
 	hud._refresh()
 	check(hud.is_panel_open() and hud._panel.visible, "наведение на кнопку раскрывает панель")
 	check(has_text("Задания"), "в панели заголовок «Задания»")
-	check(has_text("Добудь 10 дерева"), "активное задание названо")
+	check(has_text("Собери древесину") and has_text("Собери камень"), "активные задания названы: дерево и камень")
 	check(has_text("Wood") and has_text("0 / 10"), "требование и прогресс: 0 из 10")
 	check(not has_text("0 / 5"), "числа всех целей игроку не показываются")
 
@@ -81,20 +81,20 @@ func run() -> void:
 	check(has_text("14 / 10"), "излишек виден: 14 из 10")
 	tutorial._check_goals()
 	hud._refresh()
-	check(has_text("Добудь 10 дерева") and has_text("награда"), "условия выполнены — задание ждёт награды")
-	check(not has_text("Добудь 16 камня"), "следующее задание не открылось до награды")
-	check(hud._toast.visible and hud._toast_title.text == "Условия выполнены: Добудь 10 дерева", "готовность показана плашкой у кнопки")
+	check(has_text("Собери древесину") and has_text("награда"), "условия выполнены — задание ждёт награды")
+	check(not has_text("Построй верстак"), "следующее задание не открылось до награды")
+	check(hud._toast.visible and hud._toast_title.text == "Условия выполнены: Собери древесину", "готовность показана плашкой у кнопки")
 
 	print("== Награда")
 	check(hud._button_icon.modulate.is_equal_approx(Color("ff9a3c")), "кнопка горит оранжевым, пока награда не получена")
 	check(has_text("Есть неполученные награды"), "внизу панели строка о наградах")
 	tutorial.claim_reward("FirstWood")
 	hud._refresh()
-	check(has_text("Добудь 16 камня") and has_text("Stone"), "после награды — следующее задание")
-	check(not has_text("Добудь 10 дерева"), "завершённое задание ушло из активных")
+	check(has_text("Собери камень") and has_text("Stone"), "после награды остаётся задание на камень")
+	check(not has_text("Собери древесину"), "завершённое задание ушло из активных")
 	check(hud._button_icon.modulate.is_equal_approx(Color("eef1f7")), "наград нет — книга снова белая")
 	check(not has_text("Есть неполученные награды"), "строка о наградах ушла")
-	check(hud._toast.visible and hud._toast_title.text == "Задание завершено: Добудь 10 дерева", "завершение показано плашкой")
+	check(hud._toast.visible and hud._toast_title.text == "Задание завершено: Собери древесину", "завершение показано плашкой")
 
 	print("== Задержка скрытия")
 	hud._on_button_entered()
@@ -129,8 +129,9 @@ func run() -> void:
 	check(hud.visible, "вернулись — кнопка снова видна")
 
 	print("== Все задания выполнены")
-	for quest in load("res://Questbook/questbook_data.gd").first_chapter().Quests:
-		tutorial.completed[quest.Id] = true
+	for chapter in load("res://Questbook/questbook_data.gd").all_chapters():
+		for quest in chapter.Quests:
+			tutorial.completed[quest.Id] = true
 	hud._on_button_entered()
 	hud._refresh()
 	check(has_text("Все задания завершены"), "пустой список подписан")

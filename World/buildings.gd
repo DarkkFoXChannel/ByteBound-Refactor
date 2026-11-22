@@ -72,13 +72,13 @@ func _process(_delta: float) -> void:
 	hovered = null
 	hovered_object = Vector2i(-1, -1)
 	if build_item == "" and GameManager.is_mouse_over_world():
-		var cell: Vector2i = get_mouse_cell()
-		if GameManager.is_in_reach(terrain.map_to_local(cell)):
-			hovered = buildings.get(cell)
-			if hovered == null:
-				var object_cell: Vector2i = get_parent().get_object_cell_at_mouse(get_global_mouse_position())
-				if object_cell != Vector2i(-1, -1) and get_parent().is_in_hit_reach(object_cell):
-					hovered_object = object_cell
+		var mouse_cell: Vector2i = get_mouse_cell()
+		if GameManager.is_in_reach(terrain.map_to_local(mouse_cell)):
+			hovered = buildings.get(mouse_cell)
+		if hovered == null:
+			var object_cell: Vector2i = get_parent().get_object_cell_at_mouse(get_global_mouse_position())
+			if object_cell != Vector2i(-1, -1) and GameManager.is_in_reach(terrain.map_to_local(object_cell)):
+				hovered_object = object_cell
 	get_parent().set_hovered_object(hovered_object, hovered)
 	marks_layer.queue_redraw()
 	if build_item == "":

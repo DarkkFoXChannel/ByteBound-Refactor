@@ -9,7 +9,6 @@ var bus
 var b
 var db
 var inv
-var menu
 var station
 var failures: int = 0
 
@@ -20,6 +19,8 @@ func _initialize() -> void:
 	gm.settings.settings_path = "user://test_settings.cfg"
 	gm.settings.apply_on_start = false
 	main = load("res://main.tscn").instantiate()
+	# Весь контент сразу: эры проверяет progression_test
+	main.get_node("Progression").open_all = true
 	main.get_node("Game/World").use_generated_map = false
 	root.add_child(main)
 	run.call_deferred()
@@ -44,7 +45,6 @@ func run() -> void:
 	db = root.get_node("Database")
 	b = gm.buildings
 	inv = gm.player.inventory
-	menu = gm.crafting_menu
 	station = gm.station_window
 	gm.player.global_position = Vector2(36, 29) * 16.0 + Vector2(8, 8)
 	for x in range(24, 48):
@@ -69,33 +69,26 @@ func run() -> void:
 		bus.add_item_to_inventory.emit(item, 20)
 	bench.interact()
 	await frames(2)
-	check(station.machine == bench and not menu.visible, "F открыл окно верстака")
-	check(station.selected == station.get_recipes()[0] and not bench.has_input_port(), "выбран первый рецепт; руки верстак не кормят")
+	check(station.machine == bench, "F открыл окно верстака")
+	check(station.selected == "" and not bench.has_input_port(), "способ не выбран; руки верстак не кормят")
 	var recipes: Array = station.get_recipes()
-	check(recipes.has("Workbench Iron Gear") and recipes.has("Workbench Copper Wire") and recipes.has("Backpack"), "шестерня, провод и рюкзак — на верстаке: %s" % str(recipes))
+	check(recipes.has("Workbench Iron Gear") and recipes.has("Workbench Copper Wire") and recipes.has("Network Link") and not recipes.has("Backpack"), "шестерня, провод и Network Link — на верстаке, рюкзака больше нет: %s" % str(recipes))
 	check(not recipes.has("Motor") and not recipes.has("Processor"), "мотора и процессора на верстаке нет")
 
-	print("== Загрузить, подождать, забрать")
+	print("== Выбрать способ, положить, подождать, забрать")
 	station._pick("Workbench Iron Gear")
-	station.amount = 2
-	station._make()
-	check(inv.get_amount("Iron Ingot") == 16 and bench.queue.size() == 1, "в верстак ушло 4 слитка, задание в очереди")
+	check(station.deposit("Copper Ingot") == 0, "медь в способ шестерни не ложится")
+	check(station.deposit("Iron Ingot", 4) == 4 and inv.get_amount("Iron Ingot") == 16, "в верстак легло 4 слитка")
 	await wait_game(6.0)
-	check(bench.output.get("Iron Gear", 0) == 2, "верстак сделал 2 шестерни: %s" % bench.output)
-	station._take()
-	check(inv.get_amount("Iron Gear") == 2, "шестерни забраны")
+	check(bench.output.get("Iron Gear", 0) == 2, "верстак сам сделал 2 шестерни: %s" % bench.output)
+	station.hovered_kind = "out"
+	station.withdraw("Iron Gear")
+	check(inv.get_amount("Iron Gear") == 2, "шестерни забраны щелчком по ячейке")
+	check(station.selected == "Workbench Iron Gear" and bench.auto_recipe == "Workbench Iron Gear", "верстак держит выбранный рецепт")
+	station._pick("Workbench Iron Gear")
+	station._rebuild()
+	check(station.selected == "" and bench.auto_recipe == "" and station.window != null, "повторный щелчок снял выбор, панель на месте")
 
-	print("== Рюкзак из верстака надевается из кармана")
-	var types_before: int = inv.max_item_types
-	station._pick("Backpack")
-	station._make()
-	await wait_game(5.0)
-	# Без рюкзака в кармане 4 типа, все заняты: освободить место под рюкзак
-	bus.remove_item_from_inventory.emit("Copper Ingot", inv.get_amount("Copper Ingot"))
-	station._take()
-	check(inv.get_amount("Backpack") == 1 and inv.max_item_types == types_before, "рюкзак в кармане, ещё не надет: %d шт., типов %d (было %d)" % [inv.get_amount("Backpack"), inv.max_item_types, types_before])
-	main.get_node("UI/ItemTransfer").equip_from_pocket("Backpack")
-	check(inv.get_amount("Backpack") == 0 and inv.max_item_types == types_before + 4, "щелчок надел рюкзак: +4 типа")
 	station.close()
 
 	print("== Ассемблер не делает снаряжение")

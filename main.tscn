@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://cgv7dkoscc8i0"]
 
 [ext_resource type="PackedScene" uid="uid://dgox3whtwvg5y" path="res://Core/game.tscn" id="1_0xm2m"]
-[ext_resource type="PackedScene" uid="uid://dmi30xlip0wu7" path="res://UI/Crafting/crafting_menu.tscn" id="3_h2yge"]
 [ext_resource type="PackedScene" uid="uid://chu3mb8t3k8xk" path="res://UI/Inventory/inventory.tscn" id="4_1bvp3"]
 [ext_resource type="Script" uid="uid://de07vpcq4x6mq" path="res://UI/FloatingText/floating_texts.gd" id="5_texts"]
 [ext_resource type="PackedScene" path="res://UI/Tooltip/tooltip.tscn" id="6_tooltip"]
@@ -9,7 +8,6 @@
 [ext_resource type="PackedScene" path="res://UI/PauseMenu/pause_menu.tscn" id="10_pause"]
 [ext_resource type="Script" uid="uid://qlpu3hp1x5qr" path="res://UI/Markers/markers_overlay.gd" id="11_markers"]
 [ext_resource type="PackedScene" path="res://UI/Beacon/beacon_panel.tscn" id="12_beacon"]
-[ext_resource type="PackedScene" path="res://UI/ListPanel/list_panel.tscn" id="13_list"]
 [ext_resource type="PackedScene" path="res://UI/NetworkPanel/network_panel.tscn" id="14_network"]
 [ext_resource type="PackedScene" path="res://UI/DiskWorkbench/disk_workbench_panel.tscn" id="15_workbench"]
 [ext_resource type="PackedScene" path="res://UI/RobotArm/robot_arm_panel.tscn" id="16_arm"]
@@ -25,6 +23,7 @@
 [ext_resource type="Script" uid="uid://cpn7bqkxbnnjw" path="res://Tutorial/tutorial.gd" id="26_tutorial"]
 [ext_resource type="PackedScene" path="res://UI/QuestHud/quest_hud.tscn" id="27_quest"]
 [ext_resource type="Script" uid="uid://dt566j6f1xhms" path="res://UI/Questbook/questbook.gd" id="28_questbook"]
+[ext_resource type="Script" path="res://Progression/progression.gd" id="29_progression"]
 
 [node name="Main" type="Node2D" unique_id=1201469331]
 y_sort_enabled = true
@@ -156,15 +155,11 @@ script = ExtResource("22_io")
 
 [node name="BeaconPanel" parent="UI" unique_id=1448216480 instance=ExtResource("12_beacon")]
 
-[node name="ListPanel" parent="UI" unique_id=1338130197 instance=ExtResource("13_list")]
-
 [node name="NetworkPanel" parent="UI" unique_id=582877600 instance=ExtResource("14_network")]
 
 [node name="DiskWorkbenchPanel" parent="UI" unique_id=1214159344 instance=ExtResource("15_workbench")]
 
 [node name="RobotArmPanel" parent="UI" unique_id=1599031803 instance=ExtResource("16_arm")]
-
-[node name="CraftingMenu" parent="UI" unique_id=157641948 instance=ExtResource("3_h2yge")]
 
 [node name="Tooltip" parent="UI" unique_id=2087122307 instance=ExtResource("6_tooltip")]
 
@@ -178,5 +173,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("25_menu")
+
+[node name="Progression" type="Node" parent="." unique_id=1730245581]
+script = ExtResource("29_progression")
 
 [connection signal="questbook_requested" from="UI/QuestHud" to="UI/Questbook" method="toggle"]

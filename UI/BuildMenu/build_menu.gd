@@ -6,7 +6,8 @@ extends Control
 # «есть / нужно» — в подсказке, на что не хватает материалов — иконка бледнее. Щелчок по иконке включает
 # стройку (цена списывается при установке: buildings.gd can_pay / _pay), трей остаётся открытым, выбранная
 # постройка обведена уголками. Esc сначала отменяет стройку, потом закрывает трей. Связь с остальным —
-# EventBus и Database
+# EventBus и Database. Вкладки и постройки закрытых эр не видны (Database.is_item_open), цифры идут
+# по видимым вкладкам; открылась эра — меню перестраивается
 
 const TAB_SIZE: Vector2 = Vector2(110, 30)
 const TAB_PADDING: float = 10.0
@@ -34,7 +35,7 @@ var hovered: String = ""
 # Иконки открытой вкладки: постройка -> {Tile, Icon, Corners}
 var cards: Dictionary = {}
 # Вид кнопок вкладок для наведения и нажатия: панель, стиль, цвет, слой содержимого, грани
-var tab_looks: Array[Dictionary] = []
+var tab_looks: Dictionary[int, Dictionary] = {}
 var refresh_timer: float = 0.0
 
 func _ready() -> void:
@@ -43,6 +44,7 @@ func _ready() -> void:
 	resized.connect(_rebuild)
 	EventBus.map_view_changed.connect(func(is_map: bool) -> void: visible = not is_map)
 	EventBus.build_mode_changed.connect(func(_item: String) -> void: _update_selection())
+	EventBus.stage_opened.connect(func(_stage: String) -> void: _rebuild())
 	_rebuild()
 
 func _process(delta: float) -> void:
@@ -68,11 +70,13 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if GameManager.is_typing():
 		return
-	for index in mini(Database.build_categories.size(), 9):
-		if not event.is_action_pressed("build_tab_%d" % (index + 1)):
+	var shown: Array[int] = get_visible_categories()
+	for place in mini(shown.size(), 9):
+		if not event.is_action_pressed("build_tab_%d" % (place + 1)):
 			continue
+		var index: int = shown[place]
 		toggle(index)
-		if index < tab_looks.size():
+		if tab_looks.has(index):
 			UiJuice.press(tab_looks[index]["Tab"])
 		get_viewport().set_input_as_handled()
 		return
@@ -96,8 +100,16 @@ func get_category_items(index: int) -> Array[String]:
 	var result: Array[String] = []
 	var category: String = Database.build_categories[index][0]
 	for item in Database.items:
-		if Database.items[item].get("Category", "") == category:
+		if Database.items[item].get("Category", "") == category and Database.is_item_open(item):
 			result.append(item)
+	return result
+
+# Вкладки, в которых есть хоть одна открытая постройка: индексы Database.build_categories по порядку
+func get_visible_categories() -> Array[int]:
+	var result: Array[int] = []
+	for index in Database.build_categories.size():
+		if not get_category_items(index).is_empty():
+			result.append(index)
 	return result
 
 func can_afford(item: String) -> bool:
@@ -123,19 +135,23 @@ func _rebuild() -> void:
 	tabs_layer = Control.new()
 	tabs_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tabs_layer)
-	var count: int = Database.build_categories.size()
+	var shown: Array[int] = get_visible_categories()
+	if active != -1 and not shown.has(active):
+		active = -1
+	var count: int = shown.size()
 	# Ширина вкладки — по самому длинному названию, с отступами по краям
 	var text_width: float = 0.0
-	for category in Database.build_categories:
-		text_width = maxf(text_width, _text_width(category[0]))
+	for index in shown:
+		text_width = maxf(text_width, _text_width(Database.build_categories[index][0]))
 	var tab_width: float = maxf(TAB_SIZE.x, TAB_PADDING * 2.0 + TAB_ICON + TAB_ICON_GAP + text_width)
 	var bar_width: float = count * (tab_width + GAP) - GAP
 	var left: float = roundf((size.x - bar_width) / 2.0)
 	var top: float = size.y - TAB_SIZE.y - 10.0
-	for index in count:
-		_make_tab(Rect2(left + index * (tab_width + GAP), top, tab_width, TAB_SIZE.y), index)
+	for place in count:
+		_make_tab(Rect2(left + place * (tab_width + GAP), top, tab_width, TAB_SIZE.y), shown[place], place)
 	if active != -1:
-		_build_tray(Rect2(left + active * (tab_width + GAP), top, tab_width, TAB_SIZE.y))
+		var at: int = shown.find(active)
+		_build_tray(Rect2(left + at * (tab_width + GAP), top, tab_width, TAB_SIZE.y), at == 0, at == count - 1)
 
 func _text_width(text: String) -> float:
 	var settings: LabelSettings = load("res://UI/Theme/text.tres")
@@ -144,7 +160,8 @@ func _text_width(text: String) -> float:
 # Кнопка вкладки — отдельная парящая плашка: полупрозрачная, со скруглением и тонкой рамкой, иконка
 # с названием по центру, цифра — на верхней кромке слева. Под курсором плавно светлеет; при нажатии
 # содержимое опускается на пиксель, вкладка переключается при отпускании. Открытая — с оранжевой рамкой
-func _make_tab(rect: Rect2, index: int) -> void:
+# index — вкладка в Database.build_categories, place — её место среди видимых (цифра на вкладке)
+func _make_tab(rect: Rect2, index: int, place: int) -> void:
 	var is_active: bool = index == active
 	var bg: Color = UiStyle.NAVY_2 if is_active else UiStyle.NAVY_1
 	var tab: Panel = Panel.new()
@@ -174,17 +191,17 @@ func _make_tab(rect: Rect2, index: int) -> void:
 	var label: Label = UiStyle.make_label(face, text, Vector2(group_left + icon_size + TAB_ICON_GAP, roundf(middle - TAB_ICON / 2.0)), color)
 	label.size = Vector2(_text_width(text), TAB_ICON)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if index < 9:
+	if place < 9:
 		var key: Panel = Panel.new()
 		key.position = Vector2(6, -8)
 		key.size = Vector2(14, 12)
 		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		key.add_theme_stylebox_override("panel", UiStyle.floating_style(UiStyle.ORANGE.darkened(0.4) if is_active else UiStyle.NAVY_2, 1.0))
 		tab.add_child(key)
-		var key_label: Label = UiStyle.make_label(key, str(index + 1), Vector2(0, -3), UiStyle.WHITE if is_active else UiStyle.LIGHT)
+		var key_label: Label = UiStyle.make_label(key, str(place + 1), Vector2(0, -3), UiStyle.WHITE if is_active else UiStyle.LIGHT)
 		key_label.size = Vector2(14, 16)
 		key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tab_looks.append({Tab = tab, Style = style, Bg = Color(bg, TAB_ALPHA), Face = face, Pressed = false, Hovered = false})
+	tab_looks[index] = {Tab = tab, Style = style, Bg = Color(bg, TAB_ALPHA), Face = face, Pressed = false, Hovered = false}
 	tab.gui_input.connect(_on_tab_input.bind(index))
 	tab.mouse_entered.connect(_update_tab_look.bind(index))
 	tab.mouse_exited.connect(_update_tab_look.bind(index))
@@ -204,14 +221,14 @@ func _update_tab_look(index: int) -> void:
 
 # Трей над своей вкладкой, иконки построек в одну строку. У первой вкладки прижат к её левому краю,
 # у последней — к правому, у остальных — по центру; за экран не вылезает
-func _build_tray(tab_rect: Rect2) -> void:
+func _build_tray(tab_rect: Rect2, is_first: bool, is_last: bool) -> void:
 	var items: Array[String] = get_category_items(active)
 	var width: float = maxf(items.size(), 1) * (TILE + TILE_GAP) - TILE_GAP + TRAY_PAD * 2.0
 	var height: float = TILE + TRAY_PAD * 2.0
 	var x: float = tab_rect.get_center().x - width / 2.0
-	if active == 0:
+	if is_first:
 		x = tab_rect.position.x
-	elif active == Database.build_categories.size() - 1:
+	elif is_last:
 		x = tab_rect.end.x - width
 	tray = Panel.new()
 	tray.position = Vector2(roundf(clampf(x, 4.0, size.x - width - 4.0)), tab_rect.position.y - height - 8.0)

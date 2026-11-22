@@ -60,9 +60,7 @@ func _process(_delta: float) -> void:
 func open(new_beacon: Beacon) -> void:
 	beacon = new_beacon
 	visible = true
-	GameManager.crafting_menu.close()
 	GameManager.storage_panel.close()
-	GameManager.list_panel.close()
 	GameManager.network_panel.close()
 	GameManager.robot_arm_panel.close()
 	GameManager.disk_workbench_panel.close()

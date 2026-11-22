@@ -38,7 +38,7 @@ func run() -> void:
 	print("== Активная цель")
 	tutorial.load_save_data({})
 	var active: Array = tutorial.get_active_goals()
-	check(active.size() == 1 and active[0].Id == "FirstWood", "сначала активна добыча дерева")
+	check(active.size() == 2 and active[0].Id == "FirstWood" and active[1].Id == "FirstStone", "сначала активны дерево и камень")
 	var requirements: Array = tutorial.get_goal_requirements(active[0])
 	check(requirements.size() == 1, "у цели одно требование")
 	check(requirements[0].Label == "Wood" and requirements[0].Amount == 10, "требование: 10 дерева")
@@ -56,7 +56,7 @@ func run() -> void:
 	check(tutorial.is_quest_ready("FirstWood"), "условия выполнены — ждёт награды")
 	check(tutorial.get_quest_state(tutorial.get_current_goal()) == "ready", "для книги состояние ready")
 	var chapter: Dictionary = load("res://Questbook/questbook_data.gd").first_chapter()
-	check(tutorial.get_quest_state(chapter.Quests[1]) == "locked", "следующее закрыто, пока награда не получена")
+	check(tutorial.get_quest_state(tutorial.find_quest("BuildWorkbench")) == "locked", "верстак закрыт, пока награды за дерево и камень не получены")
 	check(tutorial.get_chapter_progress(chapter).Done == 0, "в главе пока ноль завершённых")
 
 	print("== Награда")
@@ -73,7 +73,7 @@ func run() -> void:
 	check(not tutorial.is_quest_unlocked({"Requires": ["BuildWorkbench"]}), "задание за невыполненным остаётся закрытым")
 
 	print("== Завершение")
-	tutorial.load_save_data({Completed = ["FirstWood", "FirstStone", "BuildWorkbench", "BuildFurnace"]})
+	tutorial.load_save_data({Completed = ["FirstWood", "FirstStone", "BuildWorkbench", "FirstOre", "FirstCoal", "BuildFurnace", "OptionalStorage"]})
 	check(tutorial.get_current_goal().Id == "FirstIngot", "остался первый слиток")
 	bus.add_item_to_inventory.emit("Copper Ingot", 1)
 	tutorial._check_goals()
@@ -92,8 +92,8 @@ func run() -> void:
 	check(tutorial.completed.has("FirstWood"), "выполненная цель переживает сохранение")
 	check(tutorial.awaiting_reward.has("FirstStone"), "задание, ждущее награды, переживает сохранение")
 	check(int(tutorial.counters.get("Workbench", 0)) == 2, "счётчик крафта переживает сохранение")
-	tutorial.load_save_data({Ready = ["FirstStone"]})
-	check(not tutorial.claim_reward("FirstStone"), "награда задания за незавершённым не выдаётся")
+	tutorial.load_save_data({Ready = ["BuildWorkbench"]})
+	check(not tutorial.claim_reward("BuildWorkbench"), "награда задания за незавершённым не выдаётся")
 
 	print("FAILURES: ", failures)
 	quit(failures)

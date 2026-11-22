@@ -1,8 +1,11 @@
 extends SceneTree
 
-# Панель машины (UI/StationWindow): справа и не шире четверти экрана; Craft N (сырьё из входа, потом из кармана),
-# Max, ячейки входа (ЛКМ доложить, ПКМ забрать) и выхода (ЛКМ забрать), Take all, Stop (сырьё во вход), Loop и пауза,
-# рецепт меняется всегда; верстак — без Loop; потолок выхода; значки над машинами; мир не темнеет; окна закрывают друг друга
+# Окно машины (UI/StationWindow), макет B3: справа; слева продукты, справа способы и производство.
+# Способ выбирается щелчком и остаётся, повторный щелчок снимает выбор; вход берёт только сырьё
+# выбранного рецепта; сменить рецепт мешают чужое сырьё и другой продукт в выходе; новая машина
+# выбирает рецепт по первому сырью; кнопок заказа, Loop, Stop и Take all нет; ингредиенты строками,
+# время в постоянной колонке; перенос мышью между карманом и ячейками; генератор, ассемблер, верстак;
+# мир не темнеет; окна закрывают друг друга
 var main: Node
 var gm
 var bus
@@ -45,11 +48,21 @@ func open(machine) -> void:
 	bus.station_opened.emit(machine)
 	await frames(2)
 
-func wheel_down() -> InputEventMouseButton:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	event.pressed = true
-	return event
+func button_texts() -> Array:
+	var texts: Array = []
+	for node in station.window.find_children("*", "Button", true, false):
+		texts.append(node.text)
+	return texts
+
+func has_cell(kind: String, item: String, available: bool) -> bool:
+	return station.transfer_cells.any(func(cell: Dictionary) -> bool: return cell["Kind"] == kind and cell["Item"] == item and cell["Available"] == available)
+
+# Где в окне значок часов (колонка времени способа)
+func clock_x() -> float:
+	for node in station.window.find_children("*", "TextureRect", true, false):
+		if node.texture == station.icons["clock"]:
+			return node.global_position.x
+	return -1.0
 
 func run() -> void:
 	await frames(5)
@@ -65,59 +78,59 @@ func run() -> void:
 			gm.world.gather_layer.erase_cell(Vector2i(x, y))
 	clear_inventory()
 
-	print("== Печь: панель, список рецептов, пустое состояние")
+	print("== Печь: окно, продукты, ничего не выбрано")
 	var furnace = put("Stone Furnace", Vector2i(34, 26))
 	await open(furnace)
-	check(station.is_open() and station.machine == furnace and station.window != null, "F по печи открыл панель")
+	check(station.is_open() and station.machine == furnace and station.window != null, "F по печи открыл окно")
 	await frames(15)
 	var rect: Rect2 = station.window.get_rect()
-	check(rect.end.x <= station.size.x and rect.end.x >= station.size.x - 20.0 and rect.size.x <= station.size.x * 0.31, "панель справа, около трети экрана: %s" % rect)
-	check(station.get_recipes().size() >= 5 and station.get_recipes()[0] == "Copper Ingot", "список рецептов начинается с меди: %s" % [station.get_recipes()])
-	check(station.selected == "Copper Ingot" and furnace.auto_recipe == "Copper Ingot", "рецепт выбран и печь его держит")
-	check(station.get_state()[0].begins_with("Needs "), "пустая печь просит сырьё: %s" % station.get_state()[0])
-	var empty_cells: Array = station.transfer_cells
-	check(empty_cells.any(func(cell: Dictionary) -> bool: return cell["Item"] == "Raw Copper" and cell["Kind"] == "in" and not cell["Available"]), "пустой вход — силуэт руды выбранного рецепта")
-	check(empty_cells.any(func(cell: Dictionary) -> bool: return cell["Item"] == "" and cell["Kind"] == "fuel"), "пустое топливо — силуэт огня")
-	var panel_buttons: Array = []
-	for node in station.window.find_children("*", "Button", true, false):
-		panel_buttons.append(node.text)
-	check(not panel_buttons.has("Loop") and not panel_buttons.has("Stop") and not panel_buttons.has("Craft"), "в панели печи нет Loop, Stop и кнопки количества: %s" % [panel_buttons])
+	check(rect.end.x <= station.size.x and rect.end.x >= station.size.x - 20.0 and rect.size.x <= station.size.x * 0.42, "окно справа, не шире 0.42 экрана: %s" % rect)
+	check(station.get_products().size() >= 5 and station.get_products()[0] == "Copper Ingot", "продукты начинаются с меди: %s" % [station.get_products()])
+	check(station.selected == "" and furnace.auto_recipe == "" and station.viewed_product == "Copper Ingot", "новая печь: способ не выбран, видны способы меди")
+	check(station.get_methods("Copper Ingot").size() >= 2, "у меди два способа — из руды и из пыли: %s" % [station.get_methods("Copper Ingot")])
+	check(has_cell("fuel", "", false), "пустая топка — силуэт огня")
+	var texts: Array = button_texts()
+	check(not texts.has("Loop") and not texts.has("Stop") and not texts.has("Craft") and not texts.has("Take all") and not texts.has("Max"), "нет Loop, Stop, Craft, Max и Take all: %s" % [texts])
 	station._pick("Copper Ingot")
-	print("== Топливо отдельно от сырья, плавка идёт сама")
+	station._rebuild()
+	check(station.selected == "Copper Ingot" and furnace.auto_recipe == "Copper Ingot", "щелчок по способу выбрал рецепт, печь его держит")
+	check(station.get_state()[0].begins_with("Needs "), "печь просит сырьё: %s" % station.get_state()[0])
+	check(has_cell("in", "Raw Copper", false), "пустой вход — силуэт руды выбранного способа")
+
+	print("== Топливо отдельно от сырья, вход — только сырьё способа")
 	bus.add_item_to_inventory.emit("Raw Copper", 10)
+	bus.add_item_to_inventory.emit("Raw Iron", 3)
 	bus.add_item_to_inventory.emit("Coal", 5)
-	check(station.deposit("Coal") == 5 and furnace.fuel_item == "Coal" and furnace.fuel_count == 4 and furnace.fuel_remaining > 0.0 and furnace.input.is_empty(), "уголь из кармана — в топку, один сразу горит: %s" % [furnace.input])
+	check(station.deposit("Coal") == 5 and furnace.fuel_item == "Coal" and furnace.fuel_count == 4 and furnace.fuel_remaining > 0.0 and furnace.input.is_empty(), "уголь из кармана — в топку, один сразу горит")
 	station.hovered_kind = "fuel"
 	check(station.withdraw("Coal", 1) == 1 and furnace.fuel_count == 3, "запас угля в топке можно забрать обратно")
 	furnace.put_fuel("Coal", 1)
-	check(station.deposit("Raw Copper") == 10 and furnace.input.get("Raw Copper", 0) == 10 and inv.get_amount("Raw Copper") == 0, "руда из кармана — во вход")
+	check(station.deposit("Raw Iron") == 0 and inv.get_amount("Raw Iron") == 3, "железная руда в медный способ не ложится")
+	check(station.deposit("Raw Copper") == 10 and furnace.input.get("Raw Copper", 0) == 10 and inv.get_amount("Raw Copper") == 0, "медная руда из кармана — во вход")
 	await frames(10)
 	check(furnace.is_working and furnace.progress_recipe == "Copper Ingot" and station.get_state()[0] == "Smelting", "с рудой и углём печь плавит: %s" % station.get_state()[0])
 	var badge: Dictionary = furnace.get_badge()
 	check(badge.get("Item") == "Copper Ingot" and badge.get("State") == "working", "значок над печью: медный слиток, работает: %s" % badge)
 
-	print("== Панель перестраивается только при изменениях")
+	print("== Окно перестраивается только при изменениях")
+	station.refresh()
 	var window_before = station.window
 	station.refresh()
 	station.refresh()
-	check(station.window == window_before, "ничего не поменялось — панель та же")
+	check(station.window == window_before, "ничего не поменялось — окно то же")
 	furnace.output["Copper Ingot"] = 4
 	station.refresh()
-	check(station.window != window_before, "в выходе появились слитки — панель обновилась")
+	check(station.window != window_before, "в выходе появились слитки — окно обновилось")
 
 	print("== Выход: ячейки и перенос мышью")
 	var transfer = main.get_node("UI/ItemTransfer")
 	furnace.output["Tin Ingot"] = 2
 	station._rebuild()
-	var buttons: Array = []
-	for node in station.window.find_children("*", "Button", true, false):
-		buttons.append(node.text)
-	check(buttons.has("Take all"), "в выходе два предмета — есть Take all: %s" % [buttons])
-	check(transfer._get_window() == station, "панель машины — окно для переноса мышью")
+	check(has_cell("out", "Copper Ingot", true) and has_cell("out", "Tin Ingot", true), "в выходе ячейки меди и чужого олова")
+	check(transfer._get_window() == station, "окно машины — окно для переноса мышью")
 	station.hovered_kind = "out"
 	check(station.withdraw("Tin Ingot") == 2 and not furnace.output.has("Tin Ingot") and furnace.output.get("Copper Ingot", 0) == 4 and inv.get_amount("Tin Ingot") == 2, "щелчок по ячейке выхода забрал только олово")
-	station._take()
-	check(furnace.output.is_empty() and inv.get_amount("Copper Ingot") == 4, "Take all забрал слитки")
+	check(station.withdraw("Copper Ingot") == 4 and furnace.output.is_empty() and inv.get_amount("Copper Ingot") == 4, "щелчок по меди забрал слитки")
 
 	print("== Печь без руды не плавит")
 	furnace.input.clear()
@@ -128,7 +141,7 @@ func run() -> void:
 	Engine.time_scale = 1.0
 	check(furnace.output.is_empty() and not furnace.is_working, "вход пуст — печь стоит")
 
-	print("== Один уголь дожигает плавку до конца")
+	print("== Один уголь дожигает две плавки")
 	furnace.output.clear()
 	furnace.input.clear()
 	furnace.fuel_item = ""
@@ -139,25 +152,41 @@ func run() -> void:
 	furnace.progress_recipe = ""
 	furnace.put_fuel("Coal", 1)
 	station._rebuild()
-	check(station.transfer_cells.any(func(cell: Dictionary) -> bool: return cell["Item"] == "" and cell["Kind"] == "fuel"), "горящий уголь не остаётся иконкой в топке")
+	check(has_cell("fuel", "", false), "горящий уголь не остаётся иконкой в топке")
 	furnace.input["Raw Copper"] = 2
 	Engine.time_scale = 8.0
 	await create_timer(21.0).timeout
 	Engine.time_scale = 1.0
 	check(furnace.output.get("Copper Ingot", 0) == 2 and furnace.input.is_empty(), "20 секунд одного угля хватает ровно на две плавки по 10: %s" % [furnace.output])
 
-	print("== Рецепт меняется всегда")
+	print("== Сменить способ мешают чужое сырьё и другой продукт")
 	furnace.output["Copper Ingot"] = 4
 	furnace.input["Raw Copper"] = 2
-	station._pick("Iron Ingot")
+	station._view("Iron Ingot")
 	station._rebuild()
-	check(furnace.auto_recipe == "Iron Ingot" and station.selected == "Iron Ingot" and furnace.output.get("Copper Ingot", 0) == 4, "рецепт сменился, готовая медь осталась в выходе")
-	check(station.get_input_items() == ["Raw Iron", "Raw Copper"], "ячейки входа: сырьё рецепта, потом остаток меди: %s" % [station.get_input_items()])
-	check(station.transfer_cells.any(func(cell: Dictionary) -> bool: return cell["Item"] == "Raw Copper" and cell["Kind"] == "in" and cell["Available"]), "остаток чужого сырья видно и можно забрать")
+	check(station.selected == "Copper Ingot" and station.viewed_product == "Iron Ingot" and furnace.auto_recipe == "Copper Ingot", "щелчок по продукту только показывает его способы")
+	station._press(station._pick.bind("Iron Ingot"), "method:Iron Ingot")
+	check(station.selected == "Copper Ingot" and furnace.auto_recipe == "Copper Ingot", "во входе медная руда, в выходе медь — способ не сменить")
 	station.hovered_kind = "in"
 	station.withdraw("Raw Copper")
-	station._take()
-	check(furnace.input.is_empty() and furnace.output.is_empty(), "остатки убраны")
+	station.hovered_kind = "out"
+	station.withdraw("Copper Ingot")
+	check(furnace.input.is_empty() and furnace.output.is_empty(), "остатки забраны")
+	furnace.progress = 0.0
+	station._pick("Iron Ingot")
+	station._rebuild()
+	check(furnace.auto_recipe == "Iron Ingot" and station.selected == "Iron Ingot", "печь пуста — способ сменился")
+	check(has_cell("in", "Raw Iron", false) and not has_cell("in", "Raw Copper", false), "ячейка входа — руда нового способа")
+
+	print("== Повторный щелчок по выбранному способу снимает выбор")
+	station._pick("Iron Ingot")
+	station._rebuild()
+	check(furnace.auto_recipe == "" and station.selected == "" and not furnace.auto_pick and station.viewed_product == "Iron Ingot", "выбор снят — печь стоит, видны способы железа")
+	check(furnace.put_input("Raw Iron", 2) == 0 and furnace.put_input("Raw Copper", 2) == 0, "без выбранного способа руда не принимается")
+	station.refresh()
+	check(station.selected == "" and furnace.auto_recipe == "", "обновление окна не выбирает способ само")
+	station._pick("Iron Ingot")
+	check(furnace.auto_recipe == "Iron Ingot" and station.selected == "Iron Ingot", "щелчок снова выбрал способ")
 
 	print("== Потолок выхода")
 	station._pick("Copper Ingot")
@@ -166,57 +195,82 @@ func run() -> void:
 	furnace.fuel_item = "Coal"
 	furnace.fuel_count = 5
 	await frames(5)
-	check(furnace._is_output_full("Copper Ingot") and not furnace.is_working and station.get_state()[0] == "Output full", "50 слитков в выходе — печь стоит и пишет Output full")
-	station._take()
+	check(furnace._is_output_full("Copper Ingot") and not furnace.is_working and station.get_state()[0] == "Output full", "50 слитков в выходе — печь стоит")
+	station.hovered_kind = "out"
+	station.withdraw("Copper Ingot")
 	await frames(10)
 	check(furnace.is_working or furnace.output.get("Copper Ingot", 0) > 0, "забрали — печь снова плавит")
 
-	print("== Генератор: топливо")
+	print("== Новая печь выбирает способ по первой руде")
+	var fresh = put("Stone Furnace", Vector2i(38, 26))
+	await open(fresh)
+	bus.add_item_to_inventory.emit("Raw Iron", 3)
+	check(station.deposit("Raw Iron", 3) == 3 and fresh.auto_recipe == "Iron Ingot" and station.selected == "Iron Ingot" and station.viewed_product == "Iron Ingot", "руда легла, способ выбран по ней")
+
+	print("== Генератор: топливо — способы энергии")
 	var generator = put("Burner Generator", Vector2i(34, 30))
 	await open(generator)
+	check(station.get_products() == [station.POWER] and station.get_product_name(station.POWER) == "Power", "у генератора один продукт — энергия")
+	check(station.get_methods(station.POWER).has("Burn Wood") and station.get_methods(station.POWER).has("Burn Coal"), "способы — дерево и уголь")
 	station._pick("Burn Wood")
-	bus.add_item_to_inventory.emit("Wood", 20)
-	station.amount = 4
-	station._make()
-	check(generator.queue.size() == 1 and generator.queue[0]["Count"] == 4 and inv.get_amount("Wood") == 16 and station.window != null, "Make 4: генератор жжёт 4 дров")
-	station._toggle_endless()
-	station._toggle_endless()
-	check(generator.paused and generator.get_power_supply() == 0.0, "генератор на паузе энергии не даёт")
-	station._toggle_endless()
-	check(not generator.paused and generator.get_power_supply() > 0.0, "снял паузу — даёт снова")
+	bus.add_item_to_inventory.emit("Wood", 4)
+	bus.add_item_to_inventory.emit("Coal", 2)
+	check(station.deposit("Wood") == 4 and generator.input.get("Wood", 0) == 4, "дрова легли во вход")
+	check(station.deposit("Coal") == 0, "уголь в способ дерева не ложится")
+	check(generator.get_power_supply() > 0.0, "генератор с дровами даёт энергию")
 
-	print("== Ассемблер: много рецептов — прокрутка")
-	# Ассемблер делает только детали (рядов меньше 4) — для прокрутки на время теста ему добавляются заглушки
-	for n in 20:
-		db.craftings["Test Part %d" % n] = {Station = "Hand", Ingredients = {"Stone": 1}, Result = "Stone"}
+	print("== Ассемблер: ингредиенты строками, время на месте, прокрутка списка")
 	var assembler = put("Assembler", Vector2i(38, 30))
 	await open(assembler)
-	var rows: int = ceili(station.get_recipes().size() / float(station.GRID_COLUMNS))
-	check(rows > station.GRID_ROWS, "рецептов ассемблера больше 4 рядов: %d" % station.get_recipes().size())
-	for i in rows + 2:
-		station._on_grid_wheel(wheel_down(), rows - station.GRID_ROWS)
-	check(station.grid_scroll == rows - station.GRID_ROWS, "колесо докрутило до последнего ряда: %d" % station.grid_scroll)
+	station._view("Copper Wire")
+	station._rebuild()
+	await frames(2)
+	var one_ingredient_x: float = clock_x()
+	station._view("Motor")
+	station._rebuild()
+	await frames(2)
+	var three_ingredients_x: float = clock_x()
+	check(one_ingredient_x > 0.0 and is_equal_approx(one_ingredient_x, three_ingredients_x), "время стоит на одном месте при 1 и 3 ингредиентах: %s и %s" % [one_ingredient_x, three_ingredients_x])
+	var names: Array = []
+	for node in station.window.find_children("*", "Label", true, false):
+		names.append(node.text)
+	check(names.has("Copper Wire") and names.has("Iron Ingot") and names.has("Iron Gear") and names.has("×4"), "у мотора каждый ингредиент со своим названием: %s" % [names])
 	station.close()
-	for n in 20:
+	# Продуктов больше, чем строк в списке, — список прокручивается
+	var extra: Array = []
+	for item in db.items:
+		if extra.size() >= 12:
+			break
+		if not db.items[item].has("Stage") and db.items[item].get("Type", "") != "Building":
+			extra.append(item)
+	for n in extra.size():
+		db.craftings["Test Part %d" % n] = {Station = "Hand", Ingredients = {"Stone": 1}, Result = extra[n]}
+	await open(assembler)
+	await frames(3)
+	check(station.get_products().size() > station.LIST_VISIBLE, "продуктов больше %d: %d" % [station.LIST_VISIBLE, station.get_products().size()])
+	var bar: VScrollBar = station.list_scroll.get_v_scroll_bar()
+	check(bar.max_value > station.list_scroll.size.y + 1.0, "список прокручивается: %s > %s" % [bar.max_value, station.list_scroll.size.y])
+	station.close()
+	for n in extra.size():
 		db.craftings.erase("Test Part %d" % n)
 
-	print("== Верстак: Craft N, без Loop")
+	print("== Верстак: выбрал способ, положил — делает сам")
 	var bench = put("Workbench", Vector2i(30, 26))
 	await open(bench)
-	check(station.machine == bench and station.selected == station.get_recipes()[0], "панель верстака, выбран первый рецепт")
+	check(station.machine == bench and station.selected == "", "окно верстака, способ не выбран")
 	station._pick("Workbench Iron Gear")
 	bus.add_item_to_inventory.emit("Iron Ingot", 6)
-	station.amount = 4
-	check(station.logic.get_block_reason("Workbench Iron Gear", 4) != "", "на 4 шестерни железа не хватает")
-	station.amount = 3
-	station._make()
-	check(bench.queue.size() == 1 and bench.queue[0]["Count"] == 3 and inv.get_amount("Iron Ingot") == 0, "3 шестерни в очереди, железо ушло")
+	check(station.deposit("Iron Ingot") == 6 and bench.input.get("Iron Ingot", 0) == 6 and inv.get_amount("Iron Ingot") == 0, "железо легло во вход верстака")
 	check(bench.get_insert_space("Iron Ingot") == 0, "руки в верстак не кладут")
+	Engine.time_scale = 4.0
+	await create_timer(9.0).timeout
+	Engine.time_scale = 1.0
+	check(bench.output.get("Iron Gear", 0) == 3 and bench.input.is_empty(), "верстак сам сделал 3 шестерни: %s" % bench.output)
 
-	print("== Панель лёгкая: мир не темнеет, значки рисуются")
+	print("== Окно лёгкое: мир не темнеет, значки рисуются")
 	var dim = main.get_node("UI/WindowDim")
 	await frames(20)
-	check(station.is_open() and not dim.visible, "панель машины мир не затемняет")
+	check(station.is_open() and not dim.visible, "окно машины мир не затемняет")
 	var badges = main.get_node("MachineBadges")
 	check(badges.entries.any(func(entry: Array) -> bool: return entry[2] == bench), "значок над верстаком в списке модуля")
 

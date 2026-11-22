@@ -34,12 +34,12 @@ var progress: float = 0.0
 # Рецепт, к которому относится прогресс: сменился текущий рецепт — прогресс с нуля
 var progress_recipe: String = ""
 var output: Dictionary[String, int] = {}
-# Рецепт Loop: машина держит его и делает из сырья во входе, которое приносят руки ("" — выключено)
+# Выбранный рецепт: машина держит его и делает из сырья во входе ("" — не выбран, машина стоит)
 var auto_recipe: String = ""
 # Выбирать рецепт по принесённому сырью самой (как печь в Factorio) — пока игрок машину не настраивал:
 # после Stop, Craft или Loop она ничего сама не включает
 var auto_pick: bool = true
-# Пауза Loop: рецепт, вход и начатая плавка остаются как есть, машина не работает, руки сырья не носят
+# Пауза: машина не работает, руки сырья не носят. Из окна её больше не ставят, флаг остался для генератора и котла
 var paused: bool = false
 var is_working: bool = false
 var animation_time: float = 0.0
@@ -199,21 +199,17 @@ func is_output_full() -> bool:
 	var result: String = Database.get_recipe_result(auto_recipe)
 	return result != "" and output.get(result, 0) >= OUTPUT_LIMIT
 
-# ---------- панель машины: Loop, пауза, Stop, вход руками ----------
+# ---------- окно машины: выбор рецепта ----------
 
-# Loop: машина держит рецепт и делает его из сырья во входе, которое приносят руки. Сменить рецепт можно
-# всегда: заказы Craft N доделываются, сырьё прошлого рецепта остаётся во входе (его забирают из ячейки
-# входа), готовое прошлого рецепта — в выходе своей ячейкой. Руки старое сырьё не уносят — берут только из выхода
+# Рецепт выбирает игрок в окне машины (UI/StationWindow), и он остаётся: машина делает его из сырья во входе,
+# сколько хватает. Когда рецепт можно сменить, решает окно (сырьё и готовое другого рецепта мешают)
 func select_recipe(recipe: String) -> void:
 	auto_recipe = recipe
 	auto_pick = false
 	paused = false
 
-func set_paused(value: bool) -> void:
-	paused = value
-
-# Остановить машину: Loop, пауза и заказы Craft N снимаются, начатый крафт с нуля. Вход и выход не трогаются:
-# сырьё и так лежит во входе, пока крафт не закончится
+# Снять выбор рецепта: машина стоит, начатый крафт с нуля, заказы старых сохранений снимаются. Вход
+# и выход не трогаются: сырьё и так лежит во входе, пока крафт не закончится
 func stop() -> void:
 	auto_recipe = ""
 	auto_pick = false
@@ -221,10 +217,13 @@ func stop() -> void:
 	progress = 0.0
 	queue.clear()
 
-# Сырьё станции во вход (игрок из кармана). Возвращает, сколько легло
+# Сырьё во вход (игрок из кармана). Возвращает, сколько легло. Новая машина сама выбирает рецепт по
+# сырью, пока игрок её не настраивал
 func put_input(item: String, amount: int) -> int:
 	if amount <= 0 or not accepts_input(item):
 		return 0
+	if auto_recipe == "":
+		auto_recipe = _find_recipe_for(item)
 	input[item] = input.get(item, 0) + amount
 	return amount
 
@@ -234,13 +233,12 @@ func take_input(item: String, amount: int) -> int:
 	_remove_input(item, taken)
 	return taken
 
-# Сырьё ли это для какого-нибудь рецепта станции
+# Вход принимает только сырьё выбранного рецепта, как в Captain of Industry. Рецепт не выбран — только
+# новая машина (auto_pick), и только сырьё одного рецепта: его она и выберет
 func accepts_input(item: String) -> bool:
-	for recipe in Database.craftings:
-		var data: Dictionary = Database.craftings[recipe]
-		if data["Station"] == station and data["Ingredients"].has(item):
-			return true
-	return false
+	if auto_recipe != "" and Database.craftings.has(auto_recipe):
+		return Database.craftings[auto_recipe]["Ingredients"].has(item)
+	return auto_pick and _find_recipe_for(item) != ""
 
 func accepts_items_from(_direction: Vector2i) -> bool:
 	return has_input_port()
@@ -476,7 +474,7 @@ func get_status_text() -> String:
 	if get_speed() != speed:
 		lines.append("Speed %d%%" % roundi(get_speed() / speed * 100.0))
 	if auto_recipe != "":
-		lines.append("Loop: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
+		lines.append("Recipe: %s%s" % [Database.get_recipe_name(auto_recipe), _get_auto_source_note()])
 	if not input.is_empty():
 		lines.append("Input: %s" % _get_items_text(input))
 	for item in output:
@@ -532,7 +530,8 @@ func load_save_data(data: Dictionary) -> void:
 	if not Database.craftings.has(auto_recipe):
 		auto_recipe = ""
 	auto_pick = data.get("Auto_Pick", true)
-	paused = data.get("Paused", false)
+	# Паузы в окне машины больше нет (2026-11-20): машина на паузе из старого сохранения снова работает
+	paused = false
 	for upgrade in data.get("Upgrades", {}):
 		if Database.upgrades.has(upgrade):
 			upgrades[upgrade] = data["Upgrades"][upgrade]

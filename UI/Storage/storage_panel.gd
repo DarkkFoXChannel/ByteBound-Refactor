@@ -105,10 +105,7 @@ func open(new_storage: Building) -> void:
 	storage = new_storage
 	is_remote = false
 	visible = true
-	if GameManager.crafting_menu.visible:
-		GameManager.crafting_menu.close()
 	GameManager.beacon_panel.close()
-	GameManager.list_panel.close()
 	GameManager.network_panel.close()
 	GameManager.robot_arm_panel.close()
 	GameManager.disk_workbench_panel.close()

@@ -17,7 +17,7 @@ const ACCENT: Color = Color("b8642a")
 const TOP_LIMIT: float = 44.0
 const BOTTOM_LIMIT: float = 60.0
 const SLIDE: float = 24.0
-const OTHER_PANELS: Array[String] = ["station_window", "crafting_menu", "storage_panel", "beacon_panel", "list_panel", "network_panel", "robot_arm_panel", "disk_workbench_panel"]
+const OTHER_PANELS: Array[String] = ["station_window", "storage_panel", "beacon_panel", "network_panel", "robot_arm_panel", "disk_workbench_panel"]
 
 var building: Machine = null
 var search: String = ""

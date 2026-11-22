@@ -86,10 +86,8 @@ func _process(delta: float) -> void:
 func open(new_workbench: DiskWorkbench) -> void:
 	workbench = new_workbench
 	visible = true
-	GameManager.crafting_menu.close()
 	GameManager.storage_panel.close()
 	GameManager.beacon_panel.close()
-	GameManager.list_panel.close()
 	GameManager.network_panel.close()
 	GameManager.robot_arm_panel.close()
 	shown_key = ""

@@ -63,6 +63,13 @@ func find_button(node: Node) -> Button:
 			return found
 	return null
 
+# Отпускание кнопки: узлы карты срабатывают на отпускание, чтобы карту можно было тянуть
+func release() -> InputEventMouseButton:
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = false
+	return event
+
 func click() -> InputEventMouseButton:
 	var event: InputEventMouseButton = InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
@@ -92,18 +99,24 @@ func run() -> void:
 	var first: Dictionary = data.first_chapter()
 	check(String(first.Id) == "start" and String(first.Title) == "Начало", "первая глава — «Начало»")
 	var quests: Array = first.Quests
-	check(quests.size() == 5, "в первой главе пять заданий")
+	check(quests.size() >= 3, "в первой главе есть задания: %d" % quests.size())
 	var ids: Dictionary = {}
 	var cells: Dictionary = {}
 	for quest in quests:
 		ids[String(quest.Id)] = true
 		cells["%d:%d" % [int(quest.Column), int(quest.Row)]] = true
 		check(not String(quest.Title).is_empty() and not (quest.Requirements as Array).is_empty(), "задание «%s» с требованием" % quest.Title)
-	check(ids.size() == 5 and cells.size() == 5, "у заданий уникальные Id и места на карте")
+	check(ids.size() == quests.size() and cells.size() == quests.size(), "у заданий уникальные Id и места на карте")
+	# Сколько линий на карте и сколько обязательных заданий в счётчике главы
+	var links: int = 0
+	var mandatory: int = 0
+	for quest in quests:
+		links += (quest.Requires as Array).size()
+		mandatory += 0 if bool(quest.get("Optional", false)) else 1
 	for quest in quests:
 		for required in quest.Requires:
 			check(ids.has(String(required)), "«%s» ссылается на существующее задание" % quest.Id)
-	check(data.find_chapter("metallurgy").Quests.is_empty(), "будущая глава пока без заданий")
+	check(data.find_chapter("steam").Quests.is_empty(), "будущая глава пока без заданий")
 
 	print("== Открытие")
 	check(not book.visible and not book.is_open, "сначала квестбук закрыт")
@@ -114,26 +127,25 @@ func run() -> void:
 	check(not hud.is_panel_open(), "быстрая панель заданий закрылась")
 	check(book._chapter_rows.size() == 7, "слева строка на каждую главу")
 	check(has_text("Задания") and has_text("Начало"), "заголовок и выбранная глава")
-	check(has_text("Добудь 10 дерева") and has_text("Wood 0 / 10"), "на карте задание и его прогресс")
-	check(book._map != null and book._map.get_child_count() == 5, "на карте пять узлов")
-	check(book._map.links.size() == 4, "цепочка соединена четырьмя линиями")
+	check(book._map != null and book._map.get_child_count() == quests.size(), "на карте узел на каждое задание")
+	check(book._map.links.size() == links, "каждая связь Requires — линия на карте: %d" % links)
 
 	print("== Состояние")
 	check(book._quest_state(quests[0]) == book.STATE_AVAILABLE, "первое задание открыто")
-	check(book._quest_state(quests[1]) == book.STATE_LOCKED, "следующее закрыто до выполнения")
-	check(book._map.get_child(1).mouse_filter == Control.MOUSE_FILTER_IGNORE, "закрытый узел не принимает клик")
-	check(has_text("0 / 5"), "в оглавлении прогресс главы")
+	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "верстак закрыт до выполнения дерева и камня")
+	check(book._map.get_child(2).mouse_filter == Control.MOUSE_FILTER_IGNORE, "закрытый узел не принимает клик")
+	check(has_text("0 / %d" % mandatory), "в оглавлении прогресс главы")
 	bus.add_item_to_inventory.emit("Wood", 10)
 	tutorial._check_goals()
 	book.open()
 	await frames(2)
 	check(book._quest_state(quests[0]) == book.STATE_READY, "условия выполнены — задание ждёт награды")
-	check(book._quest_state(quests[1]) == book.STATE_LOCKED, "следующее откроется только после награды")
-	check(has_text("0 / 5"), "счётчик главы не растёт до награды")
+	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "следующее откроется только после наград")
+	check(has_text("0 / %d" % mandatory), "счётчик главы не растёт до награды")
 	check(not has_text("✓"), "галочки у незавершённого задания нет")
 
 	print("== Панель задания")
-	book._on_quest_input(click(), "FirstWood")
+	book._on_quest_input(release(), "FirstWood")
 	await frames(2)
 	check(book._detail != null, "клик по узлу открыл панель задания")
 	check(has_text("Награда ждёт") and has_text("10 / 10"), "в панели состояние и прогресс условий")
@@ -144,8 +156,8 @@ func run() -> void:
 	claim_button.pressed.emit()
 	await frames(2)
 	check(book._quest_state(quests[0]) == book.STATE_COMPLETED, "после награды задание отмечено выполненным")
-	check(book._quest_state(quests[1]) == book.STATE_AVAILABLE, "следующее задание открылось")
-	check(has_text("1 / 5"), "счётчик главы обновился")
+	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "верстак ждёт ещё и камень")
+	check(has_text("1 / %d" % mandatory), "счётчик главы обновился")
 	check(has_text("✓"), "у выполненного задания галочка")
 	check(has_text("Завершено"), "панель показывает завершение")
 
@@ -154,13 +166,11 @@ func run() -> void:
 	await frames(2)
 	check(book.selected_chapter_id == "metallurgy", "щелчок по главе выбрал «Металлургию»")
 	check(book.selected_quest_id == "", "смена главы закрыла панель задания")
-	check(book._map == null, "у пустой главы нет карты")
-	check(has_text("Задания этой эпохи появятся позже."), "пустая глава подписана")
 	book.select_chapter("nope")
 	check(book.selected_chapter_id == "metallurgy", "неизвестная глава не выбирается")
 	book.select_chapter("start")
 	await frames(2)
-	check(book._map != null and has_text("Добудь 16 камня"), "возврат к «Началу» снова строит карту")
+	check(book._map != null and book.selected_chapter_id == "start", "возврат к «Началу» снова строит карту")
 
 	print("== Закрытие")
 	await key(KEY_ESCAPE)

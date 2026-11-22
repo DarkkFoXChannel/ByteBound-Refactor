@@ -118,6 +118,8 @@ func run() -> void:
 	panel._install_upgrade("Heating Coil")
 	check(is_equal_approx(e_furnace.get_speed(), 2.0) and e_furnace.get_power_use() > e_furnace.power_use, "2 спирали: 200%% скорости, больше энергии")
 	panel.close()
+	# Каменная печь для раздела с руками ниже
+	var stone = put("Stone Furnace", Vector2i(28, 18))
 	print("== Улучшения — только из кармана, склад сети не трогается")
 	var gen2 = put("Burner Generator", Vector2i(34, 8))
 	put("Network Core", Vector2i(36, 8))
@@ -152,9 +154,10 @@ func run() -> void:
 	b.build_direction = Vector2i.RIGHT
 	await feed(ore_belt, "Raw Copper", 4)
 	await feed(coal_belt, "Coal", 2)
-	await wait_game(14.0)
+	# Четыре плавки по времени рецепта и запас на руки и ленты
+	await wait_game(4.0 * db.craftings["Copper Ingot"]["Time"] + 20.0)
 	print("  печь: ", stone.get_status_text().replace("\n", " | "))
-	check(stone.auto_recipe == "Copper Ingot", "печь сама выбрала плавку меди")
+	check(stone.input.is_empty() and stone.auto_recipe == "Copper Ingot", "печь сама выбрала медь и держит рецепт")
 	check(crate_out.get_items().get("Copper Ingot", 0) == 4, "слитки уехали в ящик: %s" % crate_out.get_items())
 	check(stone.output.is_empty(), "в самой печи готового не копится")
 
