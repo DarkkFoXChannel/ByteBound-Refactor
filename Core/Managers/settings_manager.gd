@@ -39,6 +39,14 @@ var apply_on_start: bool = true
 var is_fullscreen: bool = true
 # Размер окна в оконном режиме; в полноэкранном берётся разрешение монитора
 var resolution: Vector2i = Vector2i(1920, 1080)
+var menu_language: String = "ru"
+var confirm_exit: bool = true
+var menu_animation: bool = true
+var menu_brightness: int = 100
+var menu_scale: int = 100
+
+func menu_text(ru: String, en: String) -> String:
+	return en if menu_language == "en" else ru
 
 func _ready() -> void:
 	get_window().content_scale_size = BASE_SIZE
@@ -57,6 +65,11 @@ func load_settings() -> void:
 		return
 	is_fullscreen = config.get_value("graphics", "fullscreen", is_fullscreen)
 	resolution = config.get_value("graphics", "resolution", resolution)
+	menu_language = config.get_value("menu", "language", menu_language)
+	confirm_exit = config.get_value("menu", "confirm_exit", confirm_exit)
+	menu_animation = config.get_value("menu", "animation", menu_animation)
+	menu_brightness = clampi(config.get_value("menu", "brightness", menu_brightness), 50, 120)
+	menu_scale = clampi(config.get_value("menu", "scale", menu_scale), 90, 110)
 	for binding in BINDINGS:
 		_apply_key(binding.Id, int(config.get_value("controls", binding.Id, binding.Key)))
 
@@ -64,6 +77,11 @@ func save_settings() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value("graphics", "fullscreen", is_fullscreen)
 	config.set_value("graphics", "resolution", resolution)
+	config.set_value("menu", "language", menu_language)
+	config.set_value("menu", "confirm_exit", confirm_exit)
+	config.set_value("menu", "animation", menu_animation)
+	config.set_value("menu", "brightness", menu_brightness)
+	config.set_value("menu", "scale", menu_scale)
 	for binding in BINDINGS:
 		config.set_value("controls", binding.Id, get_binding_key(binding.Id))
 	config.save(settings_path)

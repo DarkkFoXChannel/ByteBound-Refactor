@@ -1,10 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://UI/PauseMenu/pause_menu.gd" id="1_pause"]
-[ext_resource type="Texture2D" uid="uid://oxiuaqur5jmo" path="res://UI/Crafting/UI_Craftmenu_UI_Block.png" id="2_block"]
-[ext_resource type="Texture2D" uid="uid://bnr8pmn52qpvq" path="res://UI/Crafting/UI_Craftmenu_Craft_Block.png" id="8_413xu"]
-[ext_resource type="LabelSettings" uid="uid://b0qmixum7jq1s" path="res://UI/Theme/title.tres" id="3_label32"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="4_label24"]
 [ext_resource type="PackedScene" path="res://UI/Options/options_menu.tscn" id="5_options"]
 [ext_resource type="PackedScene" path="res://UI/Controls/controls_menu.tscn" id="6_controls"]
 
@@ -25,7 +21,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.03, 0.03, 0.08, 0.5)
+color = Color(0.027, 0.063, 0.169, 0.67)
 
 [node name="CenterContainer" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -35,288 +31,61 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="MarginContainer" parent="CenterContainer"]
+[node name="Panel" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(414, 0)
 layout_mode = 2
-
-[node name="Background" type="NinePatchRect" parent="CenterContainer/Panel"]
-layout_mode = 2
-texture = ExtResource("2_block")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
 
 [node name="Margin" type="MarginContainer" parent="CenterContainer/Panel"]
 layout_mode = 2
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 16
+theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 24
 
 [node name="VBox" type="VBoxContainer" parent="CenterContainer/Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="CenterContainer/Panel/Margin/VBox"]
 layout_mode = 2
-text = "Paused"
-label_settings = ExtResource("3_label32")
+text = "Пауза"
 horizontal_alignment = 1
 
 [node name="SeedLabel" type="Label" parent="CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
-modulate = Color(0.75, 0.75, 0.8, 1)
 layout_mode = 2
-text = "World seed: 0"
-label_settings = ExtResource("4_label24")
+text = "Сид мира  0"
 horizontal_alignment = 1
 
-[node name="ContinueBackground" type="NinePatchRect" parent="CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(220, 32)
-layout_mode = 2
-texture = ExtResource("8_413xu")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
-
-[node name="LabelMargin" type="MarginContainer" parent="CenterContainer/Panel/Margin/VBox/ContinueBackground"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -3.0
-offset_bottom = 3.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
-
-[node name="Label" type="Label" parent="CenterContainer/Panel/Margin/VBox/ContinueBackground/LabelMargin"]
-layout_mode = 2
-text = "Continue"
-label_settings = ExtResource("3_label32")
-horizontal_alignment = 1
-
-[node name="ContinueButton" type="Button" parent="CenterContainer/Panel/Margin/VBox/ContinueBackground"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-focus_mode = 0
-flat = true
-
-[node name="SaveBackground" type="NinePatchRect" parent="CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(220, 32)
-layout_mode = 2
-texture = ExtResource("8_413xu")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
-
-[node name="LabelMargin" type="MarginContainer" parent="CenterContainer/Panel/Margin/VBox/SaveBackground"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -3.0
-offset_bottom = 3.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
-
-[node name="Label" type="Label" parent="CenterContainer/Panel/Margin/VBox/SaveBackground/LabelMargin"]
-layout_mode = 2
-text = "Save Game"
-label_settings = ExtResource("3_label32")
-horizontal_alignment = 1
-
-[node name="SaveButton" type="Button" parent="CenterContainer/Panel/Margin/VBox/SaveBackground"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-focus_mode = 0
-flat = true
-
-[node name="OptionsBackground" type="NinePatchRect" parent="CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(220, 32)
-layout_mode = 2
-texture = ExtResource("8_413xu")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
-
-[node name="LabelMargin" type="MarginContainer" parent="CenterContainer/Panel/Margin/VBox/OptionsBackground"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -3.0
-offset_bottom = 3.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
-
-[node name="Label" type="Label" parent="CenterContainer/Panel/Margin/VBox/OptionsBackground/LabelMargin"]
-layout_mode = 2
-text = "Options"
-label_settings = ExtResource("3_label32")
-horizontal_alignment = 1
-
-[node name="OptionsButton" type="Button" parent="CenterContainer/Panel/Margin/VBox/OptionsBackground"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-focus_mode = 0
-flat = true
-
-[node name="ControlsBackground" type="NinePatchRect" parent="CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(220, 32)
-layout_mode = 2
-texture = ExtResource("8_413xu")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
-
-[node name="LabelMargin" type="MarginContainer" parent="CenterContainer/Panel/Margin/VBox/ControlsBackground"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -3.0
-offset_bottom = 3.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
-
-[node name="Label" type="Label" parent="CenterContainer/Panel/Margin/VBox/ControlsBackground/LabelMargin"]
-layout_mode = 2
-text = "Controls"
-label_settings = ExtResource("3_label32")
-horizontal_alignment = 1
-
-[node name="ControlsButton" type="Button" parent="CenterContainer/Panel/Margin/VBox/ControlsBackground"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-focus_mode = 0
-flat = true
-
-[node name="NewWorldBackground" type="NinePatchRect" parent="CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(220, 32)
-layout_mode = 2
-texture = ExtResource("2_block")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
-
-[node name="LabelMargin" type="MarginContainer" parent="CenterContainer/Panel/Margin/VBox/NewWorldBackground"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -3.0
-offset_bottom = 3.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
-
-[node name="NewWorldLabel" type="Label" parent="CenterContainer/Panel/Margin/VBox/NewWorldBackground/LabelMargin"]
+[node name="ContinueButton" type="Button" parent="CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "New World"
-label_settings = ExtResource("3_label32")
-horizontal_alignment = 1
+text = "Продолжить"
 
-[node name="NewWorldButton" type="Button" parent="CenterContainer/Panel/Margin/VBox/NewWorldBackground"]
+[node name="SaveButton" type="Button" parent="CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-focus_mode = 0
-flat = true
-
-[node name="QuitBackground" type="NinePatchRect" parent="CenterContainer/Panel/Margin/VBox"]
-custom_minimum_size = Vector2(220, 32)
 layout_mode = 2
-texture = ExtResource("2_block")
-patch_margin_left = 4
-patch_margin_top = 4
-patch_margin_right = 4
-patch_margin_bottom = 4
+text = "Сохранить"
 
-[node name="LabelMargin" type="MarginContainer" parent="CenterContainer/Panel/Margin/VBox/QuitBackground"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -3.0
-offset_bottom = 3.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 4
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
-
-[node name="Label" type="Label" parent="CenterContainer/Panel/Margin/VBox/QuitBackground/LabelMargin"]
-layout_mode = 2
-text = "Quit"
-label_settings = ExtResource("3_label32")
-horizontal_alignment = 1
-
-[node name="QuitButton" type="Button" parent="CenterContainer/Panel/Margin/VBox/QuitBackground"]
+[node name="OptionsBackground" type="Button" parent="CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-focus_mode = 0
-flat = true
+layout_mode = 2
+text = "Настройки"
+
+[node name="ControlsButton" type="Button" parent="CenterContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Управление"
+
+[node name="MainMenuButton" type="Button" parent="CenterContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Сохранить и в меню"
+
+[node name="QuitButton" type="Button" parent="CenterContainer/Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Выход из игры"
 
 [node name="OptionsMenu" parent="CenterContainer" instance=ExtResource("5_options")]
 unique_name_in_owner = true

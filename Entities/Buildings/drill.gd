@@ -4,9 +4,6 @@ extends Machine
 @export var mine_time: float = 3.0
 @export var output_limit: int = 50
 
-# Бур добывает залежи под собой (World/Deposits): за цикл — штука с клетки, где осталось больше всего.
-# Залежи конечны, кончились все — бур стоит. Глыбы на залежи мешают поставить бур, их ломают руками
-
 func _physics_process(delta: float) -> void:
 	_transfer_ports(delta)
 	is_working = false
@@ -20,9 +17,8 @@ func _physics_process(delta: float) -> void:
 	if progress >= mine_time:
 		progress = 0.0
 		var ore: String = get_ore()
-		if _get_deposits().take(_get_deposit_cell()) > 0:
-			output[ore] = output.get(ore, 0) + 1
-			GameManager.discover(ore)
+		output[ore] = output.get(ore, 0) + 1
+		GameManager.discover(ore)
 
 # Руда выпадает только из жёлоба — снизу справа, у отражённого бура снизу слева — на ленту под ним,
 # если она не смотрит в бур. С других сторон бур с лентами не связан
@@ -37,31 +33,15 @@ func get_output_belt() -> Conveyor:
 func _get_deposits() -> Deposits:
 	return GameManager.world.deposits if GameManager.world else null
 
-# Клетка под буром, где руды больше всего, или Vector2i.MAX, если руды нет
-func _get_deposit_cell() -> Vector2i:
-	var best: Vector2i = Vector2i.MAX
-	var deposits: Deposits = _get_deposits()
-	if deposits == null:
-		return best
-	for area_cell in get_cells():
-		if deposits.get_amount(area_cell) > deposits.get_amount(best):
-			best = area_cell
-	return best
-
-# Что бур добывает сейчас, или "", если залежи под ним кончились
+# Достаточно одной клетки под основанием. Две залежи не удваивают скорость.
 func get_ore() -> String:
-	var deposit_cell: Vector2i = _get_deposit_cell()
-	if deposit_cell == Vector2i.MAX:
-		return ""
-	return Database.deposits[_get_deposits().get_deposit(deposit_cell)]["Drop"]
-
-func get_ore_left() -> int:
 	var deposits: Deposits = _get_deposits()
-	var left: int = 0
 	if deposits:
 		for area_cell in get_cells():
-			left += deposits.get_amount(area_cell)
-	return left
+			var drop: String = deposits.get_drop(area_cell)
+			if drop != "":
+				return drop
+	return ""
 
 func has_job() -> bool:
 	var ore: String = get_ore()
@@ -84,7 +64,7 @@ func get_badge() -> Dictionary:
 func get_alert() -> String:
 	var ore: String = get_ore()
 	if ore == "":
-		return "Deposit depleted"
+		return "No deposit"
 	if output.get(ore, 0) >= output_limit:
 		return "Output full"
 	return super()
@@ -93,12 +73,10 @@ func get_status_text() -> String:
 	var ore: String = get_ore()
 	var lines: PackedStringArray = []
 	if ore == "":
-		lines.append("No ore left")
+		lines.append("No deposit")
 	else:
 		lines.append("Mining %s" % ore if has_job() else "Storage full")
-		lines.append("Ore left: %d" % get_ore_left())
 	lines.append(_get_power_text())
-	# Залежь кончилась — показывается всё, что бур ещё не отдал
 	var waiting: int = output.get(ore, 0)
 	if ore == "":
 		for item in output:
@@ -119,4 +97,4 @@ func load_save_data(data: Dictionary) -> void:
 		return
 	for offset in data.get("Deposit_Tiles", {}):
 		if deposits.get_deposit(cell + offset) == "":
-			deposits.set_deposit(cell + offset, old_deposit, Database.deposits[old_deposit]["Amount"])
+			deposits.set_deposit(cell + offset, old_deposit)

@@ -117,11 +117,9 @@ func clear_objects(at: Vector2i, size: Vector2i) -> void:
 		for x in range(at.x - 2, at.x + size.x + 2):
 			world.gather_layer.set_cell(Vector2i(x, y), -1)
 
-# Залежь 2x2 под бур (глыбы той же руды бур не пустили бы)
+# Одной клетки под основанием бура достаточно.
 func ore(cell: Vector2i, object: String) -> void:
-	var deposit: String = db.get_boulder_deposit(object)
-	for offset in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-		world.deposits.set_deposit(cell + offset, deposit, db.deposits[deposit]["Amount"])
+	world.deposits.set_deposit(cell, db.get_boulder_deposit(object))
 
 func run() -> void:
 	await frames(10)

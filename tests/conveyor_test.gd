@@ -64,8 +64,8 @@ func run() -> void:
 		for y in range(18, 40):
 			gm.world.gather_layer.set_cell(Vector2i(x, y), -1)
 	# Медная залежь под бур
-	gm.world.deposits.set_deposit(Vector2i(30, 24), "Copper Deposit", 1000)
-	gm.world.deposits.set_deposit(Vector2i(31, 25), "Copper Deposit", 1000)
+	gm.world.deposits.set_deposit(Vector2i(30, 24), "Copper Deposit")
+	gm.world.deposits.set_deposit(Vector2i(31, 25), "Copper Deposit")
 	await frames(2)
 
 	print("== Бур -> жёлоб -> лента -> рука -> электропечь -> рука -> лента -> ящик")
@@ -82,7 +82,7 @@ func run() -> void:
 	var crate = put("Storage Crate", Vector2i(41, 25))
 	check(drill != null and furnace != null and crate != null, "всё поставлено")
 	check(drill.size == Vector2i(2, 2) and b.get_building(Vector2i(31, 25)) == drill, "бур занимает клетки 2x2")
-	check(drill.get_ore() == "Raw Copper" and drill.get_ore_left() == 2000, "бур на медной залежи, под ним 2 клетки по 1000")
+	check(drill.get_ore() == "Raw Copper" and drill.has_job(), "бур добывает медь с двух клеток под основанием")
 	check(drill.get_chute_cell() == Vector2i(31, 26) and drill.get_output_belt() == belts_in[0], "жёлоб — под правой нижней клеткой бура")
 	check(furnace.auto_recipe == "", "рецепт печи не выбран")
 	await frames(2)
@@ -97,7 +97,7 @@ func run() -> void:
 	check(drill.get_status_text().contains("Drops ore onto the belt under its chute"), "бур: руда падает на ленту под жёлобом")
 
 	print("== Отражённый бур: жёлоб слева")
-	gm.world.deposits.set_deposit(Vector2i(26, 29), "Copper Deposit", 1000)
+	gm.world.deposits.set_deposit(Vector2i(26, 29), "Copper Deposit")
 	b.build_mirrored = true
 	var mirrored_drill = put("Electric Drill", Vector2i(26, 29))
 	b.build_mirrored = false
@@ -221,7 +221,7 @@ func run() -> void:
 	for item in gm.player.inventory.inventory_list.keys():
 		bus.remove_item_from_inventory.emit(item, gm.player.inventory.get_amount(item))
 	b.dismantle(Vector2i(31, 25))
-	check(b.get_building(Vector2i(30, 24)) == null and gm.world.deposits.get_deposit(Vector2i(31, 25)) == "Copper Deposit" and gm.world.deposits.get_amount(Vector2i(31, 25)) < 1000, "бур разобран за любую клетку, залежь под ним осталась, руды в ней меньше")
+	check(b.get_building(Vector2i(30, 24)) == null and gm.world.deposits.get_drop(Vector2i(31, 25)) == "Raw Copper", "бур разобран за любую клетку, медь под ним осталась")
 	check(not db.items.has("Servo"), "Servo больше нет")
 
 	print("FAILURES: ", failures)

@@ -163,7 +163,7 @@ func run() -> void:
 
 	print("== Бур -> жёлоб -> лента -> рука -> дробилка -> рука -> ящик (без сети)")
 	var ore_cell := Vector2i(36, 26)
-	gm.world.deposits.set_deposit(ore_cell, "Copper Deposit", 1000)
+	gm.world.deposits.set_deposit(ore_cell, "Copper Deposit")
 	var gen3 = put("Burner Generator", Vector2i(34, 30))
 	gen3.put_input("Coal", 50)
 	gen3.enqueue("Burn Coal", 50)
@@ -193,7 +193,7 @@ func run() -> void:
 	check(net_crusher.output.get("Crushed Copper", 0) == 6 and storage.get_amount("Crushed Copper") == 0 and side_crate.get_items().is_empty(), "пыль ждёт руку в дробилке: %s" % net_crusher.output)
 
 	print("== Жёлоб бура; в сеть бур не сдаёт")
-	gm.world.deposits.set_deposit(Vector2i(40, 10), "Copper Deposit", 1000)
+	gm.world.deposits.set_deposit(Vector2i(40, 10), "Copper Deposit")
 	var net_drill = put("Electric Drill", Vector2i(40, 10))
 	var ore: String = net_drill.get_ore()
 	net_drill.output[ore] = 3

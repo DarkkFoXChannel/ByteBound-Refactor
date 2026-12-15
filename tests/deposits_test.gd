@@ -1,8 +1,6 @@
 extends SceneTree
 
-# Залежи руды (World/Deposits), как в Factorio: бур ставится на залежь, глыбы сверху мешают, руда
-# на клетке конечна, руками залежь не добывается. Плитки по соседям, генератор, сохранение,
-# старые миры (залежь под глыбами и под старым буром)
+# Бесконечные залежи: кирка, бур, старые карты и разреженная генерация.
 var main: Node
 var gm
 var bus
@@ -54,109 +52,181 @@ func run() -> void:
 	db = root.get_node("Database")
 	b = gm.buildings
 	deposits = gm.world.deposits
-	gm.player.global_position = Vector2(36, 29) * 16.0 + Vector2(8, 8)
+	gm.world.respawn_interval = 9999.0
+	deposits.clear_deposits()
+	for deposit: String in db.deposits:
+		test_single_deposit(deposit)
 	for x in range(24, 48):
 		for y in range(18, 40):
 			gm.world.gather_layer.erase_cell(Vector2i(x, y))
-			deposits.take(Vector2i(x, y), 1000000)
 
-	print("== Данные")
-	for deposit in db.deposits:
-		var data: Dictionary = db.deposits[deposit]
-		check(db.items.has(data["Drop"]) and db.objects.has(data["Boulder"]), "%s: добыча %s, глыба %s" % [deposit, data["Drop"], data["Boulder"]])
-	check(db.get_boulder_deposit("Copper Ore") == "Copper Deposit" and db.get_boulder_deposit("Tree") == "", "глыба меди — медная залежь, у дерева залежи нет")
-
-	print("== Плитки по соседям")
-	for y in 3:
-		for x in 3:
-			deposits.set_deposit(Vector2i(40 + x, 20 + y), "Iron Deposit", 1000)
-	var atlas: Vector2i = db.deposits["Iron Deposit"]["Atlas"]
-	check(deposits.get_cell_atlas_coords(Vector2i(41, 21)) == atlas + Vector2i(1, 1), "в середине пятна 3x3 — середина набора")
-	check(deposits.get_cell_atlas_coords(Vector2i(40, 20)) == atlas and deposits.get_cell_atlas_coords(Vector2i(42, 22)) == atlas + Vector2i(2, 2), "в углах — углы набора")
-	deposits.take(Vector2i(41, 20), 1000)
-	check(deposits.get_deposit(Vector2i(41, 20)) == "" and deposits.get_cell_source_id(Vector2i(41, 20)) == -1, "кончилась — клетка пустая")
-	check(deposits.get_cell_atlas_coords(Vector2i(41, 21)) == atlas + Vector2i(1, 0), "соседняя стала верхним краем")
-	deposits.set_deposit(Vector2i(44, 20), "Unknown Deposit", 1000)
-	check(deposits.get_deposit(Vector2i(44, 20)) == "", "неизвестная залежь (убранный мод) пропускается")
-
-	print("== Бур ставится только на залежь без глыб")
 	var ore_cell := Vector2i(30, 24)
-	deposits.set_deposit(ore_cell, "Copper Deposit", 2)
-	deposits.set_deposit(ore_cell + Vector2i(1, 1), "Copper Deposit", 2)
-	gm.world.gather_layer.set_cell(ore_cell, 0, db.objects["Copper Ore"]["Atlas_Coords"][0])
-	await frames(1)
+	var pos: Vector2 = gm.world.terrain.map_to_local(ore_cell)
+	gm.player.global_position = pos + Vector2(48, 0)
+	deposits.set_deposit(ore_cell, "Copper Deposit")
+	gm.world.hit_object(pos)
+	check(gm.world.drops.get_child_count() == 0, "издалека руда не добывается")
+	gm.player.global_position = pos + Vector2(32, 0)
+	# В headless позиция мыши фиксирована. Подставляем под неё клетку без движения курсора.
+	gm.camera.enabled = false
+	root.canvas_transform = Transform2D(0.0, root.get_mouse_position() - pos)
+	await frames(2)
+	var tip: Dictionary = main.get_node("UI/Tooltip")._get_hover_content()
+	check(tip.get("Title") == "Copper Deposit" and tip.has("Keys"), "у открытой залежи есть подсказка о добыче")
+	check(gm.world.active_hover_outline != null and gm.world.active_hover_outline.outline_texture != null, "у залежи есть контур")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = root.get_mouse_position()
+	click.pressed = true
+	root.push_input(click, true)
+	check(gm.player.body.animation.begins_with("pickaxe"), "ЛКМ на залежи запускает анимацию кирки")
+	click.pressed = false
+	root.push_input(click, true)
+	await create_timer(1.5).timeout
+	gm.camera.enabled = true
+	check(gm.player.inventory.get_amount("Raw Copper") == 1, "добыча по клику попала в карман")
+	for i in 3:
+		gm.world.hit_object(pos)
+	check(gm.world.drops.get_child_count() == 3, "три удара по одной клетке — три предмета")
+	for drop in gm.world.drops.get_children():
+		check(drop.item == "Raw Copper" and drop.amount == 1, "из медной залежи выпала медь")
+		drop._pick_up()
+	await frames(2)
+	check(gm.player.inventory.get_amount("Raw Copper") == 4, "повторная добыча в кармане")
+	check(deposits.get_drop(ore_cell) == "Raw Copper" and deposits.get_cell_source_id(ore_cell) == 0, "кирка не уничтожила залежь")
+	var free_space: int = gm.player.inventory.get_free_space("Raw Copper")
+	bus.add_item_to_inventory.emit("Raw Copper", free_space)
+	gm.world.hit_object(pos)
+	check(gm.world.drops.get_child_count() == 0, "при полном кармане руда не копится на земле")
+	bus.remove_item_from_inventory.emit("Raw Copper", free_space)
+
+	print("== Бур и его основание")
+	gm.player.global_position = Vector2(36, 29) * 16.0 + Vector2(8, 8)
 	bus.add_item_to_inventory.emit("Electric Drill", 1)
 	check(not b.can_place("Electric Drill", Vector2i(34, 24)), "бур не ставится на траву")
-	check(not b.can_place("Electric Drill", ore_cell), "бур не ставится на глыбу поверх залежи")
-	check(gm.world.get_object_at(ore_cell + Vector2i(1, 1)) == "", "залежь без глыбы — не объект: руками её не добыть")
-	gm.world.gather_layer.erase_cell(ore_cell)
-	check(b.can_place("Electric Drill", ore_cell), "глыбу сломали — бур ставится")
-
-	print("== Руда на клетке конечна")
+	check(b.can_place("Electric Drill", ore_cell), "достаточно одной точки под основанием")
+	deposits.set_deposit(ore_cell + Vector2i(1, 1), "Copper Deposit")
+	deposits.set_deposit(ore_cell + Vector2i.UP, "Gold Deposit")
 	load_machine(put("Burner Generator", Vector2i(42, 30)), "Burn Coal", 20)
 	var drill = put("Electric Drill", ore_cell)
-	check(drill.get_ore() == "Raw Copper" and drill.get_ore_left() == 4, "бур на меди, под ним 2 + 2")
+	check(drill.get_ore() == "Raw Copper", "бур берёт медь под основанием, игнорирует золото под крышей")
 	var body = drill.get_node("CollisionShape2D")
 	var body_rect: Rect2 = Rect2(drill.global_position + body.position - body.shape.size / 2.0, body.shape.size)
-	check(body_rect == Rect2(Vector2(ore_cell) * 16.0, Vector2(32, 32)), "коллизия бура — ровно его клетки 2x2: %s" % body_rect)
-	deposits.set_deposit(ore_cell + Vector2i(0, -1), "Copper Deposit", 1000)
-	check(drill.get_ore_left() == 4, "ряд под крышей спрайта бур не копает")
-	deposits.take(ore_cell + Vector2i(0, -1), 1000)
-	await wait_game(16.0)
-	print("  бур: ", drill.get_status_text().replace("\n", " | "))
-	check(drill.output.get("Raw Copper", 0) == 4, "бур добыл ровно 4: %s" % drill.output)
-	check(drill.get_ore() == "" and drill.get_status_text().begins_with("No ore left"), "залежь кончилась — бур стоит: No ore left")
-	check(deposits.get_deposit(ore_cell) == "" and deposits.get_deposit(ore_cell + Vector2i(1, 1)) == "", "обе клетки опустели")
+	check(body_rect == Rect2(Vector2(ore_cell) * 16.0, Vector2(32, 32)), "коллизия бура занимает 2×2 клетки")
+	gm.player.global_position = pos + Vector2(32, 0)
+	gm.world.hit_object(pos)
+	check(gm.world.drops.get_child_count() == 0, "кирка не бьёт сквозь бур")
+	await wait_game(3.5)
+	check(drill.output.get("Raw Copper", 0) == 1, "за цикл одна руда даже над двумя точками")
+	drill.output.clear()
+	for i in 21:
+		for cycle in drill.output_limit + 1:
+			drill._physics_process(drill.mine_time)
+		if drill.output.get("Raw Copper", 0) != drill.output_limit or drill.has_job():
+			check(false, "выход должен заполняться до лимита каждый раз")
+			break
+		drill.output.clear()
+	check(drill.has_job() and deposits.get_drop(ore_cell) == "Raw Copper", "после 1050 единиц бур продолжает работать")
 	b.dismantle(ore_cell)
+	gm.world.hit_object(pos)
+	check(gm.world.drops.get_child_count() == 1, "после демонтажа снова можно добывать вручную")
+	for drop in gm.world.drops.get_children():
+		drop._pick_up()
+	await frames(2)
 
-	print("== Сохранение")
-	deposits.set_deposit(Vector2i(26, 34), "Gold Deposit", 777)
+	print("== Совместимость с сохранениями")
 	var saved: Dictionary = gm.world.get_save_data()
 	deposits.clear_deposits()
 	gm.world.load_save_data(saved)
-	check(deposits.get_deposit(Vector2i(26, 34)) == "Gold Deposit" and deposits.get_amount(Vector2i(26, 34)) == 777, "залежь и остаток сохранились")
-	check(gm.world.has_deposits, "в сохранении есть залежи")
-
-	print("== Старый мир: залежь под глыбами и под старым буром")
+	check(deposits.get_drop(ore_cell) == "Raw Copper" and deposits.get_drop(ore_cell + Vector2i.UP) == "Raw Gold", "ресурсы и их координаты сохранились")
 	var old: Dictionary = saved.duplicate()
+	gm.world.gather_layer.set_cell(ore_cell, 0, db.objects["Copper Ore"]["Atlas_Coords"][0])
+	gm.world.gather_layer.set_cell(ore_cell + Vector2i.RIGHT, 0, db.objects["Rock"]["Atlas_Coords"][0])
+	old["Objects"] = gm.world.gather_layer.tile_map_data
+	old["Deposits"] = {ore_cell: ["Copper Deposit", 1], Vector2i(45, 28): ["Unknown Deposit", 10]}
+	gm.world.load_save_data(old)
+	check(deposits.cells.size() == 1 and deposits.get_drop(ore_cell) == "Raw Copper", "старый остаток и неизвестная залежь пропускаются")
+	check(gm.world.get_object_at(ore_cell) == "" and gm.world.get_object_at(ore_cell + Vector2i.RIGHT) == "Rock", "глыба над залежью снята, отдельный камень остался")
 	old.erase("Deposits")
 	gm.world.load_save_data(old)
-	check(not gm.world.has_deposits and deposits.cells.is_empty(), "в старом сохранении залежей нет")
-	gm.world.gather_layer.set_cell(Vector2i(28, 36), 0, db.objects["Tin Ore"]["Atlas_Coords"][0])
-	gm.world._add_deposits_under_boulders()
-	check(deposits.get_deposit(Vector2i(28, 36)) == "Tin Deposit" and deposits.get_amount(Vector2i(28, 36)) == db.deposits["Tin Deposit"]["Amount"], "под оловянной глыбой появилась залежь")
+	check(deposits.get_drop(ore_cell) == "Raw Copper" and gm.world.get_object_at(ore_cell) == "", "карта до появления залежей: глыба заменена источником")
 	var old_drill = b.create_building("Electric Drill", Vector2i(36, 34))
 	var drill_data: Dictionary = old_drill.get_save_data()
 	drill_data["Deposit"] = "Iron Ore"
 	drill_data["Deposit_Tiles"] = {Vector2i(0, 0): Vector2i(0, 2), Vector2i(1, 1): Vector2i(1, 2)}
 	old_drill.load_save_data(drill_data)
 	old_drill.free()
-	check(deposits.get_deposit(Vector2i(36, 34)) == "Iron Deposit" and deposits.get_deposit(Vector2i(37, 35)) == "Iron Deposit" and deposits.get_deposit(Vector2i(37, 34)) == "", "под старым буром железная залежь там, где он забрал глыбы")
+	check(deposits.get_drop(Vector2i(36, 34)) == "Raw Iron" and deposits.get_drop(Vector2i(37, 35)) == "Raw Iron" and deposits.get_drop(Vector2i(37, 34)) == "", "под старым буром остались исходные клетки")
 
-	print("== Генератор")
+	test_generator()
+	print("FAILURES: ", failures)
+	quit(failures)
+
+func test_single_deposit(deposit: String) -> void:
+	var data: Dictionary = db.deposits[deposit]
+	var variants: Dictionary = {}
+	var cell := Vector2i(25, 20)
+	for i in 10:
+		var point := cell + Vector2i(2 * i, 0)
+		deposits.set_deposit(point, deposit)
+		var coords: Vector2i = deposits.get_cell_atlas_coords(point)
+		if variants.has(coords):
+			continue
+		var tile: Image = gm.world._get_hover_tile_image(deposits, point)
+		var rounded: bool = tile != null and tile.get_size() == Vector2i(16, 16) and tile.get_used_rect().has_area()
+		for corner: Vector2i in [Vector2i.ZERO, Vector2i(15, 0), Vector2i(0, 15), Vector2i(15, 15)]:
+			rounded = rounded and tile.get_pixelv(corner).a == 0.0
+		check(rounded and coords in data["SingleAtlas"], "%s %s — плитка россыпи с прозрачными углами" % [deposit, coords])
+		variants[coords] = point
+	check(variants.size() == 3, deposit + " — выбраны все три варианта")
+	deposits.load_save_data(deposits.get_save_data())
+	for coords: Vector2i in variants:
+		var point: Vector2i = variants[coords]
+		check(deposits.get_cell_atlas_coords(point) == coords and deposits.get_drop(point) == data["Drop"], deposit + " — после загрузки сохраняются вид и ресурс")
+	deposits.set_deposit(cell + Vector2i.RIGHT, deposit)
+	var left_edge: Vector2i = data["Atlas"] + Vector2i.DOWN
+	check(deposits.get_cell_atlas_coords(cell) == left_edge and deposits.get_cell_atlas_coords(cell + Vector2i.RIGHT) == left_edge + Vector2i.RIGHT, deposit + " — смежные клетки на старых картах соединяются")
+	deposits.clear_deposits()
+
+func test_generator() -> void:
 	var generator = load("res://World/map_generator.gd").new()
 	var layers: Dictionary = {}
 	for key in gm.world.get_layers():
 		var layer := TileMapLayer.new()
 		layer.tile_set = gm.world.get_layers()[key].tile_set
 		layers[key] = layer
-	generator.generate(12345, layers)
-	var found: Dictionary = {}
-	var wrong_boulders: int = 0
-	var boulders: int = 0
-	for cell in generator.deposits:
-		var deposit: String = generator.deposits[cell]
-		found[deposit] = found.get(deposit, 0) + 1
-		var coords: Vector2i = layers["Objects"].get_cell_atlas_coords(cell)
-		if coords != Vector2i(-1, -1):
-			boulders += 1
-			if not db.objects[db.deposits[deposit]["Boulder"]]["Atlas_Coords"].has(coords):
-				wrong_boulders += 1
-	print("  залежи: ", found, " глыб на них: ", boulders)
-	check(found.size() == db.deposits.size(), "все виды залежей на острове: %d" % found.size())
-	check(boulders > 0 and wrong_boulders == 0, "на залежах только глыбы той же руды: %d" % boulders)
+	var previous: Dictionary = {}
+	for map_seed in [12345, 0, 42, 987654, 4294967295, 12345]:
+		generator.generate(map_seed, layers)
+		var found: Dictionary = {}
+		var clear: bool = true
+		var spaced: bool = true
+		for cell: Vector2i in generator.deposits:
+			var deposit: String = generator.deposits[cell]
+			found[deposit] = found.get(deposit, 0) + 1
+			for y in range(-1, 3):
+				for x in range(-1, 2):
+					var tile := cell + Vector2i(x, y)
+					if not generator.is_land_cell(tile) or layers["Objects"].get_cell_source_id(tile) != -1:
+						clear = false
+			var neighbour: bool = false
+			for other: Vector2i in generator.deposits:
+				if cell == other:
+					continue
+				var distance: int = cell.distance_squared_to(other)
+				if distance < 4:
+					spaced = false
+				if generator.deposits[other] == deposit and distance <= 13:
+					neighbour = true
+			spaced = spaced and neighbour
+		print("  ", map_seed, " → ", found)
+		check(clear and spaced, "точки сгруппированы, вокруг есть место для бура и выхода")
+		for deposit: String in db.deposits:
+			var vein: Array = generator.VEINS[deposit]
+			check(found.get(deposit, 0) >= vein[0] * vein[1] and found.get(deposit, 0) <= vein[0] * vein[2], "плотность %s" % deposit)
+		if map_seed == 12345:
+			if not previous.is_empty():
+				check(previous == generator.deposits, "повторная генерация с тем же сидом")
+			previous = generator.deposits.duplicate()
 	for layer in layers.values():
 		layer.free()
-
-	print("FAILURES: ", failures)
-	quit(failures)

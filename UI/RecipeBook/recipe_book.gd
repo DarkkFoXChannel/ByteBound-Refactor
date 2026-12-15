@@ -188,16 +188,19 @@ func _get_buildings_using(target: String) -> Array[String]:
 			result.append(building)
 	return result
 
-# Откуда берётся сырьё: ломать объект руками, бур на залежи
+# Отдельные камни и деревья ломаются. Залежь можно копать киркой или буром.
 func _get_sources(target: String) -> Array:
 	var result: Array = []
 	for object in Database.objects:
+		if object != "Rock" and Database.get_boulder_deposit(object) != "":
+			continue
 		var data: Dictionary = Database.objects[object]
 		if data["Drop"] == target or data.get("Bonus_Drop", "") == target:
 			result.append([target, "Break %s" % object, "LMB, by hand"])
 	for deposit in Database.deposits:
 		if Database.deposits[deposit]["Drop"] == target:
-			result.append(["Electric Drill", "Electric Drill on %s" % deposit, "%d per tile" % Database.deposits[deposit]["Amount"]])
+			result.append([target, "Mine %s" % deposit, "Hold LMB"])
+			result.append(["Electric Drill", "Electric Drill on %s" % deposit, "Unlimited"])
 	return result
 
 # Вкладки страницы: [название, сколько строк]

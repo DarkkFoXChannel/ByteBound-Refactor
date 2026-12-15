@@ -138,7 +138,6 @@ func _get_hover_content() -> Dictionary:
 	# Свои постройки видно издалека, а ресурсы — только в пределах дотягивания,
 	# чтобы подсказка не работала как радар
 	var is_near: bool = GameManager.is_in_reach(buildings.terrain.map_to_local(cell))
-	var deposit_near: bool = is_near
 	var building: Building = buildings.get_building(cell)
 	if building and is_near:
 		var status: String = (building as Machine).get_status_text().get_slice("\n", 0) if building is Machine else ""
@@ -151,8 +150,8 @@ func _get_hover_content() -> Dictionary:
 	var world: Node2D = buildings.get_parent()
 	var object_cell: Vector2i = world.get_object_cell_at_mouse(world.get_global_mouse_position())
 	var object: String = world.get_object_at(object_cell)
-	is_near = object_cell != Vector2i(-1, -1) and world.is_in_hit_reach(object_cell)
-	if object != "" and is_near:
+	var can_hit: bool = object_cell != Vector2i(-1, -1) and world.is_in_hit_reach(object_cell)
+	if object != "" and can_hit:
 		var content: Dictionary = {Title = object, Keys = [[["LMB", "break"]]]}
 		var max_health: float = Database.objects[object].get("Health", 1)
 		var health: float = world.get_object_health(object_cell)
@@ -160,12 +159,16 @@ func _get_hover_content() -> Dictionary:
 			content["Body"] = "Health: %d / %d" % [ceili(health), roundi(max_health)]
 		var world_pos: Vector2 = world.gather_layer.to_global(world.gather_layer.map_to_local(object_cell)) - Vector2(world.gather_layer.get_cell_tile_data(object_cell).texture_origin)
 		return _with_world_anchor(content, "object:%s:%s" % [object_cell, object], world_pos + Vector2(0, -24))
-	# Залежь руками не добывается — только буром
-	var deposits: Deposits = buildings.get_parent().deposits
-	if object == "" and deposit_near and deposits and deposits.get_deposit(cell) != "":
-		var drop: String = Database.deposits[deposits.get_deposit(cell)]["Drop"]
-		var world_pos: Vector2 = buildings.get_parent().terrain.to_global(buildings.get_parent().terrain.map_to_local(cell))
-		return _with_world_anchor({Title = deposits.get_deposit(cell), Icon = Database.get_item_icon(drop), Body = "%s: %d" % [drop, deposits.get_amount(cell)]}, "deposit:%s" % cell, world_pos + Vector2(0, -18))
+	var deposits: Deposits = world.deposits
+	if is_near and object == "" and object_cell == cell and deposits and deposits.get_deposit(cell) != "":
+		var drop: String = deposits.get_drop(cell)
+		var world_pos: Vector2 = deposits.to_global(deposits.map_to_local(cell))
+		var content: Dictionary = {Title = deposits.get_deposit(cell), Icon = Database.get_item_icon(drop), Body = "Unlimited"}
+		if can_hit and GameManager.player.inventory.get_free_space(drop) <= 0:
+			content["Body"] = "Inventory full"
+		elif can_hit:
+			content["Keys"] = [[["LMB", "mine"]]]
+		return _with_world_anchor(content, "deposit:%s" % cell, world_pos + Vector2(0, -18))
 	return {}
 
 func _with_world_anchor(content: Dictionary, key: String, world_pos: Vector2) -> Dictionary:

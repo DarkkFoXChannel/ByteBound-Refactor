@@ -64,18 +64,20 @@ var objects: Dictionary = {
 	},
 }
 
-# Залежи на земле, как в Factorio (слой World/Deposits): бур на них добывает Drop, пока на клетке
-# не кончится Amount; руками не добываются. Boulder — глыба той же руды: генератор кладёт её поверх
-# части залежи, а в старых сохранениях под каждой такой глыбой появляется залежь. Atlas — левая
-# верхняя плитка набора 3x3 в World/Deposits/Art/TF_Deposits.png (tools/tf_deposits.gd)
+# Бесконечные источники для кирки и бура. Boulder нужен для чтения старых карт.
+# Atlas — левая верхняя плитка набора 3x3 в World/Deposits/Art/TF_Deposits.png.
+# SingleAtlas — варианты для одиночной клетки без соседей той же породы.
 var deposits: Dictionary = {
-	"Stone Deposit" = {Drop = "Stone", Amount = 1000, Boulder = "Rock", Atlas = Vector2i(0, 0)},
-	"Coal Deposit" = {Drop = "Coal", Amount = 1000, Boulder = "Coal Ore", Atlas = Vector2i(3, 0)},
-	"Iron Deposit" = {Drop = "Raw Iron", Amount = 1000, Boulder = "Iron Ore", Atlas = Vector2i(6, 0)},
-	"Copper Deposit" = {Drop = "Raw Copper", Amount = 1000, Boulder = "Copper Ore", Atlas = Vector2i(9, 0)},
-	"Tin Deposit" = {Drop = "Raw Tin", Amount = 1000, Boulder = "Tin Ore", Atlas = Vector2i(12, 0)},
-	"Gold Deposit" = {Drop = "Raw Gold", Amount = 1000, Boulder = "Gold Ore", Atlas = Vector2i(15, 0)},
+	"Stone Deposit" = {Drop = "Stone", Boulder = "Rock", Atlas = Vector2i(0, 0), SingleAtlas = _single_tiles(19)},
+	"Coal Deposit" = {Drop = "Coal", Boulder = "Coal Ore", Atlas = Vector2i(3, 0), SingleAtlas = _single_tiles(18)},
+	"Iron Deposit" = {Drop = "Raw Iron", Boulder = "Iron Ore", Atlas = Vector2i(6, 0), SingleAtlas = _single_tiles(20)},
+	"Copper Deposit" = {Drop = "Raw Copper", Boulder = "Copper Ore", Atlas = Vector2i(9, 0), SingleAtlas = _single_tiles(21)},
+	"Tin Deposit" = {Drop = "Raw Tin", Boulder = "Tin Ore", Atlas = Vector2i(12, 0), SingleAtlas = _single_tiles(22)},
+	"Gold Deposit" = {Drop = "Raw Gold", Boulder = "Gold Ore", Atlas = Vector2i(15, 0), SingleAtlas = _single_tiles(23)},
 }
+
+func _single_tiles(column: int) -> Array[Vector2i]:
+	return [Vector2i(column, 0), Vector2i(column, 1), Vector2i(column, 2)]
 
 # Залежь, глыбы которой — этот объект, или ""
 func get_boulder_deposit(object: String) -> String:
@@ -478,7 +480,7 @@ var items: Dictionary = {
 		Place_On = "Deposit",
 		Mirror = true,
 		Chute = true,
-		Description = "Place on a rock or ore. Mines it forever and drops the ore onto a belt under its chute. R - mirror. Uses 20 W.",
+		Description = "Place over a deposit. Drops ore onto a belt below the chute. R - mirror. Uses 20 W.",
 	},
 	"Sapling" = {
 		Stage = "manual",

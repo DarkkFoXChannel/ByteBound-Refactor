@@ -44,10 +44,8 @@ var hover_source_images: Dictionary[int, Image] = {}
 var hover_tile_images: Dictionary[String, Image] = {}
 # Предметы на земле
 var drops: Node2D = null
-# Залежи руды под постройками (World/Deposits). Если их нет ни в сохранении, ни от генератора
-# (старый мир, нарисованная карта), они появляются под глыбами руды
+# Залежи руды под постройками (World/Deposits).
 var deposits: Deposits = null
-var has_deposits: bool = false
 
 func _ready() -> void:
 	GameManager.world = self
@@ -65,22 +63,22 @@ func _ready() -> void:
 	_start_game.call_deferred()
 
 func _start_game() -> void:
-	var start_mode: String = GameManager.save_manager.consume_pending_start()
-	var loaded: bool = start_mode != "new" and GameManager.save_manager.load_game()
+	var requested_seed: int = GameManager.save_manager.pending_seed
+	GameManager.save_manager.pending_seed = -1
+	if requested_seed >= 0:
+		GameManager.disks.clear()
+	var loaded: bool = requested_seed < 0 and GameManager.save_manager.load_game()
 	if not loaded:
 		if use_generated_map:
-			map_seed = randi()
+			map_seed = requested_seed if requested_seed >= 0 else randi()
 			var generator: MapGenerator = MapGenerator.new()
 			var spawn: Vector2i = generator.generate(map_seed, get_layers())
 			GameManager.player.global_position = terrain.map_to_local(spawn)
 			for cell in generator.deposits:
-				var deposit: String = generator.deposits[cell]
-				deposits.set_deposit(cell, deposit, Database.deposits[deposit]["Amount"])
-			has_deposits = true
+				deposits.set_deposit(cell, generator.deposits[cell])
+		else:
+			_convert_old_objects(true)
 		object_limit = gather_layer.get_used_cells().size()
-	_update_old_objects()
-	if not has_deposits:
-		_add_deposits_under_boulders()
 	_setup_water()
 	# Остров — клетки с землёй, море вокруг в карту не входит
 	var used_rect: Rect2i = terrain.get_used_rect()
@@ -88,6 +86,8 @@ func _start_game() -> void:
 	map_rect = Rect2(Vector2(used_rect.position) * tile_size, Vector2(used_rect.size) * tile_size)
 	GameManager.camera.snap_to_player()
 	is_started = true
+	if requested_seed >= 0 and not GameManager.save_manager.save_game(false):
+		GameManager.show_text(GameManager.settings.menu_text("Мир не сохранён", "Save failed"), GameManager.player.global_position, GameManager.TEXT_BAD)
 
 func get_layers() -> Dictionary:
 	return {Ground = terrain, Grass = grass_layer, Decor = decor_layer, Water = water_layer, Objects = gather_layer}
@@ -123,37 +123,45 @@ func get_object_health(cell: Vector2i) -> float:
 		return 0.0
 	return object_health.get(cell, float(Database.objects[object].get("Health", 1)))
 
-# Удар по объекту под курсором. Здоровье кончилось — объект рассыпается добычей
+# Из открытой залежи каждый удар добывает один предмет. Деревья и отдельные камни ломаются.
 func hit_object(world_pos: Vector2, damage: float = 1.0) -> void:
 	var cell: Vector2i = get_object_cell_at_mouse(world_pos)
+	if cell == Vector2i(-1, -1) or not is_in_hit_reach(cell) or damage <= 0.0:
+		return
 	var object: String = get_object_at(cell)
-	if object == "" or not is_in_hit_reach(cell):
+	if object == "":
+		var drop: String = deposits.get_drop(cell)
+		# Удержание ЛКМ при полном кармане не создаёт бесконечную кучу предметов.
+		if GameManager.player.inventory.get_free_space(drop) <= 0:
+			return
+		_flash_object(deposits, cell, HIT_FLASH, 0.2)
+		spawn_loot(drop, 1, deposits.map_to_local(cell))
 		return
 	var health: float = get_object_health(cell) - damage
 	if health > 0.0:
 		object_health[cell] = health
-		_flash_object(cell, HIT_FLASH, 0.2)
+		_flash_object(gather_layer, cell, HIT_FLASH, 0.2)
 		return
 	object_health.erase(cell)
-	_flash_object(cell, BREAK_FLASH, 0.3)
+	_flash_object(gather_layer, cell, BREAK_FLASH, 0.3)
 	gather_layer.set_cell(cell, -1)
 	_drop_loot(object, gather_layer.map_to_local(cell))
 
 # Плитке отдельно цвет не задать, поэтому поверх кладём её копию: вспыхивает и гаснет
-func _flash_object(cell: Vector2i, color: Color, duration: float) -> void:
-	var source: TileSetAtlasSource = gather_layer.tile_set.get_source(gather_layer.get_cell_source_id(cell)) as TileSetAtlasSource
+func _flash_object(layer: TileMapLayer, cell: Vector2i, color: Color, duration: float) -> void:
+	var source: TileSetAtlasSource = layer.tile_set.get_source(layer.get_cell_source_id(cell)) as TileSetAtlasSource
 	var flash: Sprite2D = Sprite2D.new()
 	flash.texture = source.texture
 	flash.region_enabled = true
-	flash.region_rect = source.get_tile_texture_region(gather_layer.get_cell_atlas_coords(cell))
+	flash.region_rect = source.get_tile_texture_region(layer.get_cell_atlas_coords(cell))
 	# На полпикселя ниже плитки — рисуется сразу после неё, но под тем, кто стоит ниже.
 	# Дерево выше своей клетки: его картинка сдвинута вверх, как у плитки
-	var tile_data: TileData = gather_layer.get_cell_tile_data(cell)
-	flash.position = gather_layer.map_to_local(cell) + Vector2(0.0, tile_data.y_sort_origin + 0.5)
+	var tile_data: TileData = layer.get_cell_tile_data(cell)
+	flash.position = layer.map_to_local(cell) + Vector2(0.0, tile_data.y_sort_origin + 0.5)
 	flash.offset = Vector2(0.0, -tile_data.y_sort_origin - 0.5) - Vector2(tile_data.texture_origin)
 	flash.use_parent_material = true
 	flash.modulate = color
-	gather_layer.add_child(flash)
+	layer.add_child(flash)
 	var tween: Tween = flash.create_tween()
 	tween.tween_property(flash, "modulate:a", 0.0, duration)
 	tween.tween_callback(flash.queue_free)
@@ -218,19 +226,22 @@ func _on_cell_dismantle(mouse_pos: Vector2):
 		return
 	buildings.dismantle(cell)
 
-# Прежние виды объектов из сохранения или нарисованной карты (цветные камни руды) — на нынешние
-func _update_old_objects() -> void:
+# В картах до появления слоя залежей его задавали глыбы. В более новых убираем
+# только глыбы над соответствующей залежью, сохраняя одиночные камни и деревья.
+func _convert_old_objects(create_deposits: bool) -> void:
 	for cell in gather_layer.get_used_cells():
 		var coords: Vector2i = gather_layer.get_cell_atlas_coords(cell)
 		var updated: Vector2i = Database.update_object_tile(coords)
 		if updated != coords:
 			gather_layer.set_cell(cell, 0, updated)
-
-func _add_deposits_under_boulders() -> void:
-	for cell in gather_layer.get_used_cells():
 		var deposit: String = Database.get_boulder_deposit(get_object_at(cell))
-		if deposit != "" and deposits.get_deposit(cell) == "":
-			deposits.set_deposit(cell, deposit, Database.deposits[deposit]["Amount"])
+		if deposit == "":
+			continue
+		if create_deposits:
+			deposits.set_deposit(cell, deposit)
+		if deposits.get_deposit(cell) == deposit:
+			gather_layer.erase_cell(cell)
+			object_limit = maxi(0, object_limit - 1)
 
 # Название объекта из Database.objects в клетке или ""
 func get_object_at(cell: Vector2i) -> String:
@@ -255,7 +266,7 @@ func get_object_cell_at_mouse(world_pos: Vector2) -> Vector2i:
 			if get_object_at(cell) == "":
 				continue
 			var tile_data: TileData = gather_layer.get_cell_tile_data(cell)
-			var tile_image: Image = _get_hover_tile_image(cell)
+			var tile_image: Image = _get_hover_tile_image(gather_layer, cell)
 			if tile_data == null or tile_image == null:
 				continue
 			var texture_top_left: Vector2 = gather_layer.map_to_local(cell) - Vector2(tile_data.texture_origin) - Vector2(tile_image.get_size()) / 2.0
@@ -275,27 +286,29 @@ func get_object_cell_at_mouse(world_pos: Vector2) -> Vector2i:
 			if is_later_in_draw_order:
 				best_cell = cell
 				best_sort_y = sort_y
+	# Видимая крона имеет приоритет. По свободной залежи можно попасть всей клеткой.
+	if best_cell == Vector2i(-1, -1) and deposits and deposits.get_deposit(center_cell) != "" and not buildings.get_building(center_cell):
+		return center_cell
 	return best_cell
 
 func set_hovered_object(cell: Vector2i, building: Building = null) -> void:
-	var has_target: bool = cell != Vector2i(-1, -1) and get_object_at(cell) != ""
-	if not has_target:
+	var layer: TileMapLayer = gather_layer if get_object_at(cell) != "" else deposits
+	if cell == Vector2i(-1, -1) or not layer or layer.get_cell_source_id(cell) == -1:
 		if is_instance_valid(active_hover_outline):
 			active_hover_outline.clear_outline()
 	else:
-		var source_id: int = gather_layer.get_cell_source_id(cell)
-		var atlas: Vector2i = gather_layer.get_cell_atlas_coords(cell)
-		var texture_key: String = "%d:%d:%d" % [source_id, atlas.x, atlas.y]
+		var texture_key: String = _hover_tile_key(layer, cell)
 		if not hover_outline_textures.has(texture_key):
-			hover_outline_textures[texture_key] = _make_hover_outline(cell)
+			var tile_image: Image = _get_hover_tile_image(layer, cell)
+			hover_outline_textures[texture_key] = _make_silhouette_outline(tile_image) if tile_image != null else null
 		if not is_instance_valid(active_hover_outline):
 			active_hover_outline = HoverOutlineRenderer.new()
 			active_hover_outline.name = "ActiveObjectHoverOutline"
 			active_hover_outline.use_parent_material = true
 			active_hover_outline.z_index = 0
 			gather_layer.add_child(active_hover_outline)
-		var tile_data: TileData = gather_layer.get_cell_tile_data(cell)
-		var target_position: Vector2 = gather_layer.map_to_local(cell) + Vector2(0, tile_data.y_sort_origin + 0.5)
+		var tile_data: TileData = layer.get_cell_tile_data(cell)
+		var target_position: Vector2 = layer.map_to_local(cell) + Vector2(0, tile_data.y_sort_origin + 0.5)
 		var target_draw_offset: Vector2 = Vector2(0, -tile_data.y_sort_origin - 0.5) - Vector2(tile_data.texture_origin) - Vector2(hover_outline_textures[texture_key].get_size()) / 2.0
 		active_hover_outline.show_outline(hover_outline_textures[texture_key], target_position, target_draw_offset)
 	if is_instance_valid(active_hover_building) and active_hover_building != building and is_instance_valid(active_building_outline):
@@ -320,22 +333,20 @@ func set_hovered_object(cell: Vector2i, building: Building = null) -> void:
 			active_building_outline.texture = _get_sprite_outline(building_sprite)
 			active_building_outline.visible = active_building_outline.texture != null
 
-func _make_hover_outline(cell: Vector2i) -> Texture2D:
-	var tile_image: Image = _get_hover_tile_image(cell)
-	return _make_silhouette_outline(tile_image) if tile_image != null else null
+func _hover_tile_key(layer: TileMapLayer, cell: Vector2i) -> String:
+	return "%s:%d:%s" % [layer.name, layer.get_cell_source_id(cell), layer.get_cell_atlas_coords(cell)]
 
-func _get_hover_tile_image(cell: Vector2i) -> Image:
-	var source_id: int = gather_layer.get_cell_source_id(cell)
-	var atlas: Vector2i = gather_layer.get_cell_atlas_coords(cell)
-	var tile_key: String = "%d:%d:%d" % [source_id, atlas.x, atlas.y]
+func _get_hover_tile_image(layer: TileMapLayer, cell: Vector2i) -> Image:
+	var tile_key: String = _hover_tile_key(layer, cell)
 	if hover_tile_images.has(tile_key):
 		return hover_tile_images[tile_key]
-	var source: TileSetAtlasSource = gather_layer.tile_set.get_source(source_id) as TileSetAtlasSource
+	var source: TileSetAtlasSource = layer.tile_set.get_source(layer.get_cell_source_id(cell)) as TileSetAtlasSource
 	if source == null or source.texture == null:
 		return null
+	var source_id: int = source.get_instance_id()
 	if not hover_source_images.has(source_id):
 		hover_source_images[source_id] = source.texture.get_image()
-	var region: Rect2i = source.get_tile_texture_region(atlas)
+	var region: Rect2i = source.get_tile_texture_region(layer.get_cell_atlas_coords(cell))
 	var tile_image: Image = hover_source_images[source_id].get_region(region)
 	tile_image.convert(Image.FORMAT_RGBA8)
 	hover_tile_images[tile_key] = tile_image
@@ -463,8 +474,9 @@ func load_save_data(data: Dictionary) -> void:
 	water_layer.tile_map_data = data["Water"]
 	gather_layer.tile_map_data = data["Objects"]
 	object_limit = data["Object_Limit"]
-	has_deposits = data.has("Deposits")
+	object_health.clear()
 	deposits.load_save_data(data.get("Deposits", {}))
+	_convert_old_objects(not data.has("Deposits"))
 	for drop in data.get("Drops", []):
 		if Database.items.has(drop["Item"]):
 			spawn_world_item(drop["Item"], drop["Amount"], drop["Position"], 0.0)

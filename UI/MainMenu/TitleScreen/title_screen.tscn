@@ -1,0 +1,145 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://UI/MainMenu/TitleScreen/title_screen.gd" id="1_title"]
+[ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/island.webp" id="2_island"]
+[ext_resource type="Script" path="res://UI/MainMenu/TitleScreen/island_effects.gd" id="3_effects"]
+[ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/bytebound.png" id="4_logo"]
+[ext_resource type="Script" path="res://UI/MainMenu/TitleScreen/title_button.gd" id="5_button"]
+[ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/play.svg" id="6_play"]
+[ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/settings.svg" id="7_settings"]
+[ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/log-out.svg" id="8_quit"]
+[ext_resource type="Script" path="res://UI/MainMenu/main_menu.gd" id="9_menu"]
+
+[sub_resource type="Gradient" id="Gradient_shade"]
+offsets = PackedFloat32Array(0, 0.42, 0.86, 1)
+colors = PackedColorArray(0.043, 0.098, 0.314, 0.0353, 0.043, 0.098, 0.314, 0, 0.027, 0.067, 0.165, 0, 0.027, 0.067, 0.165, 0.251)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture_shade"]
+gradient = SubResource("Gradient_shade")
+width = 2
+height = 512
+fill_to = Vector2(0, 1)
+
+[node name="TitleScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_title")
+
+[node name="Island" type="TextureRect" parent="."]
+texture_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_island")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Effects" type="Control" parent="Island"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_effects")
+
+[node name="Shade" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture_shade")
+expand_mode = 1
+
+[node name="Logo" type="TextureRect" parent="."]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.246
+anchor_right = 0.5
+anchor_bottom = 0.246
+offset_left = -345.85
+offset_top = -108.75
+offset_right = 345.85
+offset_bottom = 108.75
+mouse_filter = 2
+texture = ExtResource("4_logo")
+expand_mode = 1
+
+[node name="Shadow" type="TextureRect" parent="Logo"]
+self_modulate = Color(0.086, 0.0745, 0.2, 0.333)
+show_behind_parent = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 3.0
+offset_bottom = 3.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("4_logo")
+expand_mode = 1
+
+[node name="Actions" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.437
+anchor_right = 0.5
+anchor_bottom = 0.437
+offset_left = -172.0
+offset_right = 172.0
+offset_bottom = 244.0
+grow_horizontal = 2
+theme_override_constants/separation = 11
+
+[node name="Play" type="BaseButton" parent="Actions"]
+custom_minimum_size = Vector2(344, 74)
+layout_mode = 2
+focus_mode = 2
+mouse_default_cursor_shape = 2
+script = ExtResource("5_button")
+text = "Играть"
+icon = ExtResource("6_play")
+
+[node name="Settings" type="BaseButton" parent="Actions"]
+custom_minimum_size = Vector2(344, 74)
+layout_mode = 2
+focus_mode = 2
+mouse_default_cursor_shape = 2
+script = ExtResource("5_button")
+text = "Настройки"
+icon = ExtResource("7_settings")
+
+[node name="Quit" type="BaseButton" parent="Actions"]
+custom_minimum_size = Vector2(344, 74)
+layout_mode = 2
+focus_mode = 2
+mouse_default_cursor_shape = 2
+script = ExtResource("5_button")
+text = "Выход"
+icon = ExtResource("8_quit")
+
+[node name="Screens" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("9_menu")

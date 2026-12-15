@@ -171,7 +171,7 @@ func run() -> void:
 		Generator_Auto = generator.auto_recipe,
 		Crusher_Auto = crusher.auto_recipe,
 		Drill_Ore = drill.get_ore(),
-		Drill_Left = drill.get_ore_left(),
+		Deposits = world.deposits.get_save_data(),
 		Inventory = inv.inventory_list.duplicate(),
 		Types = inv.max_item_types,
 		Count = buildings.buildings.size(),
@@ -195,7 +195,7 @@ func run() -> void:
 	check(buildings.get_building(c16(Vector2i(6, 11))).auto_recipe == expect.Crusher_Auto, "авторецепт дробилки")
 	var drill_loaded = buildings.get_building(c16(Vector2i(7, 11)))
 	check(expect.Drill_Ore != "" and drill_loaded.get_ore() == expect.Drill_Ore, "бур на той же залежи: %s" % expect.Drill_Ore)
-	check(absi(drill_loaded.get_ore_left() - expect.Drill_Left) <= 1, "остаток залежи сохранился: %d" % expect.Drill_Left)
+	check(world.deposits.get_save_data() == expect.Deposits, "все источники сохранились на месте")
 	check(inv.inventory_list == expect.Inventory, "инвентарь")
 	check(inv.max_item_types == expect.Types, "лимит типов")
 	check(world.gather_layer.tile_map_data == expect.Objects, "объекты на карте")

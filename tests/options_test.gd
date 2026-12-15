@@ -11,6 +11,7 @@ func _initialize() -> void:
 	gm.save_manager.save_path = "user://test_options.sav"
 	gm.save_manager.is_autosave_enabled = false
 	settings = gm.settings
+	settings.menu_language = "en"
 	settings_path = "user://test_options_%d.cfg" % Time.get_ticks_usec()
 	settings.settings_path = settings_path
 	settings.apply_on_start = false

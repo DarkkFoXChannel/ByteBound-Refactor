@@ -11,7 +11,7 @@ GODOT="${GODOT:-D:/Godot/Godot_v4.8-dev6_win64_console.exe}"
 TESTS="$(cd "$(dirname "$0")" && (pwd -W 2>/dev/null || pwd))"
 PROJ="$(dirname "$TESTS")"
 LOGS="$TESTS/logs"
-HEADLESS="conveyor_test belt_loop_test arm_test playtest network_test link_test beacon_test storage_flicker_test grid_test upgrades_test steam_test network_core_test gen_test deposits_test build_menu_test recipe_book_test workbench_test station_window_test network_io_test top_bar_test tutorial_test quest_hud_test questbook_test quest_load_test progression_test"
+HEADLESS="title_screen_test title_flow_test controls_test conveyor_test belt_loop_test arm_test playtest network_test link_test beacon_test storage_flicker_test grid_test upgrades_test steam_test network_core_test gen_test deposits_test build_menu_test recipe_book_test workbench_test station_window_test network_io_test top_bar_test tutorial_test quest_hud_test questbook_test quest_load_test progression_test"
 WINDOW="hit_test input_test transfer_test options_test disk_test settings_start_test"
 # Снимки для проверки глазами: идут в окне, но не входят в window и all
 SHOTS="window_shots"

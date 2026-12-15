@@ -1,5 +1,11 @@
 extends Node
 
+signal scene_change_failed
+
+const TITLE_SCENE: String = "res://UI/MainMenu/TitleScreen/title_screen.tscn"
+const WORLD_SCENE: String = "res://main.tscn"
+var switching_scene: bool = false
+
 const TEXT_GOOD: Color = Color("8cf08c")
 const TEXT_BAD: Color = Color("ff6b6b")
 # Дотягивание: квадрат 17x17 клеток вокруг игрока
@@ -48,6 +54,40 @@ func _ready() -> void:
 
 func is_mouse_over_ui() -> bool:
 	return get_viewport().gui_get_hovered_control() != null
+
+# Затемнение переживает обе сцены, включая выход из приостановленного мира.
+func switch_scene(path: String, loading: Control = null) -> void:
+	if switching_scene:
+		return
+	switching_scene = true
+	var tree: SceneTree = get_tree()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var veil := ColorRect.new()
+	veil.color = Color("090e22")
+	veil.self_modulate.a = 0.0
+	layer.add_child(veil)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var duration: float = 0.16 if settings.menu_animation else 0.0
+	if loading:
+		# Окно с именем острова остаётся на экране при выгрузке меню и генерации мира.
+		loading.reparent(veil, false)
+	var fade_in: float = duration * (2.0 if loading else 1.0)
+	await layer.create_tween().tween_property(veil, "self_modulate:a", 1.0, fade_in).finished
+	var error: Error = tree.change_scene_to_file(path)
+	if error == OK:
+		tree.paused = false
+		await tree.scene_changed
+		await tree.process_frame
+		if path == TITLE_SCENE:
+			disks.clear()
+	else:
+		scene_change_failed.emit()
+	await layer.create_tween().tween_property(veil, "modulate:a", 0.0, duration).finished
+	layer.queue_free()
+	switching_scene = false
 
 func is_modal_ui_open() -> bool:
 	for window in get_tree().get_nodes_in_group("modal_ui_windows"):

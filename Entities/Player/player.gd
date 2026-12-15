@@ -101,8 +101,8 @@ func _swing() -> void:
 	var target: Vector2 = get_global_mouse_position()
 	facing = _to_facing(target - global_position)
 	var world: Node = GameManager.world
-	var object: String = world.get_object_at(world.get_object_cell_at_mouse(target))
-	var tool: String = "axe" if object == "" or object == "Tree" else "pickaxe"
+	var target_cell: Vector2i = world.get_object_cell_at_mouse(target)
+	var tool: String = "axe" if target_cell == Vector2i(-1, -1) or world.get_object_at(target_cell) == "Tree" else "pickaxe"
 	body.play("%s_%d" % [tool, FACINGS.find(facing)])
 	body.set_frame_and_progress(0, 0.0)
 

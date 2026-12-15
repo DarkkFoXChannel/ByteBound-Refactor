@@ -97,7 +97,7 @@ func run() -> void:
 	await shot("crusher.png", crusher)
 
 	for cell in [Vector2i(30, 34), Vector2i(31, 34), Vector2i(30, 35), Vector2i(31, 35)]:
-		gm.world.deposits.set_deposit(cell, "Copper Deposit", 1000)
+		gm.world.deposits.set_deposit(cell, "Copper Deposit")
 	var drill = put("Electric Drill", Vector2i(30, 34))
 	await shot("drill.png", drill)
 	quit(0)

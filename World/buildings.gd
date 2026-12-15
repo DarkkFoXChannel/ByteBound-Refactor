@@ -350,7 +350,7 @@ func can_place(item: String, cell: Vector2i) -> bool:
 		for area_cell in area:
 			if buildings.has(area_cell) or (pipes.has(area_cell) and _is_sapling_like(item)):
 				return false
-	# На деревья и глыбы не ставится ничего, бур тоже: глыбы на залежи сначала ломают руками
+	# Деревья и отдельные камни мешают строительству.
 	for area_cell in area:
 		if not get_parent().is_land(area_cell) or get_parent().get_object_at(area_cell) != "":
 			return false

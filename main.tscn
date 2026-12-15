@@ -19,7 +19,6 @@
 [ext_resource type="Script" uid="uid://dgw3bolqyl3fg" path="res://UI/NetworkIO/network_io_panel.gd" id="22_io"]
 [ext_resource type="Script" uid="uid://ta0qs62ie6u7" path="res://UI/TopBar/top_bar.gd" id="23_topbar"]
 [ext_resource type="Script" uid="uid://dguq7x8x5mlx1" path="res://World/Effects/world_fx.gd" id="24_fx"]
-[ext_resource type="Script" uid="uid://suedk1eqhr3a" path="res://UI/MainMenu/main_menu.gd" id="25_menu"]
 [ext_resource type="Script" uid="uid://cpn7bqkxbnnjw" path="res://Tutorial/tutorial.gd" id="26_tutorial"]
 [ext_resource type="PackedScene" path="res://UI/QuestHud/quest_hud.tscn" id="27_quest"]
 [ext_resource type="Script" uid="uid://dt566j6f1xhms" path="res://UI/Questbook/questbook.gd" id="28_questbook"]
@@ -164,15 +163,6 @@ script = ExtResource("22_io")
 [node name="Tooltip" parent="UI" unique_id=2087122307 instance=ExtResource("6_tooltip")]
 
 [node name="PauseMenu" parent="UI" unique_id=385702083 instance=ExtResource("10_pause")]
-
-[node name="MainMenu" type="Control" parent="UI" unique_id=1056519856]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-script = ExtResource("25_menu")
 
 [node name="Progression" type="Node" parent="." unique_id=1730245581]
 script = ExtResource("29_progression")

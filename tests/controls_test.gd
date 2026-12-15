@@ -15,6 +15,7 @@ func _initialize() -> void:
 	gm.save_manager.save_path = "user://test_controls.sav"
 	gm.save_manager.is_autosave_enabled = false
 	settings = gm.settings
+	settings.menu_language = "en"
 	db = root.get_node("Database")
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -80,22 +81,23 @@ func run() -> void:
 	pause.open_controls()
 	check(controls.visible, "Controls открылся из паузы")
 	check(not pause.get_node("CenterContainer/Panel").visible, "кнопки паузы спрятаны")
-	check(controls._key_buttons.size() == 11 + mini(db.build_categories.size(), 9), "строка на каждое видимое действие")
+	var bindings: ScrollContainer = controls.bindings
+	check(bindings._key_buttons.size() == 11 + mini(db.build_categories.size(), 9), "строка на каждое видимое действие")
 
 	print("== Перехват клавиши")
-	controls._on_key_pressed("interact")
-	check(controls._key_buttons["interact"].text == "Press a key...", "ждём нажатие")
-	controls._input(key_event(KEY_G))
+	bindings._key_buttons["interact"].pressed.emit()
+	check(bindings._key_buttons["interact"].text == "Press a key...", "ждём нажатие")
+	root.push_input(key_event(KEY_G), true)
 	check(settings.get_binding_key("interact") == KEY_G, "нажатие назначило G")
-	check(controls._key_buttons["interact"].text == "G", "кнопка показывает G")
-	controls._on_key_pressed("map_view")
+	check(bindings._key_buttons["interact"].text == "G", "кнопка показывает G")
+	bindings._key_buttons["map_view"].pressed.emit()
 	var before: int = settings.get_binding_key("map_view")
-	controls._input(key_event(KEY_ESCAPE))
+	root.push_input(key_event(KEY_ESCAPE), true)
 	check(settings.get_binding_key("map_view") == before, "Esc отменил выбор")
-	check(controls._key_buttons["map_view"].text == settings.get_binding_text("map_view"), "кнопка вернула прежнюю клавишу")
+	check(bindings._key_buttons["map_view"].text == settings.get_binding_text("map_view"), "кнопка вернула прежнюю клавишу")
 
 	print("== Сброс и закрытие")
-	controls._on_reset_all()
+	bindings.reset_all()
 	check(settings.get_binding_key("interact") == KEY_F, "Reset All вернул F")
 	check(settings.get_binding_key("map_view") == KEY_M, "Reset All вернул M")
 	controls.close()

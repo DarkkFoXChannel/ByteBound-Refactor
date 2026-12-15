@@ -11,17 +11,16 @@ const BORDER: int = 8
 # Море вокруг острова рисуется плитками воды на столько клеток, дальше — цвет фона
 const SEA_MARGIN: int = 40
 const SPAWN_CLEAR_RADIUS: int = 6
-# Залежи (Database.deposits): [сколько, мин. размер, макс. размер, расстояние от старта до первой].
-# Поверх части клеток залежи — глыбы той же руды (BOULDER_CHANCE): их ломают руками, бур на них не встанет
+# [число групп, минимум и максимум выходов в группе, отступ первой группы от старта].
 const VEINS: Dictionary = {
-	"Coal Deposit": [5, 24, 40, 8],
-	"Copper Deposit": [4, 24, 40, 10],
-	"Stone Deposit": [5, 16, 30, 6],
-	"Tin Deposit": [3, 20, 32, 14],
-	"Iron Deposit": [4, 24, 40, 18],
-	"Gold Deposit": [2, 16, 26, 30],
+	"Coal Deposit": [3, 4, 7, 8],
+	"Copper Deposit": [3, 4, 8, 10],
+	"Stone Deposit": [3, 3, 6, 7],
+	"Tin Deposit": [2, 3, 6, 14],
+	"Iron Deposit": [3, 4, 8, 12],
+	"Gold Deposit": [2, 3, 5, 26],
 }
-const BOULDER_CHANCE: float = 0.35
+const VEIN_RADIUS: int = 5
 # Плитки Environment_Tileset: начало набора травы и воды; маска углов (1 — левый верхний,
 # 2 — правый верхний, 4 — левый нижний, 8 — правый нижний) -> плитка в наборе
 const GRASS_ORIGIN: Vector2i = Vector2i(0, 0)
@@ -49,19 +48,27 @@ var decor_chance: float = 0.0
 
 # layers: Ground, Grass, Decor, Water, Objects. Возвращает клетку старта игрока
 func generate(map_seed: int, layers: Dictionary) -> Vector2i:
-	rng.seed = map_seed
-	_make_land(map_seed)
-	_smooth_land()
-	_smooth_land()
-	_keep_main_island()
-	_fill_lakes()
-	_make_dirt(map_seed)
+	generate_terrain(map_seed)
 	decor_chance = 1.0
 	for layer in layers.values():
 		layer.clear()
 	paint(layers, Rect2i(-SEA_MARGIN, -SEA_MARGIN, WIDTH + SEA_MARGIN * 2, HEIGHT + SEA_MARGIN * 2))
 	_place_objects(layers["Objects"], map_seed)
 	return center
+
+# Превью и игровой мир используют одну береговую линию без создания TileMap в меню.
+func generate_terrain(map_seed: int) -> void:
+	rng.seed = map_seed
+	land.clear()
+	dirt.clear()
+	occupied.clear()
+	deposits.clear()
+	_make_land(map_seed)
+	_smooth_land()
+	_smooth_land()
+	_keep_main_island()
+	_fill_lakes()
+	_make_dirt(map_seed)
 
 func _make_land(map_seed: int) -> void:
 	var noise: FastNoiseLite = FastNoiseLite.new()
@@ -174,14 +181,15 @@ func is_land_cell(cell: Vector2i) -> bool:
 	return true
 
 func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
-	# Залежи руды: первая — недалеко от старта, следующие всё дальше
-	for deposit in VEINS:
-		var vein: Array = VEINS[deposit]
-		for n in vein[0]:
-			var min_distance: float = vein[3] + n * 10.0
-			var start: Vector2i = _find_free_cell(min_distance, min_distance + 16.0)
-			if start != Vector2i(-1, -1):
-				_grow_vein(objects, deposit, start, rng.randi_range(vein[1], vein[2]))
+	# Сначала по одной группе каждого ресурса, затем дальние группы.
+	var groups: int = 0
+	for vein: Array in VEINS.values():
+		groups = maxi(groups, vein[0])
+	for n in groups:
+		for deposit: String in VEINS:
+			var vein: Array = VEINS[deposit]
+			if n < vein[0]:
+				_place_vein(deposit, rng.randi_range(vein[1], vein[2]), vein[3] + n * 12)
 
 	# Леса по второму шуму и редкие одиночные деревья и камни
 	var forest: FastNoiseLite = FastNoiseLite.new()
@@ -207,28 +215,46 @@ func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
 		_put_object(objects, "Tree", cell)
 		near_trees += 1
 
-# Пятно залежи растёт от начальной клетки, но не дальше радиуса круга такой площади (с запасом) —
-# получается плотное пятно с рваным краем, а не полоска. На части клеток — глыбы той же руды
-func _grow_vein(objects: TileMapLayer, deposit: String, start: Vector2i, size: int) -> void:
-	var vein: Array[Vector2i] = [start]
-	_put_deposit(objects, deposit, start)
-	var radius: float = sqrt(size / PI) * 1.3
-	var attempts: int = 0
-	while vein.size() < size and attempts < size * 8:
-		attempts += 1
-		var directions: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
-		var next: Vector2i = vein[rng.randi_range(0, vein.size() - 1)] + directions[rng.randi_range(0, 3)]
-		if Vector2(next - start).length() > radius:
-			continue
-		if is_land_cell(next) and not occupied.has(next) and not _is_near_spawn(next):
-			vein.append(next)
-			_put_deposit(objects, deposit, next)
+# Оставляем сушу под бур 2x2 при любом смещении относительно источника
+# и ещё один ряд снизу под ленту. Внутри группы площадки могут пересекаться.
+func _can_mine_here(cell: Vector2i) -> bool:
+	if _is_near_spawn(cell):
+		return false
+	for y in range(-1, 3):
+		for x in range(-1, 2):
+			var tile: Vector2i = cell + Vector2i(x, y)
+			if occupied.has(tile) or not is_land_cell(tile):
+				return false
+	return true
 
-func _put_deposit(objects: TileMapLayer, deposit: String, cell: Vector2i) -> void:
-	deposits[cell] = deposit
-	occupied[cell] = true
-	if rng.randf() < BOULDER_CHANCE:
-		_put_object(objects, Database.deposits[deposit]["Boulder"], cell)
+func _place_vein(deposit: String, count: int, distance: int) -> void:
+	for attempt in 60:
+		# На узком острове отдалённая группа может оказаться ближе к центру.
+		var start: Vector2i = _find_free_cell(distance if attempt < 30 else 7, distance + 12)
+		if not _can_mine_here(start):
+			continue
+		var vein: Array[Vector2i] = [start]
+		for trial in count * 16:
+			if vein.size() == count:
+				break
+			var base: Vector2i = vein[rng.randi_range(0, vein.size() - 1)]
+			var cell: Vector2i = base + Vector2i(rng.randi_range(-3, 3), rng.randi_range(-3, 3))
+			if cell.distance_squared_to(start) > VEIN_RADIUS * VEIN_RADIUS:
+				continue
+			# Разброс в 2–3 клетки, без сплошных участков и регулярной сетки.
+			var nearest: int = 100
+			for other in vein:
+				nearest = mini(nearest, cell.distance_squared_to(other))
+			if nearest >= 4 and nearest <= 13 and _can_mine_here(cell):
+				vein.append(cell)
+		if vein.size() < count:
+			continue
+		for cell in vein:
+			deposits[cell] = deposit
+			for y in range(-1, 3):
+				for x in range(-1, 2):
+					occupied[cell + Vector2i(x, y)] = true
+		return
 
 func _find_free_cell(min_distance: float, max_distance: float) -> Vector2i:
 	for attempt in 200:

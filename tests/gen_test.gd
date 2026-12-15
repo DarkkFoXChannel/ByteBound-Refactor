@@ -84,10 +84,15 @@ func run() -> void:
 	check(gm.player.global_position.distance_to(position) < 1.0, "игрок там же")
 
 	print("== Новый мир из меню")
-	root.get_node("GameManager").save_manager.new_world()
+	gm.save_manager.save_directory = "user://gen_test/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(gm.save_manager.save_directory))
+	gm.save_manager.prepare_new("Test", map_seed ^ 1)
+	reload_current_scene()
 	await frames(8)
 	world = gm.world
-	check(not FileAccess.file_exists(SAVE_PATH), "старое сохранение стёрто")
+	check(FileAccess.file_exists(SAVE_PATH), "старое сохранение осталось на месте")
+	check(FileAccess.file_exists(gm.save_manager.save_path), "новый мир записан отдельно")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(gm.save_manager.save_path))
 	check(world.map_seed != map_seed and world.terrain.tile_map_data != terrain_data, "сгенерирован другой остров")
 
 	print("\nFAILURES: ", failures)

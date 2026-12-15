@@ -97,7 +97,8 @@ func run() -> void:
 	stone_cell.mouse_exited.emit()
 	book.go_back()
 	book.open("Raw Copper")
-	check(book._get_sources("Raw Copper").size() >= 2, "у медной руды источники: глыба и бур на залежи")
+	var copper_sources: Array = book._get_sources("Raw Copper")
+	check(copper_sources.size() == 2 and copper_sources[0][1] == "Mine Copper Deposit" and copper_sources[1][0] == "Electric Drill", "медь из залежи: кирка и бур")
 	book.open("Electric Drill")
 	check(book.tab == book.MADE_BY and book._get_recipes_making("Electric Drill").is_empty(), "бур — из меню построек, ручного рецепта нет")
 
