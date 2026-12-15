@@ -1,8 +1,6 @@
 extends SceneTree
 
-# Верстак: ручная станция без энергии для базовых деталей и снаряжения. Ручного крафта «из воздуха» нет:
-# рецепт загружают в верстак, он делает его со временем, готовое забирают кнопкой Collect.
-# Снаряжение надевается щелчком в кармане. Ассемблер собирается без процессора
+# Старые верстаки остаются рабочими. В новых мирах детали и браслет делает сборщик.
 var main: Node
 var gm
 var bus
@@ -91,13 +89,13 @@ func run() -> void:
 
 	station.close()
 
-	print("== Ассемблер не делает снаряжение")
+	print("== Сборщик заменяет верстак")
 	var assembler_recipes: Array = []
 	for recipe in db.craftings:
 		if db.craftings[recipe]["Station"] == "Hand":
 			assembler_recipes.append(recipe)
 	check(assembler_recipes.has("Iron Gear") and assembler_recipes.has("Processor"), "ассемблер делает детали и процессоры")
-	check(not assembler_recipes.has("Backpack") and not assembler_recipes.has("Network Link"), "снаряжение — только верстак")
+	check(not assembler_recipes.has("Backpack") and assembler_recipes.has("Assemble Network Link"), "браслет доступен без верстака")
 
 	print("FAILURES: ", failures)
 	quit(failures)

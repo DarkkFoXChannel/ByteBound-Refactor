@@ -1,7 +1,7 @@
 class_name Drill
 extends Machine
 
-@export var mine_time: float = 3.0
+@export var mine_time: float = 2.5
 @export var output_limit: int = 50
 
 func _physics_process(delta: float) -> void:
@@ -14,8 +14,8 @@ func _physics_process(delta: float) -> void:
 		return
 	is_working = true
 	progress += delta * rate
-	if progress >= mine_time:
-		progress = 0.0
+	if progress + 0.00001 >= mine_time:
+		progress = maxf(0.0, progress - mine_time)
 		var ore: String = get_ore()
 		output[ore] = output.get(ore, 0) + 1
 		GameManager.discover(ore)

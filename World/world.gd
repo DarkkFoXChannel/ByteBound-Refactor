@@ -117,32 +117,38 @@ func is_in_hit_reach(cell: Vector2i) -> bool:
 	var player_cell: Vector2i = terrain.local_to_map(GameManager.player.global_position)
 	return absi(cell.x - player_cell.x) <= HIT_REACH and absi(cell.y - player_cell.y) <= HIT_REACH
 
-func get_object_health(cell: Vector2i) -> float:
+func get_max_health(cell: Vector2i) -> float:
 	var object: String = get_object_at(cell)
-	if object == "":
-		return 0.0
-	return object_health.get(cell, float(Database.objects[object].get("Health", 1)))
+	if object != "":
+		return float(Database.objects[object]["Health"])
+	return float(Database.DEPOSIT_HEALTH) if deposits.get_deposit(cell) != "" else 0.0
 
-# Из открытой залежи каждый удар добывает один предмет. Деревья и отдельные камни ломаются.
+func get_object_health(cell: Vector2i) -> float:
+	return object_health.get(cell, get_max_health(cell))
+
+# У залежи полоска показывает отдельный цикл добычи, сама клетка не истощается.
 func hit_object(world_pos: Vector2, damage: float = 1.0) -> void:
 	var cell: Vector2i = get_object_cell_at_mouse(world_pos)
 	if cell == Vector2i(-1, -1) or not is_in_hit_reach(cell) or damage <= 0.0:
 		return
 	var object: String = get_object_at(cell)
+	var layer: TileMapLayer = gather_layer if object != "" else deposits
+	var amount: int = 0
 	if object == "":
-		var drop: String = deposits.get_drop(cell)
-		# Удержание ЛКМ при полном кармане не создаёт бесконечную кучу предметов.
-		if GameManager.player.inventory.get_free_space(drop) <= 0:
+		var data: Dictionary = Database.deposits[deposits.get_deposit(cell)]
+		if GameManager.player.inventory.get_free_space(data.Drop) <= 0:
 			return
-		_flash_object(deposits, cell, HIT_FLASH, 0.2)
-		spawn_loot(drop, 1, deposits.map_to_local(cell))
-		return
+		amount = data.Yield
 	var health: float = get_object_health(cell) - damage
 	if health > 0.0:
 		object_health[cell] = health
-		_flash_object(gather_layer, cell, HIT_FLASH, 0.2)
+		_flash_object(layer, cell, HIT_FLASH, 0.2)
 		return
 	object_health.erase(cell)
+	if object == "":
+		_flash_object(layer, cell, HIT_FLASH, 0.3)
+		spawn_loot(deposits.get_drop(cell), amount, layer.map_to_local(cell))
+		return
 	_flash_object(gather_layer, cell, BREAK_FLASH, 0.3)
 	gather_layer.set_cell(cell, -1)
 	_drop_loot(object, gather_layer.map_to_local(cell))
@@ -187,7 +193,9 @@ func spawn_loot(item: String, amount: int, origin: Vector2) -> void:
 		var target: Vector2 = origin + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * LOOT_SPREAD
 		if is_player_near:
 			target = player_pos + player_pos.direction_to(origin) * 12.0 + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 4.0
-		spawn_world_item(item, pile_amount, origin, LOOT_PICKUP_DELAY).throw_to(target, 0.3)
+		var loot := spawn_world_item(item, pile_amount, origin, LOOT_PICKUP_DELAY)
+		loot.is_loot = true
+		loot.throw_to(target, 0.3)
 
 func spawn_world_item(item: String, amount: int, pos: Vector2, pickup_delay: float) -> WorldItem:
 	var world_item: WorldItem = WorldItem.new()
@@ -290,6 +298,15 @@ func get_object_cell_at_mouse(world_pos: Vector2) -> Vector2i:
 	if best_cell == Vector2i(-1, -1) and deposits and deposits.get_deposit(center_cell) != "" and not buildings.get_building(center_cell):
 		return center_cell
 	return best_cell
+
+# Верх спрайта над его настоящей клеткой, даже когда курсор на кроне.
+func get_resource_anchor(cell: Vector2i) -> Vector2:
+	var layer: TileMapLayer = gather_layer if get_object_at(cell) != "" else deposits
+	var image: Image = _get_hover_tile_image(layer, cell)
+	var pos: Vector2 = layer.map_to_local(cell) - Vector2(layer.get_cell_tile_data(cell).texture_origin)
+	if image != null:
+		pos.y += image.get_used_rect().position.y - image.get_height() * 0.5
+	return layer.to_global(pos)
 
 func set_hovered_object(cell: Vector2i, building: Building = null) -> void:
 	var layer: TileMapLayer = gather_layer if get_object_at(cell) != "" else deposits
@@ -462,6 +479,7 @@ func get_save_data() -> Dictionary:
 		Water = water_layer.tile_map_data,
 		Objects = gather_layer.tile_map_data,
 		Object_Limit = object_limit,
+		Object_Health = object_health.duplicate(),
 		Deposits = deposits.get_save_data(),
 		Drops = drops.get_children().map(func(world_item: WorldItem) -> Dictionary: return world_item.get_save_data()),
 	}
@@ -477,6 +495,11 @@ func load_save_data(data: Dictionary) -> void:
 	object_health.clear()
 	deposits.load_save_data(data.get("Deposits", {}))
 	_convert_old_objects(not data.has("Deposits"))
+	var saved_health: Dictionary = data.get("Object_Health", {})
+	for cell: Vector2i in saved_health:
+		var hp: float = float(saved_health[cell])
+		if hp > 0.0 and hp < get_max_health(cell):
+			object_health[cell] = hp
 	for drop in data.get("Drops", []):
 		if Database.items.has(drop["Item"]):
-			spawn_world_item(drop["Item"], drop["Amount"], drop["Position"], 0.0)
+			spawn_world_item(drop["Item"], drop["Amount"], drop["Position"], 0.0).is_loot = drop.get("Loot", false)

@@ -52,6 +52,8 @@ func check(cond: bool, what: String) -> void:
 		print("  FAIL ", what)
 
 func shot(name: String) -> void:
+	if shots_dir.is_empty() or DisplayServer.get_name() == "headless":
+		return
 	await frames(4)
 	var img: Image = root.get_texture().get_image()
 	img.save_png(shots_dir + "/" + name + ".png")
@@ -190,10 +192,10 @@ func run() -> void:
 
 	print("== 5. Ящик и цепочка деталей в пределах 8 типов")
 	clear_inventory()
-	give("Wood", 20)
+	give("Wood", 10)
 	buildings.place("Storage Crate", c16(Vector2i(16, 5)))
-	check(buildings.get_building(c16(Vector2i(16, 5))) != null and inv.get_amount("Wood") == 0, "ящик поставлен за 20 дерева")
-	# Детали делают верстак и ассемблер (workbench_test), здесь они уже готовы
+	check(buildings.get_building(c16(Vector2i(16, 5))) != null and inv.get_amount("Wood") == 0, "ящик поставлен за 10 дерева")
+	# Детали делает сборщик. Прохождение без выдачи предметов — first_line_test.
 	give("Iron Ingot", 6)
 	give("Gold Ingot", 3)
 	give("Copper Ingot", 5)
@@ -220,10 +222,10 @@ func run() -> void:
 	check(not storage_panel.visible, "книга рецептов закрыла ящик")
 	book.close()
 	interact_at(Vector2i(16, 5))
+	storage_panel.withdraw("Iron Ingot")
 	storage_panel.withdraw("Copper Ingot")
 	check(inv.get_amount("Copper Ingot") == 5, "медь взята из ящика")
 	storage_panel.close()
-	give("Bronze Ingot", 8)
 	check(buildings.can_pay("Burner Generator") and buildings.can_pay("Crusher") and buildings.can_pay("Electric Drill"), "материалов хватает на генератор, дробилку и бур")
 	check(types_ok(), "типов %d/%d: %s" % [inv.inventory_list.size(), inv.max_item_types, str(inv.inventory_list)])
 	await shot("04_hand_crafting")
@@ -292,7 +294,7 @@ func run() -> void:
 	var drill_ore: int = drill.output.get("Raw Copper", 0)
 	dismantle_at(Vector2i(20, 2))
 	check(world.deposits.get_deposit(o16(Vector2i(20, 2))) == "Copper Deposit", "после бура залежь осталась")
-	check(inv.get_amount("Electric Drill") == 0 and inv.get_amount("Bronze Ingot") == 4 and inv.get_amount("Iron Gear") == 3 and inv.get_amount("Circuit") == 1, "разборка вернула материалы бура, а не бур (+%d руды)" % drill_ore)
+	check(inv.get_amount("Electric Drill") == 0 and inv.get_amount("Iron Ingot") == 2 and inv.get_amount("Copper Ingot") == 1, "разборка вернула материалы бура, а не бур (+%d руды)" % drill_ore)
 
 	print("== 8. Режим строительства")
 	give("Conveyor Belt", 4)

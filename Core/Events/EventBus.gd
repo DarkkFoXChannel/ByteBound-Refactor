@@ -8,6 +8,9 @@ signal cell_dismantle(mouse_pos: Vector2)
 signal add_item_to_inventory(item: String, amount: int)
 signal remove_item_from_inventory(item: String, amount: int)
 signal inventory_changed
+signal loot_collected(item: String, amount: int)
+signal drill_delivery
+signal arm_delivered(target: String, item: String)
 
 # CRAFTING MENU
 signal item_crafted(item: String, amount: int)

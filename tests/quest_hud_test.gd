@@ -82,7 +82,7 @@ func run() -> void:
 	tutorial._check_goals()
 	hud._refresh()
 	check(has_text("Собери древесину") and has_text("награда"), "условия выполнены — задание ждёт награды")
-	check(not has_text("Построй верстак"), "следующее задание не открылось до награды")
+	check(not has_text("Поставь ящик"), "следующее задание не открылось до награды")
 	check(hud._toast.visible and hud._toast_title.text == "Условия выполнены: Собери древесину", "готовность показана плашкой у кнопки")
 
 	print("== Награда")

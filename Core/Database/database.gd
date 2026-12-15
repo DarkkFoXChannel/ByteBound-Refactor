@@ -67,13 +67,14 @@ var objects: Dictionary = {
 # Бесконечные источники для кирки и бура. Boulder нужен для чтения старых карт.
 # Atlas — левая верхняя плитка набора 3x3 в World/Deposits/Art/TF_Deposits.png.
 # SingleAtlas — варианты для одиночной клетки без соседей той же породы.
+const DEPOSIT_HEALTH: int = 5
 var deposits: Dictionary = {
-	"Stone Deposit" = {Drop = "Stone", Boulder = "Rock", Atlas = Vector2i(0, 0), SingleAtlas = _single_tiles(19)},
-	"Coal Deposit" = {Drop = "Coal", Boulder = "Coal Ore", Atlas = Vector2i(3, 0), SingleAtlas = _single_tiles(18)},
-	"Iron Deposit" = {Drop = "Raw Iron", Boulder = "Iron Ore", Atlas = Vector2i(6, 0), SingleAtlas = _single_tiles(20)},
-	"Copper Deposit" = {Drop = "Raw Copper", Boulder = "Copper Ore", Atlas = Vector2i(9, 0), SingleAtlas = _single_tiles(21)},
-	"Tin Deposit" = {Drop = "Raw Tin", Boulder = "Tin Ore", Atlas = Vector2i(12, 0), SingleAtlas = _single_tiles(22)},
-	"Gold Deposit" = {Drop = "Raw Gold", Boulder = "Gold Ore", Atlas = Vector2i(15, 0), SingleAtlas = _single_tiles(23)},
+	"Stone Deposit" = {Yield = 3, Drop = "Stone", Boulder = "Rock", Atlas = Vector2i(0, 0), SingleAtlas = _single_tiles(19)},
+	"Coal Deposit" = {Yield = 2, Drop = "Coal", Boulder = "Coal Ore", Atlas = Vector2i(3, 0), SingleAtlas = _single_tiles(18)},
+	"Iron Deposit" = {Yield = 2, Drop = "Raw Iron", Boulder = "Iron Ore", Atlas = Vector2i(6, 0), SingleAtlas = _single_tiles(20)},
+	"Copper Deposit" = {Yield = 2, Drop = "Raw Copper", Boulder = "Copper Ore", Atlas = Vector2i(9, 0), SingleAtlas = _single_tiles(21)},
+	"Tin Deposit" = {Yield = 2, Drop = "Raw Tin", Boulder = "Tin Ore", Atlas = Vector2i(12, 0), SingleAtlas = _single_tiles(22)},
+	"Gold Deposit" = {Yield = 2, Drop = "Raw Gold", Boulder = "Gold Ore", Atlas = Vector2i(15, 0), SingleAtlas = _single_tiles(23)},
 }
 
 func _single_tiles(column: int) -> Array[Vector2i]:
@@ -200,6 +201,7 @@ var items: Dictionary = {
 		Description = "Perfect contacts for circuits.",
 	},
 	"Bronze Ingot" = {
+		Stage = "steam",
 		Icon_Path = ITEMS_PATH + "Ingots/Bronze Ingot.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -249,6 +251,7 @@ var items: Dictionary = {
 		Description = "Iron hardened with coal. Frames for advanced machines.",
 	},
 	"Processor" = {
+		Stage = "industrial",
 		Icon_Path = ITEMS_PATH + "Components/Processor.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -291,6 +294,7 @@ var items: Dictionary = {
 		Description = "Bulk storage: only 4 item types, but up to 16384 items. Set a filter on a Disk Workbench to keep ores on it.",
 	},
 	"Motor" = {
+		Stage = "industrial",
 		Icon_Path = ITEMS_PATH + "Components/Motor.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -298,6 +302,7 @@ var items: Dictionary = {
 		Description = "Upgrade for crushers, drills and assemblers: +50% speed and +50% power per motor, up to 2.",
 	},
 	"Heating Coil" = {
+		Stage = "industrial",
 		Icon_Path = ITEMS_PATH + "Components/Heating Coil.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -305,7 +310,7 @@ var items: Dictionary = {
 		Description = "Electric furnace upgrade: +50% speed and +50% power per coil, up to 2.",
 	},
 	"Conveyor Belt" = {
-		Stage = "industrial",
+		Stage = "manual",
 		Category = "Logistics",
 		Build_Cost = {"Iron Ingot": 1},
 		Icon_Path = BUILDINGS_PATH + "Conveyor/Conveyor Belt Icon.png",
@@ -331,7 +336,7 @@ var items: Dictionary = {
 		Description = "Takes an item from behind and puts it in front - only what the target can use. Unloads crates, feeds machines from any side. R - turn, F - keep amount. 5 W while moving.",
 	},
 	"Pipe" = {
-		Stage = "industrial",
+		Stage = "steam",
 		Category = "Logistics",
 		Build_Cost = {"Iron Ingot": 1},
 		Icon_Path = BUILDINGS_PATH + "Pipe/Pipe Icon.png",
@@ -344,7 +349,7 @@ var items: Dictionary = {
 		Description = "Carries water and steam. Lay it under pumps, boilers and turbines; it can share a cell with a cable.",
 	},
 	"Water Pump" = {
-		Stage = "industrial",
+		Stage = "steam",
 		Category = "Mining",
 		Build_Cost = {"Iron Ingot": 2, "Iron Gear": 2, "Stone": 6},
 		Icon_Path = BUILDINGS_PATH + "WaterPump/Water Pump Icon.png",
@@ -357,7 +362,7 @@ var items: Dictionary = {
 		Description = "Build it on the shore: pumps 30 water per second into the pipe under it. Needs no power.",
 	},
 	"Boiler" = {
-		Stage = "industrial",
+		Stage = "steam",
 		Category = "Power",
 		Build_Cost = {"Stone": 12, "Bronze Ingot": 4, "Iron Ingot": 2},
 		Icon_Path = BUILDINGS_PATH + "Boiler/Boiler Icon.png",
@@ -370,7 +375,7 @@ var items: Dictionary = {
 		Description = "Burns wood or coal and boils water from its pipe into steam. Twice the energy from coal of a burner generator.",
 	},
 	"Steam Turbine" = {
-		Stage = "industrial",
+		Stage = "steam",
 		Category = "Power",
 		Build_Cost = {"Iron Gear": 4, "Bronze Ingot": 4, "Copper Wire": 8, "Iron Ingot": 2},
 		Icon_Path = BUILDINGS_PATH + "SteamTurbine/Steam Turbine Icon.png",
@@ -413,7 +418,7 @@ var items: Dictionary = {
 	"Storage Crate" = {
 		Stage = "manual",
 		Category = "Base",
-		Build_Cost = {"Wood": 20},
+		Build_Cost = {"Wood": 10},
 		Icon_Path = BUILDINGS_PATH + "StorageCrate/Storage Crate.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -430,10 +435,10 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "StoneFurnace/stone_furnace.tscn",
-		Description = "Smelts ores and alloys. Needs coal, no power.",
+		Description = "Smelts ore or dust. Burns wood or coal.",
 	},
 	"Workbench" = {
-		Stage = "manual",
+		Legacy = true, # Оставляем постройки и содержимое старых миров.
 		Category = "Production",
 		Build_Cost = {"Wood": 10, "Stone": 4},
 		Icon_Path = BUILDINGS_PATH + "Workbench/Workbench Icon.png",
@@ -447,9 +452,9 @@ var items: Dictionary = {
 		Manual = true,
 	},
 	"Burner Generator" = {
-		Stage = "industrial",
+		Stage = "manual",
 		Category = "Power",
-		Build_Cost = {"Stone": 12, "Iron Gear": 2, "Copper Wire": 2},
+		Build_Cost = {"Stone": 6, "Copper Ingot": 2},
 		Icon_Path = BUILDINGS_PATH + "BurnerGenerator/Burner Generator Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -460,7 +465,7 @@ var items: Dictionary = {
 	"Crusher" = {
 		Stage = "industrial",
 		Category = "Production",
-		Build_Cost = {"Stone": 10, "Bronze Ingot": 4, "Iron Gear": 2, "Circuit": 1},
+		Build_Cost = {"Stone": 10, "Iron Ingot": 4, "Iron Gear": 2, "Circuit": 1},
 		Icon_Path = BUILDINGS_PATH + "Crusher/Crusher Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -469,9 +474,9 @@ var items: Dictionary = {
 		Description = "Crushes raw ore into dust: double ingots. Uses 30 W.",
 	},
 	"Electric Drill" = {
-		Stage = "industrial",
+		Stage = "manual",
 		Category = "Mining",
-		Build_Cost = {"Bronze Ingot": 4, "Iron Gear": 3, "Circuit": 1},
+		Build_Cost = {"Iron Ingot": 2, "Copper Ingot": 1},
 		Icon_Path = BUILDINGS_PATH + "ElectricDrill/Electric Drill Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -490,12 +495,12 @@ var items: Dictionary = {
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "Sapling/sapling.tscn",
 		Walkable = true,
-		Description = "Plant it on grass. Grows into a tree in about a minute and a half.",
+		Description = "Plant it on grass. Grows into a tree in about five minutes.",
 	},
 	"Electric Furnace" = {
 		Stage = "industrial",
 		Category = "Production",
-		Build_Cost = {"Stone": 12, "Bronze Ingot": 4, "Copper Wire": 6, "Circuit": 2},
+		Build_Cost = {"Stone": 12, "Iron Ingot": 4, "Copper Wire": 6, "Circuit": 2},
 		Icon_Path = BUILDINGS_PATH + "ElectricFurnace/Electric Furnace Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -574,16 +579,15 @@ var items: Dictionary = {
 		Description = "Dual-core: gives the network 2 cores of 4 processes. A printer or scanner uses one process while it works. 10 W.",
 	},
 	"Assembler" = {
-		Stage = "industrial",
+		Stage = "manual",
 		Category = "Production",
-		# Без процессора: процессоры делает сам ассемблер, а детали для него — верстак
-		Build_Cost = {"Iron Ingot": 4, "Iron Gear": 4, "Circuit": 2},
+		Build_Cost = {"Iron Ingot": 2, "Copper Ingot": 1},
 		Icon_Path = BUILDINGS_PATH + "Assembler/Assembler Icon.png",
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "Assembler/assembler.tscn",
-		Description = "Powered workbench: makes parts (gears, wire, circuits). 20 W.",
+		Description = "Makes parts from ingots. Load it by hand or with robot arms. 20 W.",
 	},
 	"Network Terminal" = {
 		Stage = "digital",
@@ -630,7 +634,7 @@ var items: Dictionary = {
 # Name — как показывать (по умолчанию = ключ), Result (по умолчанию = ключ, "" — ничего),
 # Amount (1), Time в секундах (0 — мгновенно), Power — сколько Вт даёт топливо в генераторе
 var craftings: Dictionary = {
-	# Верстак: базовые детали медленнее ассемблера (его рецепты — ниже, станция "Hand")
+	# Старый верстак остаётся рабочим только в сохранениях.
 	"Workbench Iron Gear" = {
 		Station = "Workbench",
 		Name = "Iron Gear",
@@ -707,6 +711,13 @@ var craftings: Dictionary = {
 		Time = 20.0,
 		Power = 120.0,
 	},
+	"Assemble Network Link" = {
+		Station = "Hand",
+		Name = "Network Link",
+		Result = "Network Link",
+		Ingredients = {"Processor": 2, "Glass": 2, "Steel Ingot": 1},
+		Time = 5.0,
+	},
 	"Network Link" = {
 		Station = "Workbench",
 		Ingredients = {"Processor": 2, "Glass": 2, "Steel Ingot": 1},
@@ -716,22 +727,22 @@ var craftings: Dictionary = {
 	"Copper Ingot" = {
 		Station = "Stone Furnace",
 		Ingredients = {"Raw Copper": 1},
-		Time = 10.0,
+		Time = 5.0,
 	},
 	"Tin Ingot" = {
 		Station = "Stone Furnace",
 		Ingredients = {"Raw Tin": 1},
-		Time = 10.0,
+		Time = 5.0,
 	},
 	"Iron Ingot" = {
 		Station = "Stone Furnace",
 		Ingredients = {"Raw Iron": 1},
-		Time = 10.0,
+		Time = 5.0,
 	},
 	"Gold Ingot" = {
 		Station = "Stone Furnace",
 		Ingredients = {"Raw Gold": 1},
-		Time = 10.0,
+		Time = 5.0,
 	},
 	"Bronze Ingot" = {
 		Station = "Alloy Smelter",
@@ -744,34 +755,34 @@ var craftings: Dictionary = {
 		Ingredients = {"Crushed Copper": 1},
 		Result = "Copper Ingot",
 		Amount = 1,
-		Time = 10.0,
+		Time = 5.0,
 	},
 	"Tin Ingot (Dust)" = {
 		Station = "Stone Furnace",
 		Ingredients = {"Crushed Tin": 1},
 		Result = "Tin Ingot",
 		Amount = 1,
-		Time = 10.0,
+		Time = 5.0,
 	},
 	"Iron Ingot (Dust)" = {
 		Station = "Stone Furnace",
 		Ingredients = {"Crushed Iron": 1},
 		Result = "Iron Ingot",
 		Amount = 1,
-		Time = 10.0,
+		Time = 5.0,
 	},
 	"Gold Ingot (Dust)" = {
 		Station = "Stone Furnace",
 		Ingredients = {"Crushed Gold": 1},
 		Result = "Gold Ingot",
 		Amount = 1,
-		Time = 10.0,
+		Time = 5.0,
 	},
 	"Glass" = {
 		Station = "Stone Furnace",
 		Ingredients = {"Sand": 1},
 		Amount = 1,
-		Time = 10.0,
+		Time = 5.0,
 	},
 
 	"Electric Copper Ingot" = {
@@ -779,63 +790,63 @@ var craftings: Dictionary = {
 		Station = "Electric Furnace",
 		Ingredients = {"Raw Copper": 1},
 		Result = "Copper Ingot",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Electric Tin Ingot" = {
 		Name = "Tin Ingot",
 		Station = "Electric Furnace",
 		Ingredients = {"Raw Tin": 1},
 		Result = "Tin Ingot",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Electric Iron Ingot" = {
 		Name = "Iron Ingot",
 		Station = "Electric Furnace",
 		Ingredients = {"Raw Iron": 1},
 		Result = "Iron Ingot",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Electric Gold Ingot" = {
 		Name = "Gold Ingot",
 		Station = "Electric Furnace",
 		Ingredients = {"Raw Gold": 1},
 		Result = "Gold Ingot",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Electric Copper Dust" = {
 		Name = "Copper Ingot (Dust)",
 		Station = "Electric Furnace",
 		Ingredients = {"Crushed Copper": 1},
 		Result = "Copper Ingot",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Electric Tin Dust" = {
 		Name = "Tin Ingot (Dust)",
 		Station = "Electric Furnace",
 		Ingredients = {"Crushed Tin": 1},
 		Result = "Tin Ingot",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Electric Iron Dust" = {
 		Name = "Iron Ingot (Dust)",
 		Station = "Electric Furnace",
 		Ingredients = {"Crushed Iron": 1},
 		Result = "Iron Ingot",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Electric Gold Dust" = {
 		Name = "Gold Ingot (Dust)",
 		Station = "Electric Furnace",
 		Ingredients = {"Crushed Gold": 1},
 		Result = "Gold Ingot",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Electric Glass" = {
 		Name = "Glass",
 		Station = "Electric Furnace",
 		Ingredients = {"Sand": 1},
 		Result = "Glass",
-		Time = 5.0,
+		Time = 2.5,
 	},
 	"Steel Ingot" = {
 		Station = "Electric Furnace",
@@ -934,13 +945,15 @@ var build_categories: Array = [
 # Постройка или предмет попадает в эру полем Stage; без Stage — открыт всегда
 var stages: Array[Dictionary] = [
 	{Id = "manual", Name = "Manual"},
-	{Id = "steam", Name = "Steam"},
+	{Id = "steam", Name = "Steam", Unlock_Item = "Bronze Ingot"},
 	{Id = "industrial", Name = "Industrial", Unlock_Item = "Iron Gear"},
 	{Id = "digital", Name = "Digital", Unlock_Item = "Processor"},
 ]
 
 # Открыт ли предмет игроку (эры). Решает модуль Progression; без него открыто всё
 func is_item_open(item: String) -> bool:
+	if items.get(item, {}).get("Legacy", false):
+		return false
 	var progression: Node = get_tree().get_first_node_in_group("progression")
 	return progression == null or progression.is_item_open(item)
 

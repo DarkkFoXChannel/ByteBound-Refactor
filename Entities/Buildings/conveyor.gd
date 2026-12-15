@@ -200,6 +200,8 @@ func _apply_move(entry: Dictionary, next: Conveyor) -> void:
 		var building: Building = GameManager.buildings.get_building(cell + direction)
 		if building.insert_item(entry["Item"], 1) != 1:
 			items.append(entry)
+		elif building is Storage and entry.get("FromDrill", false):
+			EventBus.drill_delivery.emit()
 		return
 	entry["From"] = Vector2(cell - next.cell) * TILE
 	next.items.append(entry)
@@ -221,10 +223,13 @@ func insert_item(item: String, amount: int) -> int:
 
 # Предмет от руки с этой стороны (from — от этой ленты к руке): рука держит его над серединой ленты,
 # hand — где захват относительно середины ленты, оттуда предмет и опускается
-func receive_from(item: String, from: Vector2i, hand: Vector2 = Vector2.ZERO) -> bool:
+func receive_from(item: String, from: Vector2i, hand: Vector2 = Vector2.ZERO, from_drill: bool = false) -> bool:
 	if not can_receive_from(from):
 		return false
-	items.append(_new_item(item, hand))
+	var entry: Dictionary = _new_item(item, hand)
+	if from_drill:
+		entry["FromDrill"] = true
+	items.append(entry)
 	return true
 
 func can_receive_from(from: Vector2i) -> bool:
@@ -407,7 +412,9 @@ func get_info() -> String:
 	return item_name + "\nCarrying: " + items[0]["Item"]
 
 func get_save_data() -> Dictionary:
-	return {Direction = direction, Items = items.map(func(entry: Dictionary) -> String: return entry["Item"]), Bend = bend}
+	# На ленте одно место. Сохраняем источник груза вместе с ним, старые записи читаются как раньше.
+	return {Direction = direction, Items = items.map(func(entry: Dictionary) -> String: return entry["Item"]),
+		FromDrill = not items.is_empty() and items[0].get("FromDrill", false), Bend = bend}
 
 func load_save_data(data: Dictionary) -> void:
 	direction = data.get("Direction", Vector2i.RIGHT)
@@ -417,3 +424,5 @@ func load_save_data(data: Dictionary) -> void:
 	for item in data.get("Items", []):
 		if items.is_empty() and Database.items.has(item):
 			items.append(_new_item(item, Vector2.ZERO))
+			if data.get("FromDrill", false):
+				items[0]["FromDrill"] = true

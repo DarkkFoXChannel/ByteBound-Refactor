@@ -39,6 +39,13 @@ func cell_screen(cell: Vector2i) -> Vector2:
 	return root.get_canvas_transform() * world.terrain.map_to_local(cell)
 
 func move_mouse(viewport_pos: Vector2) -> void:
+	if DisplayServer.get_name() == "headless":
+		# Виртуальная мышь неподвижна, подводим под неё выбранную клетку.
+		var target: Vector2 = root.canvas_transform.affine_inverse() * viewport_pos
+		gm.camera.enabled = false
+		root.canvas_transform = Transform2D(0.0, root.get_mouse_position() - target)
+		await frames(2)
+		return
 	var pos: Vector2 = to_window(viewport_pos)
 	Input.warp_mouse(pos)
 	var motion := InputEventMouseMotion.new()
@@ -96,7 +103,8 @@ func run() -> void:
 	var tooltip = main.get_node("UI/Tooltip")
 	await wait(0.4)
 	check(not player.is_attacking, "после отпускания ЛКМ удар закончился")
-	check(tooltip.text.contains("%d / %d" % [max_health - 1, max_health]) and tooltip.text.contains("LMB"), "подсказка: здоровье и LMB: " + tooltip.text.replace("\n", " | "))
+	check(tooltip.text == "Rock" and tooltip.resource_tag.visible and tooltip.resource_tag.health == max_health - 1, "только название и шкала после удара")
+	check(not tooltip.keys_box.is_visible_in_tree() and not tooltip.body_label.is_visible_in_tree(), "нет клавиш и числовой подписи")
 
 	print("== F больше не добывает")
 	var stone_before: int = inv.get_amount("Stone")

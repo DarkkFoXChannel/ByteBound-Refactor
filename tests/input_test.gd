@@ -192,8 +192,8 @@ func run() -> void:
 	gm.camera.snap_to_player()
 	await frames(5)
 	await move_mouse(object_screen(tree_cell))
-	await frames(2)
-	check(tooltip.visible and tooltip.text.begins_with("Tree") and tooltip.text.contains("LMB"), "подсказка над деревом: ЛКМ")
+	await create_timer(0.2).timeout
+	check(tooltip.visible and tooltip.text == "Tree" and tooltip.resource_tag.health == 5, "над деревом название и полная шкала")
 	var wood_before: int = inv.get_amount("Wood")
 	await key(KEY_F)
 	check(inv.get_amount("Wood") == wood_before and gm.world.get_object_at(o16(tree_cell)) == "Tree", "F дерево не собирает")

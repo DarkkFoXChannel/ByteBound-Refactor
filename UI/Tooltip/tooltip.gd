@@ -42,11 +42,14 @@ var text: String = ""
 var number_regex: RegEx = RegEx.create_from_string("[-+]?\\d+(\\.\\d+)?(/\\d+)?%?")
 var word_icon_regex: RegEx = RegEx.create_from_string("\\b(Water|Steam|Batteries) (?=[-+]?\\d)")
 var key_style: StyleBoxFlat = StyleBoxFlat.new()
+var resource_tag := preload("res://UI/Tooltip/resource_tag.gd").new()
 var world_hover_key: String = ""
 var world_hover_time: float = 0.0
 
 func _ready() -> void:
 	visible = false
+	resource_tag.hide()
+	add_child(resource_tag)
 	key_style.bg_color = Color("2a2a3c")
 	key_style.set_border_width_all(2)
 	key_style.border_color = LABEL_COLOR
@@ -68,7 +71,8 @@ func _process(delta: float) -> void:
 			world_hover_key = target_key
 			world_hover_time = 0.0
 		world_hover_time += delta
-		if world_hover_time < 2.0:
+		var delay: float = 0.12 if content.has("Health") else 2.0
+		if world_hover_time < delay:
 			visible = false
 			text = ""
 			return
@@ -82,21 +86,30 @@ func _process(delta: float) -> void:
 	if not visible:
 		text = ""
 		return
-	# Огонёк мигает вместе с машиной, поэтому его цвет обновляется каждый кадр
-	led_badge.visible = content.has("Led")
-	if led_badge.visible:
-		led.color = content["Led"]
-	var new_text: String = _get_plain_text(content)
-	if new_text != text:
-		text = new_text
-		_show(content)
+	var is_resource: bool = content.has("Health")
+	if resource_tag.visible != is_resource:
+		resource_tag.visible = is_resource
+		$Background.visible = not is_resource
+		$MarginContainer.visible = not is_resource
+		text = ""
+	if is_resource:
+		resource_tag.update_tag(world_hover_key, content)
+		text = content.Title
+	else:
+		# Огонёк мигает вместе с машиной, поэтому его цвет обновляется каждый кадр
+		led_badge.visible = content.has("Led")
+		if led_badge.visible:
+			led.color = content["Led"]
+		var new_text: String = _get_plain_text(content)
+		if new_text != text:
+			text = new_text
+			_show(content)
 	reset_size()
 	var screen_size: Vector2 = get_viewport_rect().size
 	var tooltip_pos: Vector2 = get_viewport().get_mouse_position() + Vector2(18.0, 18.0)
 	if world_hover_key != "":
 		tooltip_pos = world_anchor - Vector2(size.x / 2.0, size.y + 8.0)
-	tooltip_pos.x = minf(tooltip_pos.x, screen_size.x - size.x - 4.0)
-	tooltip_pos.y = minf(tooltip_pos.y, screen_size.y - size.y - 4.0)
+	tooltip_pos = tooltip_pos.clamp(Vector2(4, 4), screen_size - size - Vector2(4, 4))
 	position = tooltip_pos.round()
 
 # Содержимое: Title, Icon, Body (строки состояния), Network, Keys (ряды пар [клавиша, действие]), Led
@@ -132,7 +145,7 @@ func _get_hover_content() -> Dictionary:
 		return _get_item_content(bench["Item"], [[["LMB", bench["Action"]]]])
 
 	var buildings: Node2D = GameManager.buildings
-	if GameManager.is_mouse_over_ui() or buildings.build_item != "":
+	if GameManager.is_mouse_over_ui() or buildings.build_item != "" or GameManager.camera.is_map_view:
 		return {}
 	var cell: Vector2i = buildings.get_mouse_cell()
 	# Свои постройки видно издалека, а ресурсы — только в пределах дотягивания,
@@ -149,27 +162,18 @@ func _get_hover_content() -> Dictionary:
 		return _with_world_anchor(content, "building:%s:%s" % [building.cell, building.item_name], anchor)
 	var world: Node2D = buildings.get_parent()
 	var object_cell: Vector2i = world.get_object_cell_at_mouse(world.get_global_mouse_position())
+	if object_cell == Vector2i(-1, -1) or not GameManager.is_in_reach(buildings.terrain.map_to_local(object_cell)):
+		return {}
 	var object: String = world.get_object_at(object_cell)
-	var can_hit: bool = object_cell != Vector2i(-1, -1) and world.is_in_hit_reach(object_cell)
-	if object != "" and can_hit:
-		var content: Dictionary = {Title = object, Keys = [[["LMB", "break"]]]}
-		var max_health: float = Database.objects[object].get("Health", 1)
-		var health: float = world.get_object_health(object_cell)
-		if health < max_health:
-			content["Body"] = "Health: %d / %d" % [ceili(health), roundi(max_health)]
-		var world_pos: Vector2 = world.gather_layer.to_global(world.gather_layer.map_to_local(object_cell)) - Vector2(world.gather_layer.get_cell_tile_data(object_cell).texture_origin)
-		return _with_world_anchor(content, "object:%s:%s" % [object_cell, object], world_pos + Vector2(0, -24))
-	var deposits: Deposits = world.deposits
-	if is_near and object == "" and object_cell == cell and deposits and deposits.get_deposit(cell) != "":
-		var drop: String = deposits.get_drop(cell)
-		var world_pos: Vector2 = deposits.to_global(deposits.map_to_local(cell))
-		var content: Dictionary = {Title = deposits.get_deposit(cell), Icon = Database.get_item_icon(drop), Body = "Unlimited"}
-		if can_hit and GameManager.player.inventory.get_free_space(drop) <= 0:
-			content["Body"] = "Inventory full"
-		elif can_hit:
-			content["Keys"] = [[["LMB", "mine"]]]
-		return _with_world_anchor(content, "deposit:%s" % cell, world_pos + Vector2(0, -18))
-	return {}
+	var deposit: bool = object == ""
+	var name_tag: String = world.deposits.get_deposit(object_cell) if deposit else object
+	var drop: String = world.deposits.get_drop(object_cell) if deposit else Database.objects[object].Drop
+	var resource_data: Dictionary = {
+		Title = name_tag, Icon = Database.get_item_icon(drop),
+		Health = ceili(world.get_object_health(object_cell)), MaxHealth = ceili(world.get_max_health(object_cell)),
+		Full = GameManager.player.inventory.get_free_space(drop) <= 0,
+	}
+	return _with_world_anchor(resource_data, "resource:%s:%s" % [object_cell, name_tag], world.get_resource_anchor(object_cell))
 
 func _with_world_anchor(content: Dictionary, key: String, world_pos: Vector2) -> Dictionary:
 	content["WorldKey"] = key

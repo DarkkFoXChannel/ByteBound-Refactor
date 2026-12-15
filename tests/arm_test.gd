@@ -196,5 +196,21 @@ func run() -> void:
 	b.dismantle(Vector2i(32, 20))
 	check(gm.player.inventory.get_amount("Coal") == coal_before + 1, "уголь из руки вернулся при разборке")
 
+	print("== Ящик под генератором: рука пополняет запас после сгорания угля")
+	generator.stop()
+	generator.take_input("Coal", generator.get_stock("Coal"))
+	generator.select_recipe("Burn Coal")
+	generator.put_input("Coal", 2)
+	var fuel_crate = put("Storage Crate", Vector2i(44, 37))
+	var fuel_arm = put("Robot Arm", Vector2i(45, 36), Vector2i.UP)
+	fuel_crate.add("Coal", 8)
+	gm.world.deposits.set_deposit(Vector2i(40, 34), "Coal Deposit")
+	put("Electric Drill", Vector2i(40, 34))
+	await wait_game(1.5)
+	check(generator.progress > 0.0 and fuel_crate.get_stock("Coal") == 8 and fuel_arm.held == "", "при двух углях в работающем генераторе рука ждёт")
+	generator.progress = db.craftings["Burn Coal"]["Time"] - 0.1
+	await wait_game(2.0)
+	check(generator.get_stock("Coal") == 2 and fuel_crate.get_stock("Coal") == 7 and fuel_arm.held == "", "один уголь сгорел — рука из ящика пополнила запас до двух")
+
 	print("FAILURES: ", failures)
 	quit(failures)

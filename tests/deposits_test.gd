@@ -72,7 +72,7 @@ func run() -> void:
 	root.canvas_transform = Transform2D(0.0, root.get_mouse_position() - pos)
 	await frames(2)
 	var tip: Dictionary = main.get_node("UI/Tooltip")._get_hover_content()
-	check(tip.get("Title") == "Copper Deposit" and tip.has("Keys"), "у открытой залежи есть подсказка о добыче")
+	check(tip.get("Title") == "Copper Deposit" and tip.get("Health") == 5 and not tip.has("Keys") and not tip.has("Body"), "на залежи только название, значок и пять делений")
 	check(gm.world.active_hover_outline != null and gm.world.active_hover_outline.outline_texture != null, "у залежи есть контур")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -83,11 +83,22 @@ func run() -> void:
 	click.pressed = false
 	root.push_input(click, true)
 	await create_timer(1.5).timeout
+	var tag = main.get_node("UI/Tooltip").resource_tag
+	check(tag.is_visible_in_tree() and tag.health == 4 and tag.maximum == 5, "первый удар виден на шкале")
 	gm.camera.enabled = true
-	check(gm.player.inventory.get_amount("Raw Copper") == 1, "добыча по клику попала в карман")
+	check(gm.player.inventory.get_amount("Raw Copper") == 0, "одним ударом медь не добыть")
 	for i in 3:
 		gm.world.hit_object(pos)
-	check(gm.world.drops.get_child_count() == 3, "три удара по одной клетке — три предмета")
+	check(gm.world.drops.get_child_count() == 0 and gm.world.get_object_health(ore_cell) == 1, "после четырёх ударов остался один")
+	var paused_data: Dictionary = gm.world.get_save_data()
+	gm.world.load_save_data(paused_data)
+	check(gm.world.get_object_health(ore_cell) == 1, "частичная выработка сохраняется")
+	gm.world.hit_object(pos)
+	check(gm.world.drops.get_child_count() == 2 and gm.world.get_object_health(ore_cell) == 5, "пятый удар даёт две руды и новую шкалу")
+	await create_timer(1.0).timeout
+	check(gm.player.inventory.get_amount("Raw Copper") == 2, "добыча притянулась в карман")
+	for i in 5:
+		gm.world.hit_object(pos)
 	for drop in gm.world.drops.get_children():
 		check(drop.item == "Raw Copper" and drop.amount == 1, "из медной залежи выпала медь")
 		drop._pick_up()
@@ -96,8 +107,9 @@ func run() -> void:
 	check(deposits.get_drop(ore_cell) == "Raw Copper" and deposits.get_cell_source_id(ore_cell) == 0, "кирка не уничтожила залежь")
 	var free_space: int = gm.player.inventory.get_free_space("Raw Copper")
 	bus.add_item_to_inventory.emit("Raw Copper", free_space)
-	gm.world.hit_object(pos)
-	check(gm.world.drops.get_child_count() == 0, "при полном кармане руда не копится на земле")
+	for i in 6:
+		gm.world.hit_object(pos)
+	check(gm.world.drops.get_child_count() == 0 and gm.world.get_object_health(ore_cell) == 5, "при полном кармане руда не копится на земле")
 	bus.remove_item_from_inventory.emit("Raw Copper", free_space)
 
 	print("== Бур и его основание")
@@ -128,8 +140,9 @@ func run() -> void:
 		drill.output.clear()
 	check(drill.has_job() and deposits.get_drop(ore_cell) == "Raw Copper", "после 1050 единиц бур продолжает работать")
 	b.dismantle(ore_cell)
-	gm.world.hit_object(pos)
-	check(gm.world.drops.get_child_count() == 1, "после демонтажа снова можно добывать вручную")
+	for i in 5:
+		gm.world.hit_object(pos)
+	check(gm.world.drops.get_child_count() == 2, "после демонтажа снова можно добывать вручную")
 	for drop in gm.world.drops.get_children():
 		drop._pick_up()
 	await frames(2)

@@ -13,7 +13,6 @@ extends Control
 
 const WIDTH: float = 500.0
 const STATUS_WIDTH: float = 300.0
-const MARGIN: float = 10.0
 const PAD: float = 10.0
 const GAP: float = 10.0
 const RADIUS: int = 8
@@ -39,10 +38,6 @@ const FONT: Font = preload("res://Core/Fonts/Monocraft.ttf")
 const FONT_SIZE: int = 12
 const REFRESH_TIME: float = 0.25
 const MESSAGE_TIME: float = 3.0
-# Сколько места окно оставляет сверху (верхняя панель) и снизу (вкладки построек)
-const TOP_LIMIT: float = 44.0
-const BOTTOM_LIMIT: float = 60.0
-const SLIDE: float = 24.0
 # Продукт рецептов без результата (топливо генератора и котла)
 const POWER: String = "#power"
 const OTHER_PANELS: Array[String] = ["storage_panel", "beacon_panel", "network_panel", "robot_arm_panel", "disk_workbench_panel", "network_io_panel"]
@@ -224,7 +219,11 @@ func get_state() -> Array:
 # Всё, что видно в окне, кроме огонька и полосок (они рисуются каждый кадр)
 func get_shown_state() -> Array:
 	var state: Array = [machine.auto_recipe, viewed_product, machine.input.duplicate(), machine.output.duplicate(),
-		machine.upgrades.duplicate(), get_state(), Time.get_ticks_msec() < message_end]
+		machine.upgrades.duplicate(), Time.get_ticks_msec() < message_end]
+	if machine.station == "":
+		state.append(machine.get_status_text())
+	else:
+		state.append(get_state())
 	var furnace: StoneFurnace = machine as StoneFurnace
 	if furnace:
 		state.append_array([furnace.fuel_item, furnace.fuel_count, furnace.fuel_remaining > 0.0])
@@ -310,20 +309,12 @@ func _rebuild() -> void:
 		_build_upgrades(column, upgrades)
 	if Time.get_ticks_msec() < message_end:
 		_label(column, message[0], message[1])
-	var height: float = window.get_combined_minimum_size().y
-	window.size = Vector2(panel_width, height)
-	window.position = Vector2(size.x - panel_width - MARGIN, clampf(roundf((size.y - height) / 2.0), TOP_LIMIT, maxf(size.y - BOTTOM_LIMIT - height, TOP_LIMIT)))
+	window.reset_size()
+	UiStyle.dock_right(window, animate_open)
+	animate_open = false
 	pressed_key = ""
 	shake_key = ""
 	flash_items.clear()
-	if animate_open:
-		animate_open = false
-		var target_x: float = window.position.x
-		window.position.x += SLIDE
-		window.modulate.a = 0.0
-		var tween: Tween = window.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tween.tween_property(window, "position:x", target_x, 0.12)
-		tween.tween_property(window, "modulate:a", 1.0, 0.12)
 
 # Шапка: значок постройки, название, огонёк состояния, крестик
 func _build_header(column: VBoxContainer) -> void:

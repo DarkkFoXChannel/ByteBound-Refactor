@@ -81,6 +81,8 @@ func return_to_title() -> void:
 	escape()
 	check(paused, "Esc открыл паузу")
 	await click("MainMenuButton")
+	if prefs.confirm_exit:
+		await click("Confirm")
 	await wait_switch(gm.TITLE_SCENE)
 	check(not paused and not is_instance_valid(gm.world), "в меню остановлен и выгружен мир")
 
@@ -130,28 +132,35 @@ func run() -> void:
 	saves.play_seconds = 3810
 	var position: Vector2 = gm.player.global_position
 	escape()
-	await click("QuitButton")
+	check(not item("QuitButton") and item("MainMenuButton").text == "Main Menu" and item("SaveButton").visible, "в паузе есть сохранение и один выход в меню")
+	await click("MainMenuButton")
 	check(item("Cancel").has_focus(), "в паузе безопасный выбор по умолчанию")
 	press(KEY_D)
 	check(item("Confirm").has_focus(), "D в подтверждении выхода из паузы")
 	press(KEY_A)
 	check(item("Cancel").has_focus(), "A в подтверждении выхода из паузы")
 	escape()
+	check(paused and item("MainMenuButton").has_focus(), "Esc вернул фокус кнопке главного меню")
 	await click("OptionsBackground")
 	check(item("OptionsMenu").visible, "настройки экрана доступны из паузы")
 	escape()
 	saves.save_path = saves.save_directory.path_join("missing/nofile.sav")
 	await click("MainMenuButton")
-	check(paused and not gm.switching_scene, "при сбое записи мир остаётся открытым")
+	await click("Confirm")
+	check(paused and not gm.switching_scene and item("MainMenuButton").has_focus() and item("SeedLabel").text == "Failed to save world", "при сбое записи мир остаётся открытым и видна ошибка")
 	saves.save_path = first
 	await click("MainMenuButton")
+	await click("Confirm")
 	await wait_switch(start)
+	check(item("Quit").is_visible_in_tree(), "полный выход доступен в главном меню")
 	await click("Play")
 	check(item("Continue").subtitle == "Первая бухта", "на кнопке продолжения видно имя мира")
 	await click("Continue")
 	await wait_switch(gm.WORLD_SCENE)
 	check(gm.world.map_seed == 0 and gm.player.global_position.distance_to(position) < 1 and saves.play_seconds >= 3810, "продолжение вернуло персонажа, остров и игровое время")
+	prefs.confirm_exit = false
 	await return_to_title()
+	prefs.confirm_exit = true
 
 	var original: String = FileAccess.get_sha256(first)
 	var data: Dictionary = str_to_var(FileAccess.get_file_as_string(first))

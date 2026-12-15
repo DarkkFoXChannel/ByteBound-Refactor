@@ -156,13 +156,18 @@ func _can_make(target: String) -> bool:
 			return true
 	return false
 
+# В книге показываем только существующие станции. Старый верстак живёт в сохранениях.
+func _has_station(recipe: String) -> bool:
+	var station: String = CraftingLogic.get_station_name(Database.craftings[recipe]["Station"])
+	return Database.items.has(station) and Database.is_item_open(station)
+
 func _get_recipes_making(target: String) -> Array[String]:
 	var result: Array[String] = []
 	# Рецепты построек с вкладкой в меню построек не крафтятся — у них своя строка «Build menu»
 	if Database.items.get(target, {}).has("Category"):
 		return result
 	for recipe in Database.craftings:
-		if Database.get_recipe_result(recipe) == target:
+		if Database.get_recipe_result(recipe) == target and _has_station(recipe):
 			result.append(recipe)
 	return result
 
@@ -170,21 +175,21 @@ func _get_recipes_using(target: String) -> Array[String]:
 	var result: Array[String] = []
 	for recipe in Database.craftings:
 		var result_item: String = Database.get_recipe_result(recipe)
-		if Database.craftings[recipe]["Ingredients"].has(target) and not Database.items.get(result_item, {}).has("Category"):
+		if Database.craftings[recipe]["Ingredients"].has(target) and _has_station(recipe) and Database.is_item_open(result_item):
 			result.append(recipe)
 	return result
 
 func _get_station_recipes(station: String) -> Array[String]:
 	var result: Array[String] = []
 	for recipe in Database.craftings:
-		if Database.craftings[recipe]["Station"] == station:
+		if CraftingLogic.get_station_name(Database.craftings[recipe]["Station"]) == station and Database.is_item_open(Database.get_recipe_result(recipe)):
 			result.append(recipe)
 	return result
 
 func _get_buildings_using(target: String) -> Array[String]:
 	var result: Array[String] = []
 	for building in Database.items:
-		if Database.items[building].has("Category") and Database.get_build_cost(building).has(target):
+		if Database.items[building].has("Category") and Database.get_build_cost(building).has(target) and Database.is_item_open(building):
 			result.append(building)
 	return result
 

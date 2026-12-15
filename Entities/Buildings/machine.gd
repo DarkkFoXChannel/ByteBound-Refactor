@@ -131,6 +131,8 @@ func _finish_job(recipe: String) -> void:
 	if result != "":
 		output[result] = output.get(result, 0) + Database.get_recipe_amount(recipe)
 		GameManager.discover(result)
+		if item_name == "Assembler":
+			EventBus.item_crafted.emit(result, Database.get_recipe_amount(recipe))
 	if not queue.is_empty() and queue[0]["Recipe"] == recipe:
 		queue[0]["Count"] -= 1
 		if queue[0]["Count"] <= 0:
@@ -269,7 +271,7 @@ func _push_output() -> void:
 	for side in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 		if GameManager.buildings.get_building(belt.cell + side) == self:
 			var item: String = output.keys()[0]
-			if belt.receive_from(item, side, Vector2(side) * 8.0):
+			if belt.receive_from(item, side, Vector2(side) * 8.0, self is Drill):
 				_remove_output(item, 1)
 			return
 
@@ -280,6 +282,8 @@ func _find_recipe_for(item: String) -> String:
 	for recipe in Database.craftings:
 		var data: Dictionary = Database.craftings[recipe]
 		if data["Station"] != station or not data["Ingredients"].has(item):
+			continue
+		if not Database.is_item_open(Database.get_recipe_result(recipe)):
 			continue
 		if found != "":
 			return ""

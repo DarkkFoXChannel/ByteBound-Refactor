@@ -201,6 +201,11 @@ func open() -> void:
 	visible = true
 	# Панель задания не тащим между открытиями: состояние могло измениться
 	selected_quest_id = ""
+	if selected_chapter_id == "" or _chapter_state(selected_chapter_id) != "current":
+		for chapter in Data.all_chapters():
+			if _chapter_state(chapter.Id) == "current":
+				selected_chapter_id = chapter.Id
+				break
 	if selected_chapter_id == "" or Data.find_chapter(selected_chapter_id).is_empty():
 		var first: Dictionary = Data.first_chapter()
 		selected_chapter_id = String(first.get("Id", ""))
@@ -697,10 +702,9 @@ func _build_detail(quest: Dictionary) -> void:
 	for requirement in requirements:
 		_add_requirement_row(box, requirement)
 
-	_vbox_label(box, "Награда", UiStyle.STEEL, 11)
 	var rewards: Array = quest.get("Rewards", [])
-	if rewards.is_empty():
-		_vbox_label(box, "Без награды", UiStyle.STEEL, 12)
+	if not rewards.is_empty():
+		_vbox_label(box, "Награда", UiStyle.STEEL, 11)
 	for reward in rewards:
 		_add_reward_row(box, reward)
 
@@ -708,7 +712,8 @@ func _build_detail(quest: Dictionary) -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
-	_add_claim_button(box, state)
+	if not rewards.is_empty():
+		_add_claim_button(box, state)
 
 func _quest_requirements(quest: Dictionary) -> Array[Dictionary]:
 	if is_instance_valid(GameManager.tutorial):

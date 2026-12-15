@@ -6,7 +6,7 @@ extends Control
 # (ждёт награду) -> завершено. Завершённым оно становится только после получения
 # награды; следующее открывается по Requires. Цели не блокируют игру.
 # Состояние (выполненные задания, ожидающие награды и счётчики крафта) лежит
-# в сохранении мира.
+# в сохранении мира. Цели без награды сразу завершаются.
 
 const Data = preload("res://Questbook/questbook_data.gd")
 const CHECK_INTERVAL: float = 0.25
@@ -30,6 +30,9 @@ func _ready() -> void:
 	GameManager.tutorial = self
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	EventBus.item_crafted.connect(_on_item_crafted)
+	EventBus.loot_collected.connect(_on_loot_collected)
+	EventBus.drill_delivery.connect(_record_transfer.bind("DrillDelivery"))
+	EventBus.arm_delivered.connect(_on_arm_delivered)
 	EventBus.inventory_changed.connect(_on_progress_source_changed)
 	EventBus.building_placed.connect(_on_building_placed)
 
@@ -141,7 +144,7 @@ func get_quest_requirements(quest: Dictionary) -> Array[Dictionary]:
 		if requirement_was_met:
 			have = maxi(have, amount)
 		result.append({
-			Label = item,
+			Label = String(requirement.get("Label", item)),
 			Item = item,
 			Current = have,
 			Amount = amount,
@@ -230,6 +233,11 @@ func _requirement_progress(requirement: Dictionary) -> int:
 	match String(requirement.get("Kind", "")):
 		"Inventory":
 			return _inventory_amount(String(requirement.get("Item", "")))
+		"Gathered":
+			var item: String = requirement.Item
+			return maxi(_inventory_amount(item), int(counters.get("Gathered:" + item, 0)))
+		"DrillDelivery", "FeedFurnace", "FeedGenerator":
+			return int(counters.get(requirement.Kind, 0))
 		"Crafted":
 			return int(counters.get(requirement.get("Item", ""), 0))
 		"Placed":
@@ -254,6 +262,12 @@ func _check_goals() -> void:
 					if not pending_completion.has(quest_id) and not is_quest_complete(quest):
 						continue
 					pending_completion.erase(quest_id)
+					# Пустую награду не нужно забирать, цель сразу ведёт к следующей.
+					if quest.get("Rewards", []).is_empty():
+						completed[quest_id] = true
+						EventBus.quest_completed.emit(quest)
+						changed = true
+						continue
 					awaiting_reward[quest_id] = true
 					EventBus.quest_ready.emit(quest)
 					_announce("Условия выполнены: %s" % quest.Title, GameManager.TEXT_GOOD)
@@ -351,6 +365,22 @@ func _announce(text: String, color: Color) -> void:
 	if is_instance_valid(GameManager.player):
 		GameManager.show_text(text, GameManager.player.global_position + Vector2(0, -16), color)
 
+func _on_loot_collected(item: String, amount: int) -> void:
+	if item in ["Wood", "Stone"]:
+		var key: String = "Gathered:" + item
+		counters[key] = int(counters.get(key, 0)) + amount
+
+func _on_arm_delivered(target: String, item: String) -> void:
+	if target == "Stone Furnace" and item in ["Raw Iron", "Raw Copper", "Raw Tin", "Raw Gold"]:
+		_record_transfer("FeedFurnace")
+	elif target == "Burner Generator" and item == "Coal":
+		_record_transfer("FeedGenerator")
+
+func _record_transfer(kind: String) -> void:
+	if not counters.has(kind):
+		counters[kind] = 1
+		_check_goals()
+
 func _on_item_crafted(item: String, amount: int) -> void:
 	counters[item] = int(counters.get(item, 0)) + amount
 	_check_goals()
@@ -404,6 +434,14 @@ func load_save_data(data: Dictionary) -> void:
 	var saved_counters = data.get("Counters", {})
 	if saved_counters is Dictionary:
 		counters.assign(saved_counters)
+	# Убраны цели на верстак и обязательный уголь. Старые награды без
+	# действующего задания не должны навсегда зажигать индикатор на HUD.
+	for id in awaiting_reward.keys():
+		var quest: Dictionary = find_quest(id)
+		if quest.is_empty() or quest.get("Rewards", []).is_empty():
+			awaiting_reward.erase(id)
+			if not quest.is_empty():
+				completed[id] = true
 	# Старые сохранения могли отметить поздний этап до новых предшественников.
 	# Снимаем такое состояние каскадом: оно станет снова доступным по мере цепочки.
 	var invalidated: bool = true

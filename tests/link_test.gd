@@ -124,13 +124,13 @@ func run() -> void:
 	check(not panel.visible, "ушёл от терминала — окно закрылось")
 
 	print("== Без терминала или ядра")
-	generator.queue.clear()
+	# Автовыбор продолжает жечь уголь даже без очереди. Останавливаем сам генератор.
+	generator.stop()
 	await wait_game(1.0)
 	check(not data_network.is_online and buildings.get_link_terminal() == null, "сеть без энергии — связи нет")
 	await press_t()
 	check(not panel.visible, "T при офлайн-сети склад не открывает")
-	generator.put_input("Coal", 50)
-	generator.enqueue("Burn Coal", 50)
+	generator.select_recipe("Burn Coal")
 	await wait_game(1.0)
 	check(buildings.get_link_terminal() == terminal, "энергия вернулась — связь есть")
 

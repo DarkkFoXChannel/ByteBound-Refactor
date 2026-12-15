@@ -54,6 +54,12 @@ func button_texts() -> Array:
 		texts.append(node.text)
 	return texts
 
+func has_label(text: String) -> bool:
+	for label: Label in station.window.find_children("*", "Label", true, false):
+		if label.text == text:
+			return true
+	return false
+
 func has_cell(kind: String, item: String, available: bool) -> bool:
 	return station.transfer_cells.any(func(cell: Dictionary) -> bool: return cell["Kind"] == kind and cell["Item"] == item and cell["Available"] == available)
 
@@ -76,6 +82,34 @@ func run() -> void:
 	for x in range(24, 48):
 		for y in range(18, 40):
 			gm.world.gather_layer.erase_cell(Vector2i(x, y))
+	clear_inventory()
+
+	print("== Бур с лентой и длинной строкой состояния")
+	var site := Vector2i(36, 24)
+	gm.world.deposits.set_deposit(site, "Coal Deposit")
+	var drill = put("Electric Drill", site)
+	put("Conveyor Belt", drill.get_chute_cell())
+	await open(drill)
+	await create_timer(0.15).timeout
+	var drill_rect: Rect2 = station.window.get_rect()
+	check(drill.get_output_belt() != null and button_texts().has("+"), "у бура есть лента и кнопки улучшения")
+	check(is_equal_approx(drill_rect.end.x, station.size.x - 10.0), "окно бура отступает от правого края: %s" % drill_rect)
+	var status: String = drill.get_status_text().split("\n")[-1]
+	check(status.contains("belt") and has_label(status), "видна строка про ленту под жёлобом")
+	for control: Control in station.window.find_children("*", "Control", true, false):
+		if control is Button or control is Label:
+			check(station.get_global_rect().encloses(control.get_global_rect()), "в пределах экрана — " + (control.text if control.text != "" else "крестик"))
+	var initial_size: Vector2 = station.size
+	station.size += Vector2(320, 100)
+	await frames(2)
+	check(is_equal_approx(station.window.get_rect().end.x, station.size.x - 10.0), "бур остаётся справа после изменения размера")
+	station.size = initial_size
+	b.dismantle(drill.get_chute_cell())
+	station.refresh()
+	await frames(2)
+	check(not has_label(status), "после разборки ленты подсказка исчезла")
+	station.close()
+	b.dismantle(site)
 	clear_inventory()
 
 	print("== Печь: окно, продукты, ничего не выбрано")
@@ -220,6 +254,7 @@ func run() -> void:
 	check(generator.get_power_supply() > 0.0, "генератор с дровами даёт энергию")
 
 	print("== Ассемблер: ингредиенты строками, время на месте, прокрутка списка")
+	bus.add_item_to_inventory.emit("Iron Gear", 1) # открывает мотор
 	var assembler = put("Assembler", Vector2i(38, 30))
 	await open(assembler)
 	station._view("Copper Wire")

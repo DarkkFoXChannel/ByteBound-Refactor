@@ -16,6 +16,8 @@ var pickup_delay: float = 0.0
 # Выброшенное игроком: притянется, только когда он отойдёт и снова подойдёт
 var is_waiting_for_player_to_leave: bool = false
 var is_magnetized: bool = false
+# Выброшенная и снова поднятая стопка не продвигает задания на добычу.
+var is_loot: bool = false
 
 func setup(new_item: String, new_amount: int, delay: float) -> void:
 	item = new_item
@@ -56,6 +58,8 @@ func _pick_up() -> void:
 	var taken: int = mini(amount, GameManager.player.inventory.get_free_space(item))
 	if taken > 0:
 		EventBus.add_item_to_inventory.emit(item, taken)
+		if is_loot:
+			EventBus.loot_collected.emit(item, taken)
 		GameManager.show_text("+%d %s" % [taken, item], global_position)
 	amount -= taken
 	is_magnetized = false
@@ -63,4 +67,4 @@ func _pick_up() -> void:
 		queue_free()
 
 func get_save_data() -> Dictionary:
-	return {Item = item, Amount = amount, Position = position}
+	return {Item = item, Amount = amount, Position = position, Loot = is_loot}

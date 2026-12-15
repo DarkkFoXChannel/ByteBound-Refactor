@@ -6,7 +6,6 @@ extends Control
 # Внизу — лоток принтера или очередь сканера и Take. Почему стоит — в шапке (get_problem)
 
 const WIDTH: float = 296.0
-const MARGIN: float = 10.0
 const PAD: float = 14.0
 const TILE: float = 40.0
 const TILE_GAP: float = 4.0
@@ -14,9 +13,6 @@ const GRID_COLUMNS: int = 6
 const GRID_ROWS: int = 4
 const REFRESH_TIME: float = 0.25
 const ACCENT: Color = Color("b8642a")
-const TOP_LIMIT: float = 44.0
-const BOTTOM_LIMIT: float = 60.0
-const SLIDE: float = 24.0
 const OTHER_PANELS: Array[String] = ["station_window", "storage_panel", "beacon_panel", "network_panel", "robot_arm_panel", "disk_workbench_panel"]
 
 var building: Machine = null
@@ -147,18 +143,11 @@ func _rebuild() -> void:
 	y = _build_tray(y)
 	var height: float = y + 6.0
 	window.size = Vector2(WIDTH, height)
-	window.position = Vector2(size.x - WIDTH - MARGIN, clampf(roundf((size.y - height) / 2.0), TOP_LIMIT, maxf(size.y - BOTTOM_LIMIT - height, TOP_LIMIT)))
+	UiStyle.dock_right(window, animate_open)
+	animate_open = false
 	if had_focus:
 		search_field.grab_focus()
 		search_field.caret_column = search.length()
-	if animate_open:
-		animate_open = false
-		var target_x: float = window.position.x
-		window.position.x += SLIDE
-		window.modulate.a = 0.0
-		var tween: Tween = window.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tween.tween_property(window, "position:x", target_x, 0.12)
-		tween.tween_property(window, "modulate:a", 1.0, 0.12)
 
 func _build_header() -> float:
 	UiStyle.make_icon(window, building.item_name, Rect2(PAD - 4, 8, 28, 28))

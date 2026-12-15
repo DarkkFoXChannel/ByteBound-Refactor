@@ -83,6 +83,27 @@ static func floating_style(bg: Color = NAVY_1, alpha: float = FLOATING_ALPHA, bo
 	style.anti_aliasing = false
 	return style
 
+# Боковые окна машин и сетевых устройств. После раскладки длинный текст может
+# увеличить окно. Оно растёт влево, а при смене разрешения следует за правым краем.
+static func dock_right(window: Control, animate: bool) -> void:
+	const MARGIN: float = 10.0
+	const TOP_LIMIT: float = 44.0
+	const BOTTOM_LIMIT: float = 60.0
+	window.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	window.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	window.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var area: Vector2 = window.get_parent_area_size()
+	var bottom: float = maxf(area.y - BOTTOM_LIMIT - window.size.y, TOP_LIMIT)
+	window.position.y = clampf(roundf((area.y - window.size.y) / 2.0), TOP_LIMIT, bottom)
+	var inset := func(margin: float) -> void:
+		window.position.x = window.get_parent_area_size().x - window.size.x - roundf(margin)
+	inset.call(0.0 if animate else MARGIN)
+	if animate:
+		window.modulate.a = 0.0
+		var tween: Tween = window.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_method(inset, 0.0, MARGIN, 0.12)
+		tween.tween_property(window, "modulate:a", 1.0, 0.12)
+
 # Окно: как панель, но обводка толще — отделяет окно от травы и построек
 static func window_style(bg: Color = NAVY_1) -> StyleBoxFlat:
 	var style: StyleBoxFlat = panel_style(bg, WINDOW_BORDER_COLOR)

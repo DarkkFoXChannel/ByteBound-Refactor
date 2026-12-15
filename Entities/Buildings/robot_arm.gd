@@ -101,6 +101,7 @@ func _drop() -> void:
 	var belt: Conveyor = target as Conveyor
 	var hand: Vector2 = HAND_POINTS[get_swing_frames(direction)[SWING_STEPS]] - Vector2(direction) * CELL
 	if (belt and belt.receive_from(held, -direction, hand)) or (not belt and target.insert_item(held, 1) == 1):
+		EventBus.arm_delivered.emit(target.item_name, held)
 		held = ""
 
 func rotate_clockwise() -> void:

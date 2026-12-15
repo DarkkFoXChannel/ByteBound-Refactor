@@ -95,7 +95,7 @@ func run() -> void:
 
 	print("== Данные")
 	check(data.GROUPS.size() == 4, "четыре эпохи: %d" % data.GROUPS.size())
-	check(data.all_chapters().size() == 7, "семь глав в оглавлении")
+	check(data.all_chapters().size() == 6, "шесть глав в оглавлении")
 	var first: Dictionary = data.first_chapter()
 	check(String(first.Id) == "start" and String(first.Title) == "Начало", "первая глава — «Начало»")
 	var quests: Array = first.Quests
@@ -116,7 +116,7 @@ func run() -> void:
 	for quest in quests:
 		for required in quest.Requires:
 			check(ids.has(String(required)), "«%s» ссылается на существующее задание" % quest.Id)
-	check(data.find_chapter("steam").Quests.is_empty(), "будущая глава пока без заданий")
+	check(data.find_chapter("steam").is_empty() and not data.find_chapter("automation").Quests.is_empty(), "до автоматизации нет паровой главы")
 
 	print("== Открытие")
 	check(not book.visible and not book.is_open, "сначала квестбук закрыт")
@@ -125,14 +125,14 @@ func run() -> void:
 	await frames(2)
 	check(book.is_open and book.visible, "кнопка заданий открыла квестбук")
 	check(not hud.is_panel_open(), "быстрая панель заданий закрылась")
-	check(book._chapter_rows.size() == 7, "слева строка на каждую главу")
+	check(book._chapter_rows.size() == 6, "слева строка на каждую главу")
 	check(has_text("Задания") and has_text("Начало"), "заголовок и выбранная глава")
 	check(book._map != null and book._map.get_child_count() == quests.size(), "на карте узел на каждое задание")
 	check(book._map.links.size() == links, "каждая связь Requires — линия на карте: %d" % links)
 
 	print("== Состояние")
 	check(book._quest_state(quests[0]) == book.STATE_AVAILABLE, "первое задание открыто")
-	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "верстак закрыт до выполнения дерева и камня")
+	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "печь ждёт камень")
 	check(book._map.get_child(2).mouse_filter == Control.MOUSE_FILTER_IGNORE, "закрытый узел не принимает клик")
 	check(has_text("0 / %d" % mandatory), "в оглавлении прогресс главы")
 	bus.add_item_to_inventory.emit("Wood", 10)
@@ -156,8 +156,8 @@ func run() -> void:
 	claim_button.pressed.emit()
 	await frames(2)
 	check(book._quest_state(quests[0]) == book.STATE_COMPLETED, "после награды задание отмечено выполненным")
-	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "верстак ждёт ещё и камень")
-	check(has_text("1 / %d" % mandatory), "счётчик главы обновился")
+	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "печь всё ещё ждёт камень")
+	check(has_text("0 / %d" % mandatory), "побочное задание не увеличило обязательный счётчик")
 	check(has_text("✓"), "у выполненного задания галочка")
 	check(has_text("Завершено"), "панель показывает завершение")
 

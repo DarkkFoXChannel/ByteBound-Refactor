@@ -69,7 +69,7 @@ func run() -> void:
 	var named: Array = group_items("Name")
 	check(named.size() >= 4 and named.find("Raw Copper") < named.find("Copper Ingot") and named.find("Copper Ingot") < named.find("Copper Wire"), "сначала сырьё, потом слиток, потом провод: %s" % str(named))
 	var made_from: Array = group_items("Made from")
-	check(made_from.has("Bronze Ingot") and made_from.has("Circuit") and not made_from.has("Copper Wire"), "дальше то, что делается из меди: %s" % str(made_from))
+	check(not made_from.has("Bronze Ingot") and made_from.has("Electric Drill") and made_from.has("Circuit") and not made_from.has("Copper Wire"), "дальше то, что делается из меди: %s" % str(made_from))
 	book._on_search_changed("copper wire")
 	check(group_items("Name")[0] == "Copper Wire", "точное совпадение — первым")
 	book._on_search_changed("")
@@ -105,7 +105,7 @@ func run() -> void:
 	print("== Ручного крафта нет: где делается")
 	book.open("Copper Wire")
 	var making: Array = book._get_recipes_making("Copper Wire")
-	check(making.has("Workbench Copper Wire") and making.has("Copper Wire"), "провод делают верстак и ассемблер: %s" % str(making))
+	check(making == ["Copper Wire"] and book._get_station_recipes("Assembler").has("Copper Wire"), "провод делает сборщик: %s" % str(making))
 	var labels: Array = []
 	for child in book.actions.get_children():
 		if child is Label:

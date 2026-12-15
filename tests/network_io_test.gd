@@ -150,6 +150,12 @@ func run() -> void:
 	await frames(3)
 	check(panel.is_open() and panel.building == printer and panel.window != null, "F по принтеру открыл панель")
 	check(panel.get_items().size() == root.get_node("Database").items.size(), "в выборе — все предметы игры")
+	await create_timer(0.15).timeout
+	var original_size: Vector2 = panel.size
+	panel.size += Vector2(320, 100)
+	await frames(2)
+	check(is_equal_approx(panel.window.get_rect().end.x, panel.size.x - 10.0), "панель принтера прижата справа после расширения окна")
+	panel.size = original_size
 	panel.search = "ingot"
 	check(panel.get_items().all(func(item: String) -> bool: return item.to_lower().contains("ingot")) and panel.get_items().has("Steel Ingot"), "поиск по названию")
 	panel._pick("Steel Ingot")
@@ -158,6 +164,8 @@ func run() -> void:
 	bus.network_io_opened.emit(scanner)
 	await frames(3)
 	check(panel.building == scanner and panel.get_items()[0] == "", "у сканера первая плитка — Any")
+	await create_timer(0.15).timeout
+	check(is_equal_approx(panel.window.get_rect().end.x, panel.size.x - 10.0), "панель сканера целиком в пределах экрана")
 	panel._pick("")
 	check(scanner.filter_item == "", "Any — любой предмет")
 	bus.station_opened.emit(furnace)

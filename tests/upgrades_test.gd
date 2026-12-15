@@ -219,7 +219,7 @@ func run() -> void:
 	gm.player.global_position = Vector2(12, 8) * 32.0 + Vector2(16, 16)
 	await frames(2)
 	bus.cell_dismantle.emit(Vector2(11, 6) * 32.0 + Vector2(16, 16))
-	check(inv.get_amount("Motor") == 1 and inv.get_amount("Crusher") == 0 and inv.get_amount("Bronze Ingot") == 4, "разборка вернула материалы дробилки и мотор: %s" % inv.inventory_list)
+	check(inv.get_amount("Motor") == 1 and inv.get_amount("Crusher") == 0 and inv.get_amount("Iron Ingot") == 4, "разборка вернула материалы дробилки и мотор: %s" % inv.inventory_list)
 
 	print("FAILURES: ", failures)
 	quit(failures)

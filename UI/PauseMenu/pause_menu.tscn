@@ -80,12 +80,7 @@ text = "Управление"
 [node name="MainMenuButton" type="Button" parent="CenterContainer/Panel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Сохранить и в меню"
-
-[node name="QuitButton" type="Button" parent="CenterContainer/Panel/Margin/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Выход из игры"
+text = "В главное меню"
 
 [node name="OptionsMenu" parent="CenterContainer" instance=ExtResource("5_options")]
 unique_name_in_owner = true
