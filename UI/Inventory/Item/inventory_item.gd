@@ -3,6 +3,7 @@ extends PanelContainer
 
 @onready var icon: TextureRect = get_node("Content/Icon")
 @onready var amount_label: Label = get_node("Content/Amount")
+var accepted := false
 
 var item_name: String = ""
 var amount: int = 0
@@ -15,6 +16,20 @@ func _ready() -> void:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	amount_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_update_style()
+
+func set_accepted(value: bool) -> void:
+	if accepted != value:
+		accepted = value
+		_update_style()
+
+func set_compact(compact: bool) -> void:
+	var radius := 12 if compact else 16
+	icon.offset_left = -radius
+	icon.offset_right = radius
+	icon.offset_top = -radius - 4
+	icon.offset_bottom = radius - 4
+	amount_label.offset_right = -2 if compact else -5
+	amount_label.offset_bottom = -1 if compact else -3
 
 func get_item_name() -> String:
 	return item_name
@@ -29,7 +44,7 @@ func set_slot(new_item: String, new_amount: int, animate: bool = true) -> void:
 	amount_label.text = str(amount) if item_name != "" else ""
 	if animate and changed and item_name != "" and is_inside_tree():
 		if new_stack:
-			UiJuice.press(self)
+			UiJuice.press(icon)
 		else:
 			amount_label.pivot_offset = amount_label.size / 2.0
 			amount_label.scale = Vector2(0.78, 0.78)
@@ -40,7 +55,6 @@ func set_slot(new_item: String, new_amount: int, animate: bool = true) -> void:
 func set_hovered(value: bool) -> void:
 	if value != is_hovered:
 		is_hovered = value
-		UiJuice.hover(self, value)
 		_update_style()
 
 func set_selected(value: bool) -> void:
@@ -49,9 +63,9 @@ func set_selected(value: bool) -> void:
 		_update_style()
 
 func _update_style() -> void:
-	var background: Color = UiStyle.NAVY_0 if item_name != "" else Color(UiStyle.NAVY_0, 0.55)
-	var border: Color = UiStyle.ORANGE if is_selected else UiStyle.STEEL if is_hovered else UiStyle.DIVIDER
-	var style: StyleBoxFlat = UiStyle.panel_style(background, border)
-	style.set_border_width_all(2 if is_selected or is_hovered else 1)
-	style.set_corner_radius_all(2)
-	add_theme_stylebox_override("panel", style)
+	var background := UiStyle.NAVY_0 if item_name != "" else UiStyle.SOFT_SECTION
+	if is_selected or is_hovered:
+		background = UiStyle.NAVY_3
+	elif accepted:
+		background = Color("252f49")
+	add_theme_stylebox_override("panel", UiStyle.soft_style(background, 3, UiStyle.DIVIDER, 1))

@@ -54,15 +54,6 @@ func button_texts(node: Node) -> Array[String]:
 func has_button(line: String) -> bool:
 	return button_texts(book).has(line)
 
-func find_button(node: Node) -> Button:
-	if node is Button:
-		return node as Button
-	for child in node.get_children():
-		var found: Button = find_button(child)
-		if found != null:
-			return found
-	return null
-
 # Отпускание кнопки: узлы карты срабатывают на отпускание, чтобы карту можно было тянуть
 func release() -> InputEventMouseButton:
 	var event: InputEventMouseButton = InputEventMouseButton.new()
@@ -94,8 +85,8 @@ func run() -> void:
 	tutorial.load_save_data({})
 
 	print("== Данные")
-	check(data.GROUPS.size() == 4, "четыре эпохи: %d" % data.GROUPS.size())
-	check(data.all_chapters().size() == 6, "шесть глав в оглавлении")
+	check(data.GROUPS.size() == 2, "две группы: %d" % data.GROUPS.size())
+	check(data.all_chapters().all(func(chapter: Dictionary) -> bool: return not chapter.Quests.is_empty()), "все главы содержат задания")
 	var first: Dictionary = data.first_chapter()
 	check(String(first.Id) == "start" and String(first.Title) == "Начало", "первая глава — «Начало»")
 	var quests: Array = first.Quests
@@ -125,7 +116,7 @@ func run() -> void:
 	await frames(2)
 	check(book.is_open and book.visible, "кнопка заданий открыла квестбук")
 	check(not hud.is_panel_open(), "быстрая панель заданий закрылась")
-	check(book._chapter_rows.size() == 6, "слева строка на каждую главу")
+	check(book._chapter_rows.size() == data.all_chapters().size(), "слева строка на каждую главу")
 	check(has_text("Задания") and has_text("Начало"), "заголовок и выбранная глава")
 	check(book._map != null and book._map.get_child_count() == quests.size(), "на карте узел на каждое задание")
 	check(book._map.links.size() == links, "каждая связь Requires — линия на карте: %d" % links)
@@ -139,23 +130,14 @@ func run() -> void:
 	tutorial._check_goals()
 	book.open()
 	await frames(2)
-	check(book._quest_state(quests[0]) == book.STATE_READY, "условия выполнены — задание ждёт награды")
-	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "следующее откроется только после наград")
-	check(has_text("0 / %d" % mandatory), "счётчик главы не растёт до награды")
-	check(not has_text("✓"), "галочки у незавершённого задания нет")
+	check(book._quest_state(quests[0]) == book.STATE_COMPLETED, "дерево зачтено автоматически")
+	check(book._quest_state(quests[4]) == book.STATE_AVAILABLE, "открылась цель на ящик")
 
 	print("== Панель задания")
 	book._on_quest_input(release(), "FirstWood")
 	await frames(2)
 	check(book._detail != null, "клик по узлу открыл панель задания")
-	check(has_text("Награда ждёт") and has_text("10 / 10"), "в панели состояние и прогресс условий")
-	check(has_text("Sapling") and has_text("x4"), "в панели видна награда")
-	check(has_button("Получить награду"), "кнопка получения награды доступна")
-	var claim_button: Button = find_button(book._detail)
-	check(claim_button != null and not claim_button.disabled, "кнопка награды не заблокирована")
-	claim_button.pressed.emit()
-	await frames(2)
-	check(book._quest_state(quests[0]) == book.STATE_COMPLETED, "после награды задание отмечено выполненным")
+	check(has_text("10 / 10") and not has_text("Sapling") and not has_button("Получить награду"), "условие выполнено, награды нет")
 	check(book._quest_state(quests[2]) == book.STATE_LOCKED, "печь всё ещё ждёт камень")
 	check(has_text("0 / %d" % mandatory), "побочное задание не увеличило обязательный счётчик")
 	check(has_text("✓"), "у выполненного задания галочка")

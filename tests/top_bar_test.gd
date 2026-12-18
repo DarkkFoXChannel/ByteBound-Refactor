@@ -78,6 +78,17 @@ func run() -> void:
 
 	print("== Пустой мир")
 	check(bar.sections.is_empty() and bar.bell.visible and bar.bell_count.text == "", "построек нет — только колокольчик без числа")
+	var indicators = main.get_node("MachineBadges")
+	check(not indicators.show_all, "Мир по умолчанию без постоянных значков")
+	await key(KEY_ALT)
+	check(indicators.show_all, "Alt включает все значки")
+	await key(KEY_ALT)
+	check(not indicators.show_all, "Alt скрывает общий слой")
+	var overview = main.get_node("UI/RecipeBook")
+	await key(KEY_P)
+	check(overview.visible and not overview.energy, "P открывает производство")
+	await key(KEY_ESCAPE)
+	check(not overview.visible and not paused, "Esc закрывает статистику без паузы")
 
 	print("== Энергия")
 	var generator = put("Burner Generator", Vector2i(16, 22))
@@ -92,7 +103,17 @@ func run() -> void:
 	for x in [24, 28, 32]:
 		load_machine(put("Electric Furnace", Vector2i(x, 22)), "Electric Iron Ingot", 50)
 	await refresh()
-	check(color("energy") == Color("ef6a4c") and bar.sections["energy"]["Tip"].contains("slow down"), "не хватает — красным, в подсказке почему: " + text("energy"))
+	check(color("energy") == Color("ef6a4c") and bar.sections["energy"]["Tip"].contains(gm.settings.menu_text("замедляет", "slow down")), "не хватает — красным, в подсказке почему: " + text("energy"))
+	await ticks(65)
+	await refresh()
+	var stats: Dictionary = b.history.report("power", 30)
+	check(stats.peak == 160.0 and stats.rates["Electric Furnace"].y > 0.0, "Спрос печей виден в статистике")
+	check(not bar.sections["energy"]["Tip"].contains("Electric Furnace"), "Нет перечня машин при наведении")
+	bus.statistics_requested.emit(true)
+	await frames(2)
+	check(overview.energy and overview.names.has("Electric Furnace"), "Раздел энергетики показывает потребителей")
+	check(overview.grid_now == Vector2(40, 40) and overview.installed_watts == 40 and text("energy") == "160/40 W", "сеть показывает фактические ватты, верхняя панель сохраняет потребность и мощность")
+	overview.close()
 	bar._on_section_hovered("energy", true)
 	check(bar.tip != null and bar.hovered_section == "energy", "наведение — подсказка под разделом")
 	bar._on_section_hovered("energy", false)
@@ -115,10 +136,10 @@ func run() -> void:
 	await refresh()
 	check(text("storage") == "50%", "склад заполнен наполовину: " + text("storage"))
 	var xs: Array = []
-	var in_panel: bool = bar.bell.get_parent() == bar.panel
+	var in_panel: bool = bar.bell.get_parent() == bar.summary
 	for id in bar.order:
 		xs.append(bar.sections[id]["Section"].position.x)
-		in_panel = in_panel and bar.sections[id]["Section"].get_parent() == bar.panel
+		in_panel = in_panel and bar.sections[id]["Section"].get_parent() == bar.summary
 	xs.append(bar.bell.position.x)
 	check(in_panel and xs[0] == 0.0 and xs[1] < xs[2] and xs[2] < xs[3], "одна панель: разделы в ряд слева направо, колокольчик последним")
 	check(is_equal_approx(bar.bell.position.x + bar.bell.size.x, bar.panel.size.x) and absf(bar.panel.position.x + bar.panel.size.x / 2.0 - bar.size.x / 2.0) < 1.0, "панель по разделам, по центру сверху")

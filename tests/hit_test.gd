@@ -103,7 +103,7 @@ func run() -> void:
 	var tooltip = main.get_node("UI/Tooltip")
 	await wait(0.4)
 	check(not player.is_attacking, "после отпускания ЛКМ удар закончился")
-	check(tooltip.text == "Rock" and tooltip.resource_tag.visible and tooltip.resource_tag.health == max_health - 1, "только название и шкала после удара")
+	check(tooltip.text == gm.settings.menu_text("Камень", "Rock") and tooltip.resource_tag.visible and tooltip.resource_tag.health == max_health - 1, "только название и шкала после удара")
 	check(not tooltip.keys_box.is_visible_in_tree() and not tooltip.body_label.is_visible_in_tree(), "нет клавиш и числовой подписи")
 
 	print("== F больше не добывает")

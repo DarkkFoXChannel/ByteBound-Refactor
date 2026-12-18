@@ -338,7 +338,7 @@ func _add_chapter_row(box: VBoxContainer, chapter: Dictionary) -> void:
 	var fill: ColorRect = _fill(row, Rect2(0, 1, row.custom_minimum_size.x, CHAPTER_HEIGHT - 2), UiStyle.NAVY_3 if selected else Color(1, 1, 1, 0))
 	var bar: ColorRect = _fill(row, Rect2(0, 1, 3, CHAPTER_HEIGHT - 2), UiStyle.ORANGE if selected else Color(1, 1, 1, 0))
 	var icon: TextureRect = UiIcons.make_icon(row, "lock" if chapter_locked else String(chapter.get("Icon", "questbook")), Vector2(12, 6), UiStyle.WHITE if selected else UiStyle.STEEL)
-	var visible_title: String = "???" if chapter_locked else String(chapter.get("Title", ""))
+	var visible_title: String = "???" if chapter_locked else QuestbookData.translated(chapter, "Title")
 	var label: Label = _label(row, visible_title, Vector2(36, 7), UiStyle.WHITE if selected else UiStyle.LIGHT, 13)
 	var chapter_quests: Array = chapter.get("Quests", [])
 	var counter: Label = null
@@ -436,10 +436,10 @@ func _build_content() -> void:
 	var chapter_state: String = _chapter_state(selected_chapter_id)
 
 	UiIcons.make_icon(_content, "lock" if chapter_state == "locked" else String(chapter.get("Icon", "questbook")), Vector2(CONTENT_PAD, 12), UiStyle.WHITE)
-	_label(_content, String(chapter.get("Title", "")), Vector2(CONTENT_PAD + 26, 8), UiStyle.WHITE, 18)
+	_label(_content, QuestbookData.translated(chapter, "Title"), Vector2(CONTENT_PAD + 26, 8), UiStyle.WHITE, 18)
 	var map_top: float = 46.0
 	if chapter_state == "current" and String(chapter.get("Summary", "")) != "":
-		var summary: Label = _label(_content, String(chapter.Summary), Vector2(CONTENT_PAD + 26, 32), UiStyle.LIGHT, 11)
+		var summary: Label = _label(_content, QuestbookData.translated(chapter, "Summary"), Vector2(CONTENT_PAD + 26, 32), UiStyle.LIGHT, 11)
 		summary.size = Vector2(_content.size.x - CONTENT_PAD * 3.0, 18)
 		map_top = 62.0
 	UiStyle.make_divider(_content, Rect2(CONTENT_PAD, map_top, _content.size.x - CONTENT_PAD * 2.0, 1))
@@ -658,7 +658,7 @@ func _build_detail(quest: Dictionary) -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_theme_constant_override("separation", 4)
 	box.add_child(header)
-	var title: Label = _vbox_label(header, String(quest.get("Title", "")), UiStyle.WHITE, 15)
+	var title: Label = _vbox_label(header, QuestbookData.translated(quest, "Title"), UiStyle.WHITE, 15)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size.x = 0.0
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -690,7 +690,7 @@ func _build_detail(quest: Dictionary) -> void:
 		_vbox_label(box, "Ключевая цель", UiStyle.ORANGE, 11)
 	box.add_child(_box_divider())
 
-	var description: String = String(quest.get("Description", ""))
+	var description: String = QuestbookData.translated(quest, "Description")
 	if description != "":
 		var description_label: Label = _vbox_label(box, description, UiStyle.LIGHT, 12)
 		description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Entities/Buildings/Planet/terminal.gd" id="1"]
+[ext_resource type="Texture2D" path="res://Entities/Buildings/NetworkTerminal/Network Terminal.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="Body"]
+size = Vector2(62, 42)
+
+[node name="PlanetaryTerminal" type="StaticBody2D"]
+script = ExtResource("1")
+use_parent_material = true
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+hframes = 3
+frame = 1
+position = Vector2(0, -13)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Body")
+position = Vector2(0, 2)

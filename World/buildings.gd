@@ -8,7 +8,7 @@ const REACH_COLOR: Color = Color(1.0, 1.0, 1.0, 0.45)
 const TAKE_COLOR: Color = Color("4aa8ff")
 const PUT_COLOR: Color = Color("ff9a3c")
 const MARK_OUTLINE: Color = Color("2a1f3d")
-# Белые уголки — основание постройки на залежи (бура): клетки, которые она занимает и копает
+# Уголки отмечают занятые клетки. Верх спрайта может выступать за их границу.
 const BASE_COLOR: Color = Color.WHITE
 const BASE_CORNER: float = 7.0
 
@@ -24,18 +24,26 @@ var pipes: Dictionary[Vector2i, Pipe] = {}
 var pipes_layer: Node2D = null
 var conveyors_layer: Node2D = null
 var networks: Array[PowerNetwork] = []
+var history := preload("res://Core/Managers/factory_history.gd").new()
 # Сеть данных одна на весь мир, как энергия: в ней все устройства сети (Building.is_data_endpoint)
 var data_network: DataNetwork = DataNetwork.new()
 var fluid_networks: Array[FluidNetwork] = []
 # Что сейчас ставим ("" — режим строительства выключен)
+var demolition := preload("res://World/demolition.gd").new()
+var demolishing := false:
+	set(value):
+		demolishing = value
+		demolition.set_active(value)
+		queue_redraw()
 var build_item: String = ""
 var is_dragging: bool = false
 var last_placed_cell: Vector2i = Vector2i.MAX
 # Куда смотрит новый конвейер (R)
 var build_direction: Vector2i = Vector2i.RIGHT
+var tunnel_start: Vector2i = Vector2i.MAX
 # Отражена ли новая несимметричная машина (R)
 var build_mirrored: bool = false
-# Метки руки, жёлоба и основания бура рисуются отдельным слоем поверх построек: у призрака и у постройки
+# Метки руки, жёлоба и основания рисуются отдельным слоем поверх построек: у призрака и у постройки
 # под курсором
 var marks_layer: Node2D = null
 var hovered: Building = null
@@ -43,8 +51,12 @@ var hovered_object: Vector2i = Vector2i(-1, -1)
 # Как выглядит призрак постройки: [картинка, смещение] — по предмету
 var ghost_looks: Dictionary = {}
 
+func _exit_tree() -> void:
+	EventBus.factory_flow.disconnect(history.record)
+
 func _ready() -> void:
 	GameManager.buildings = self
+	EventBus.factory_flow.connect(history.record)
 	EventBus.build_mode_requested.connect(set_build_item)
 	ghost.visible = false
 	marks_layer = Node2D.new()
@@ -53,6 +65,7 @@ func _ready() -> void:
 	marks_layer.use_parent_material = true
 	add_child(marks_layer)
 	marks_layer.draw.connect(_draw_marks)
+	add_child(demolition)
 	# Трубы лежат ниже всего, конвейеры — над ними, но под машинами
 	pipes_layer = Node2D.new()
 	pipes_layer.name = "Pipes"
@@ -71,7 +84,7 @@ func _add_layers() -> void:
 func _process(_delta: float) -> void:
 	hovered = null
 	hovered_object = Vector2i(-1, -1)
-	if build_item == "" and GameManager.is_mouse_over_world():
+	if build_item == "" and not demolishing and GameManager.is_mouse_over_world():
 		var mouse_cell: Vector2i = get_mouse_cell()
 		if GameManager.is_in_reach(terrain.map_to_local(mouse_cell)):
 			hovered = buildings.get(mouse_cell)
@@ -81,6 +94,8 @@ func _process(_delta: float) -> void:
 				hovered_object = object_cell
 	get_parent().set_hovered_object(hovered_object, hovered)
 	marks_layer.queue_redraw()
+	if demolishing:
+		queue_redraw()
 	if build_item == "":
 		return
 	queue_redraw()
@@ -99,7 +114,7 @@ func _process(_delta: float) -> void:
 
 # В режиме стройки виден квадрат дотягивания
 func _draw() -> void:
-	if build_item == "":
+	if build_item == "" and not demolishing:
 		return
 	var tile_size: Vector2 = Vector2(terrain.tile_set.tile_size)
 	var player_cell: Vector2i = terrain.local_to_map(GameManager.player.global_position)
@@ -108,21 +123,69 @@ func _draw() -> void:
 
 func _draw_marks() -> void:
 	if build_item != "":
-		if ghost.visible and is_arm_item(build_item):
+		if ghost.visible and build_item == UndergroundBelt.ITEM:
+			_draw_tunnel_preview(get_build_cell())
+		elif ghost.visible and is_arm_item(build_item):
 			_draw_arm_marks(get_mouse_cell(), build_direction)
 		elif ghost.visible:
 			var size: Vector2i = Database.get_building_size(build_item)
-			if Database.items[build_item].get("Place_On", "") == "Deposit":
-				_draw_corners(get_build_cell(), BASE_COLOR, size, BASE_CORNER)
+			var cell := get_build_cell()
+			if size != Vector2i.ONE:
+				_draw_corners(cell, BASE_COLOR, size, BASE_CORNER)
+			elif is_conveyor_item(build_item):
+				var obstacle: Building = buildings.get(cell)
+				if obstacle and obstacle.size != Vector2i.ONE:
+					_draw_corners(obstacle.cell, BASE_COLOR, obstacle.size, BASE_CORNER)
 			if Database.items[build_item].get("Chute", false):
-				_draw_chute_mark(get_build_cell() + Vector2i(0 if build_mirrored else size.x - 1, size.y))
+				_draw_chute_mark(cell + Vector2i(0 if build_mirrored else size.x - 1, size.y))
 	elif is_instance_valid(hovered):
+		if hovered is UndergroundBelt:
+			_draw_tunnel_link(hovered.cell, hovered.outlet, hovered.direction)
 		if hovered is RobotArm:
 			_draw_arm_marks(hovered.cell, hovered.direction)
-		if Database.items[hovered.item_name].get("Place_On", "") == "Deposit":
+		if hovered.size != Vector2i.ONE:
 			_draw_corners(hovered.cell, BASE_COLOR, hovered.size, BASE_CORNER)
 		if hovered is Drill:
 			_draw_chute_mark(hovered.get_chute_cell())
+		if hovered is Warehouse:
+			_draw_warehouse_marks(hovered)
+
+func _draw_tunnel_preview(cursor: Vector2i) -> void:
+	if tunnel_start == Vector2i.MAX:
+		_draw_corners(cursor, TAKE_COLOR)
+		_draw_arrow(terrain.map_to_local(cursor) - Vector2(build_direction) * 8, build_direction, TAKE_COLOR)
+		return
+	var frame := UndergroundBelt.texture(build_direction, false)
+	marks_layer.draw_texture(frame, terrain.map_to_local(tunnel_start) + _tunnel_offset(frame) - frame.get_size() * 0.5)
+	for distance in range(2, UndergroundBelt.MAX_DISTANCE + 1):
+		var candidate := tunnel_start + build_direction * distance
+		if candidate != cursor and can_place(build_item, candidate):
+			_draw_corners(candidate, PUT_COLOR, Vector2i.ONE, 2.0)
+	var valid := can_place(build_item, cursor)
+	var end := cursor if valid else tunnel_start + build_direction * UndergroundBelt.MAX_DISTANCE
+	_draw_tunnel_link(tunnel_start, end, build_direction, valid)
+
+func _draw_tunnel_link(start: Vector2i, end: Vector2i, forward: Vector2i, valid: bool = true) -> void:
+	_draw_corners(start, TAKE_COLOR)
+	_draw_arrow(terrain.map_to_local(start) - Vector2(forward) * 8, forward, TAKE_COLOR)
+	for distance in range(1, roundi((end - start).length()) + 1):
+		var center := terrain.map_to_local(start + forward * distance)
+		_draw_arrow(center - Vector2(forward) * 8, forward, BASE_COLOR)
+	if valid:
+		_draw_corners(end, PUT_COLOR)
+		_draw_arrow(terrain.map_to_local(end) + Vector2(forward) * 8, forward, PUT_COLOR)
+
+func _draw_warehouse_marks(warehouse: Warehouse) -> void:
+	for port in Warehouse.PORTS:
+		var flow: int = warehouse.connection(port)
+		if flow == 0:
+			continue
+		var side: Vector2i = Warehouse.outward(port)
+		var center: Vector2 = terrain.map_to_local(warehouse.cell + port)
+		_draw_arrow(center - Vector2(side) * 8.0, side * flow, PUT_COLOR if flow > 0 else TAKE_COLOR)
+		if flow > 0 and warehouse.filters.has(port):
+			_draw_corners(warehouse.cell + port, PUT_COLOR)
+			marks_layer.draw_texture_rect(Database.get_item_icon(warehouse.filters[port]), Rect2(center - Vector2(6, 6), Vector2(12, 12)), false)
 
 # Клетка под жёлобом бура: туда падает руда, ленту ставить сюда
 func _draw_chute_mark(cell: Vector2i) -> void:
@@ -171,6 +234,7 @@ func _draw_dotted_rect(rect: Rect2) -> void:
 func _physics_process(delta: float) -> void:
 	for network in networks:
 		network.update(delta)
+	history.advance(delta)
 	data_network.update()
 	for fluid_network in fluid_networks:
 		fluid_network.update(delta)
@@ -185,7 +249,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var is_click: bool = event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]
 	if is_click:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			is_dragging = true
+			is_dragging = build_item != UndergroundBelt.ITEM
 			# Новая протяжка: прошлый конвейер не поворачивается к этому
 			last_placed_cell = Vector2i.MAX
 			var cell: Vector2i = get_build_cell()
@@ -220,9 +284,15 @@ func _rotate() -> void:
 # Призрак — картинка самой постройки: у ленты и руки своя на каждое направление, у постройки
 # с одной картинкой (спрайты пака) — её спрайт, стоящий на клетке, у остальных — иконка. Если иконка
 # крупнее постройки (саженец на одной клетке), — первый кадр её листа, иначе призрак вышел бы вдвое больше
+func _tunnel_offset(frame: Texture2D) -> Vector2:
+	return Vector2(0, 8 - frame.get_height() * 0.5)
+
 func _update_ghost_look() -> void:
 	var look: Array = []
-	if is_conveyor_item(build_item):
+	if build_item == UndergroundBelt.ITEM:
+		var frame := UndergroundBelt.texture(build_direction, tunnel_start != Vector2i.MAX)
+		look = [frame, _tunnel_offset(frame)]
+	elif is_conveyor_item(build_item):
 		look = [Conveyor.get_ghost_texture(build_direction), Vector2.ZERO]
 	elif is_arm_item(build_item):
 		look = [RobotArm.get_ghost_texture(build_direction), Vector2.ZERO]
@@ -255,6 +325,7 @@ func _get_scene_look(item: String) -> Array:
 
 func set_build_item(item: String) -> void:
 	build_item = item
+	tunnel_start = Vector2i.MAX
 	is_dragging = false
 	last_placed_cell = Vector2i.MAX
 	ghost.visible = item != ""
@@ -332,6 +403,16 @@ func get_link_terminal() -> NetworkTerminal:
 	return null
 
 func can_place(item: String, cell: Vector2i) -> bool:
+	if item == UndergroundBelt.ITEM and tunnel_start != Vector2i.MAX:
+		var offset := cell - tunnel_start
+		var distance := absi(offset.x) + absi(offset.y)
+		if distance < 2 or distance > UndergroundBelt.MAX_DISTANCE or offset != build_direction * distance:
+			return false
+		if not _can_place_surface(item, tunnel_start):
+			return false
+	return _can_place_surface(item, cell)
+
+func _can_place_surface(item: String, cell: Vector2i) -> bool:
 	var size: Vector2i = Database.get_building_size(item)
 	if not GameManager.is_in_reach(get_center(cell, size)) or not can_pay(item):
 		return false
@@ -406,15 +487,24 @@ func _add_building(building: Building) -> void:
 	else:
 		for cell in building.get_cells():
 			buildings[cell] = building
-		if building is Conveyor:
+		if building is Conveyor or building is UndergroundBelt:
 			conveyors_layer.add_child(building)
 		else:
 			add_child(building)
 
 func place(item: String, cell: Vector2i) -> void:
-	var building: Building = create_building(item, cell)
+	if item == UndergroundBelt.ITEM:
+		if not can_place(item, cell):
+			return
+		if tunnel_start == Vector2i.MAX:
+			tunnel_start = cell
+			return
+	var building: Building = create_building(item, tunnel_start if item == UndergroundBelt.ITEM else cell)
 
-	if building is Conveyor:
+	if building is UndergroundBelt:
+		building.setup(build_direction, roundi((cell - tunnel_start).length()))
+		tunnel_start = Vector2i.MAX
+	elif building is Conveyor:
 		# Протяжка: лента смотрит туда, куда тянут, а предыдущая поворачивается к новой
 		if is_dragging and (cell - last_placed_cell).length_squared() == 1:
 			build_direction = cell - last_placed_cell
@@ -444,6 +534,8 @@ func can_pay(item: String) -> bool:
 	var inventory: Node = GameManager.player.inventory
 	if inventory.get_amount(item) > 0:
 		return true
+	if Database.items.get(item, {}).get("Legacy_Network", false):
+		return false
 	var cost: Dictionary = Database.get_build_cost(item)
 	if cost.is_empty():
 		return false
@@ -472,25 +564,31 @@ func _give(items: Dictionary, at: Vector2) -> void:
 		parts.append("+%d %s" % [items[item], item])
 	GameManager.show_text(", ".join(parts), at)
 
-# С трубой в руке X убирает только трубу: машина над ней остаётся со всеми настройками
+func can_dismantle(building: Building) -> bool:
+	return building != null and not Database.items[building.item_name].get("Fixed", false)
+
+func dismantle_returns(building: Building) -> Dictionary:
+	var returned := get_refund(building.item_name)
+	var contents := building.get_contents()
+	for item in contents:
+		returned[item] = returned.get(item, 0) + contents[item]
+	return returned
+
+# С трубой в руке снимается только труба под машиной.
 func dismantle(cell: Vector2i) -> void:
 	var building: Building = get_building(cell)
 	if is_holding_pipe():
 		building = pipes.get(cell)
-	if building == null:
+	if not can_dismantle(building):
 		return
-	var contents: Dictionary = building.get_contents()
-	var refund: Dictionary = get_refund(building.item_name)
-	var returned: Dictionary = contents.duplicate()
-	for item in refund:
-		returned[item] = returned.get(item, 0) + refund[item]
-	if not GameManager.player.inventory.can_exchange({}, returned):
+	if not GameManager.player.inventory.can_exchange({}, dismantle_returns(building)):
 		GameManager.show_text("Inventory full", building.global_position, GameManager.TEXT_BAD)
 		return
 
+	var contents := building.get_contents()
 	for item in contents:
 		EventBus.add_item_to_inventory.emit(item, contents[item])
-	_give(refund, building.global_position)
+	_give(get_refund(building.item_name), building.global_position)
 
 	if building is Pipe:
 		pipes.erase(cell)
@@ -532,6 +630,7 @@ func _update_pipe_overlay() -> void:
 func _rebuild_power_networks() -> void:
 	networks.clear()
 	var network: PowerNetwork = PowerNetwork.new()
+	network.meter = history
 	for building in _get_all_buildings():
 		building.network = null
 		if building.is_power_node:
@@ -604,6 +703,7 @@ func get_save_data() -> Array:
 	return data
 
 func load_save_data(data: Array) -> void:
+	history.reset()
 	for entry in data:
 		# Постройку могли убрать из Database после сохранения (дата-кабель, точка доступа) или переименовать
 		var item: String = Database.get_current_name(entry["Item"])
@@ -614,4 +714,3 @@ func load_save_data(data: Array) -> void:
 		building.load_save_data(entry["Data"])
 		_add_building(building)
 	rebuild_networks()
-

@@ -22,6 +22,7 @@
 [ext_resource type="Script" uid="uid://cpn7bqkxbnnjw" path="res://Tutorial/tutorial.gd" id="26_tutorial"]
 [ext_resource type="PackedScene" path="res://UI/QuestHud/quest_hud.tscn" id="27_quest"]
 [ext_resource type="Script" uid="uid://dt566j6f1xhms" path="res://UI/Questbook/questbook.gd" id="28_questbook"]
+[ext_resource type="Script" path="res://UI/Planet/terminal_panel.gd" id="30_planet"]
 [ext_resource type="Script" path="res://Progression/progression.gd" id="29_progression"]
 
 [node name="Main" type="Node2D" unique_id=1201469331]
@@ -47,6 +48,12 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0)
 script = ExtResource("20_dim")
+
+[node name="HotbarDrop" type="Control" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 
 [node name="FloatingTexts" type="Control" parent="UI" unique_id=469037126]
 texture_filter = 1
@@ -111,16 +118,6 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("17_build")
 
-[node name="RecipeBook" type="Control" parent="UI" unique_id=1031650419]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("18_book")
-
 [node name="Questbook" type="Control" parent="UI" unique_id=795935904]
 layout_mode = 3
 anchors_preset = 15
@@ -163,6 +160,20 @@ script = ExtResource("22_io")
 [node name="Tooltip" parent="UI" unique_id=2087122307 instance=ExtResource("6_tooltip")]
 
 [node name="PauseMenu" parent="UI" unique_id=385702083 instance=ExtResource("10_pause")]
+
+[node name="PlanetPanel" type="Control" parent="UI"]
+visible = false
+script = ExtResource("30_planet")
+
+[node name="RecipeBook" type="Control" parent="UI" unique_id=1031650419]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("18_book")
 
 [node name="Progression" type="Node" parent="." unique_id=1730245581]
 script = ExtResource("29_progression")

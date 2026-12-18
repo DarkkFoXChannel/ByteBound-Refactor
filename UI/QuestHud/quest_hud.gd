@@ -6,8 +6,8 @@ extends Control
 
 signal questbook_requested
 
-const BUTTON_POSITION: Vector2 = Vector2(16, 6)
-const BUTTON_SIZE: float = 28.0
+const BUTTON_POSITION: Vector2 = UiStyle.HUD_CORNER
+const BUTTON_SIZE: float = UiStyle.HUD_BUTTON_SIZE
 const PANEL_WIDTH: float = 320.0
 const PANEL_GAP: float = 4.0
 const HIDE_DELAY: float = 0.2
@@ -115,7 +115,7 @@ func _build_toast() -> void:
 	# Уведомление о выполненном задании — рядом с кнопкой, поверх мира,
 	# само уходит через несколько секунд
 	_toast = PanelContainer.new()
-	_toast.position = Vector2(BUTTON_POSITION.x + BUTTON_SIZE + TOAST_GAP, BUTTON_POSITION.y)
+	_toast.position = Vector2(BUTTON_POSITION.x + 2 * UiStyle.HUD_BUTTON_STEP + BUTTON_SIZE + TOAST_GAP, BUTTON_POSITION.y)
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.add_theme_stylebox_override("panel", UiStyle.floating_style())
 	_toast.visible = false
@@ -139,10 +139,10 @@ func _build_toast() -> void:
 	row.add_child(_toast_title)
 
 func _on_quest_ready(quest: Dictionary) -> void:
-	_show_toast("!", UiStyle.ORANGE, "Условия выполнены: %s" % String(quest.get("Title", "")))
+	_show_toast("!", UiStyle.ORANGE, "Условия выполнены: %s" % QuestbookData.translated(quest, "Title"))
 
 func _on_quest_completed(quest: Dictionary) -> void:
-	_show_toast("✓", UiStyle.GREEN, "Задание завершено: %s" % String(quest.get("Title", "")))
+	_show_toast("✓", UiStyle.GREEN, "Задание завершено: %s" % QuestbookData.translated(quest, "Title"))
 
 func _show_toast(mark: String, color: Color, text: String) -> void:
 	if not visible or not is_instance_valid(_toast):
@@ -274,7 +274,7 @@ func _add_goal(goal: Dictionary) -> void:
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(dot)
-	var title: Label = _label(String(goal.get("Title", "")), 13, UiStyle.WHITE)
+	var title: Label = _label(QuestbookData.translated(goal, "Title"), 13, UiStyle.WHITE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title)
 	if is_ready:

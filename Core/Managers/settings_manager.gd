@@ -1,5 +1,7 @@
 extends Node
 
+signal bindings_changed
+
 # Настройки игры: графика и раскладка клавиш. Хранятся отдельно от сохранения мира
 # Интерфейс и мир всегда в масштабе 1280x720: на большом экране всё крупнее, а не мельче.
 # То же стоит в project.godot, здесь — на случай, если редактор перезапишет настройки
@@ -19,18 +21,23 @@ const BINDINGS: Array = [
 	{Id = "dismantle", Label = "Dismantle", Section = "Actions", Key = KEY_X},
 	{Id = "drop_item", Label = "Drop Item", Section = "Actions", Key = KEY_Q},
 	{Id = "rotate", Label = "Rotate / Mirror", Section = "Actions", Key = KEY_R},
-	{Id = "crafting_menu", Label = "Recipe Book", Section = "Interface", Key = KEY_C},
+	{Id = "crafting_menu", Label = "Engineer's Book", Section = "Interface", Key = KEY_C},
 	{Id = "open_network", Label = "Network Storage", Section = "Interface", Key = KEY_T},
 	{Id = "map_view", Label = "Map", Section = "Interface", Key = KEY_M},
-	{Id = "build_tab_1", Label = "Build Tab 1", Section = "Build Tabs", Key = KEY_1},
-	{Id = "build_tab_2", Label = "Build Tab 2", Section = "Build Tabs", Key = KEY_2},
-	{Id = "build_tab_3", Label = "Build Tab 3", Section = "Build Tabs", Key = KEY_3},
-	{Id = "build_tab_4", Label = "Build Tab 4", Section = "Build Tabs", Key = KEY_4},
-	{Id = "build_tab_5", Label = "Build Tab 5", Section = "Build Tabs", Key = KEY_5},
-	{Id = "build_tab_6", Label = "Build Tab 6", Section = "Build Tabs", Key = KEY_6},
-	{Id = "build_tab_7", Label = "Build Tab 7", Section = "Build Tabs", Key = KEY_7},
-	{Id = "build_tab_8", Label = "Build Tab 8", Section = "Build Tabs", Key = KEY_8},
-	{Id = "build_tab_9", Label = "Build Tab 9", Section = "Build Tabs", Key = KEY_9},
+	{Id = "inventory", Label = "Inventory", Section = "Interface", Key = KEY_TAB},
+	{Id = "factory_stats", Label = "Engineer's Book (statistics)", Section = "Interface", Key = KEY_P},
+	{Id = "machine_overlay", Label = "Machine indicators", Section = "Interface", Key = KEY_ALT},
+	{Id = "build_catalog", Label = "Building catalog", Section = "Hotbar", Key = KEY_B},
+	# Идентификаторы прежних вкладок сохраняют пользовательские назначения.
+	{Id = "build_tab_1", Label = "Slot 1", Section = "Hotbar", Key = KEY_1},
+	{Id = "build_tab_2", Label = "Slot 2", Section = "Hotbar", Key = KEY_2},
+	{Id = "build_tab_3", Label = "Slot 3", Section = "Hotbar", Key = KEY_3},
+	{Id = "build_tab_4", Label = "Slot 4", Section = "Hotbar", Key = KEY_4},
+	{Id = "build_tab_5", Label = "Slot 5", Section = "Hotbar", Key = KEY_5},
+	{Id = "build_tab_6", Label = "Slot 6", Section = "Hotbar", Key = KEY_6},
+	{Id = "build_tab_7", Label = "Slot 7", Section = "Hotbar", Key = KEY_7},
+	{Id = "build_tab_8", Label = "Slot 8", Section = "Hotbar", Key = KEY_8},
+	{Id = "build_tab_9", Label = "Slot 9", Section = "Hotbar", Key = KEY_9},
 ]
 
 var settings_path: String = "user://settings.cfg"
@@ -72,6 +79,15 @@ func load_settings() -> void:
 	menu_scale = clampi(config.get_value("menu", "scale", menu_scale), 90, 110)
 	for binding in BINDINGS:
 		_apply_key(binding.Id, int(config.get_value("controls", binding.Id, binding.Key)))
+	# Новые действия не перехватывают клавиши из старого файла настроек.
+	if not config.has_section_key("controls", "build_catalog"):
+		for binding in BINDINGS:
+			if binding.Id != "build_catalog" and get_binding_key(binding.Id) == get_default_key("build_catalog"):
+				_apply_key("build_catalog", 0)
+	bindings_changed.emit()
+
+func is_inventory_pressed(event: InputEvent) -> bool:
+	return event.is_action_pressed("inventory")
 
 func save_settings() -> void:
 	var config: ConfigFile = ConfigFile.new()
@@ -122,6 +138,7 @@ func set_binding(action: String, keycode: int) -> void:
 		if binding.Id != action and get_binding_key(binding.Id) == keycode:
 			_apply_key(binding.Id, 0)
 	_apply_key(action, keycode)
+	bindings_changed.emit()
 	save_settings()
 
 func get_default_key(action: String) -> int:
@@ -136,6 +153,7 @@ func reset_binding(action: String) -> void:
 func reset_all_bindings() -> void:
 	for binding in BINDINGS:
 		_apply_key(binding.Id, binding.Key)
+	bindings_changed.emit()
 	save_settings()
 
 func apply() -> void:

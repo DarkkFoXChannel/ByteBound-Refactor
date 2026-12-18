@@ -1,6 +1,7 @@
 extends SceneTree
 
 # Перенос стопок мышью: щелчки, колесо, перетаскивание, бросок в мир, Q
+var view := SubViewport.new()
 var main: Node
 var gm
 var bus
@@ -9,6 +10,7 @@ var inv
 var panel
 var transfer
 var crate
+var control_down := false
 var failures: int = 0
 
 func _initialize() -> void:
@@ -19,7 +21,11 @@ func _initialize() -> void:
 	gm.settings.apply_on_start = false
 	main = load("res://main.tscn").instantiate()
 	main.get_node("Game/World").use_generated_map = false
-	root.add_child(main)
+	view.size = Vector2i(1280, 720)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	view.add_child(main)
+	create_timer(40).timeout.connect(func() -> void: quit(1))
 	run.call_deferred()
 
 func frames(n: int) -> void:
@@ -34,20 +40,15 @@ func check(cond: bool, what: String) -> void:
 	if not cond:
 		failures += 1
 
-func to_window(pos: Vector2) -> Vector2:
-	return root.get_final_transform() * pos
-
-func move_mouse(viewport_pos: Vector2) -> void:
-	var pos: Vector2 = to_window(viewport_pos)
-	Input.warp_mouse(pos)
+func move_mouse(pos: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = pos
 	motion.global_position = pos
-	Input.parse_input_event(motion)
+	view.push_input(motion, true)
 	await frames(2)
 
 func button(index: MouseButton, pressed: bool, ctrl: bool = false, shift: bool = false) -> void:
-	var pos: Vector2 = to_window(root.get_mouse_position())
+	var pos := view.get_mouse_position()
 	var event := InputEventMouseButton.new()
 	event.button_index = index
 	event.pressed = pressed
@@ -59,7 +60,7 @@ func button(index: MouseButton, pressed: bool, ctrl: bool = false, shift: bool =
 		event.button_mask = MOUSE_BUTTON_MASK_LEFT
 	elif pressed and index == MOUSE_BUTTON_RIGHT:
 		event.button_mask = MOUSE_BUTTON_MASK_RIGHT
-	Input.parse_input_event(event)
+	view.push_input(event, true)
 	await frames(2)
 
 func click(at: Vector2, index: MouseButton = MOUSE_BUTTON_LEFT, ctrl: bool = false) -> void:
@@ -87,12 +88,19 @@ func key(code: Key, pressed: bool) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.keycode = code
+	event.ctrl_pressed = code == KEY_Q and control_down
+	if code == KEY_CTRL:
+		control_down = pressed
 	event.pressed = pressed
-	Input.parse_input_event(event)
+	view.push_input(event, true)
 	await frames(2)
 
 func inv_slot(item: String) -> Vector2:
-	return gm.player_inventory_ui.inventory_item_container.get_node(item).get_global_rect().get_center()
+	for slot in gm.player_inventory_ui.slots:
+		if slot.item_name == item:
+			return slot.get_global_rect().get_center()
+	check(false, "предмет отсутствует: " + item)
+	return Vector2.ZERO
 
 func crate_slot(item: String) -> Vector2:
 	for slot in panel.slots_grid.get_children():
@@ -109,6 +117,7 @@ func drops_of(item: String) -> Array:
 
 func run() -> void:
 	await frames(5)
+	gm.is_mouse_in_window = true
 	bus = root.get_node("EventBus")
 	world = gm.world
 	inv = gm.player.inventory
@@ -155,10 +164,11 @@ func run() -> void:
 	check(inv.get_amount("Wood") == 2, "колесо вниз над инвентарём: ещё одна из ящика")
 
 	print("== Перетаскивание")
+	var destination: Control = gm.player_inventory_ui.slots[17]
 	var check_green := func() -> void:
-		check(transfer.drag.size() > 0 and transfer.highlight_rect == gm.player_inventory_ui.get_drop_rect() and transfer.highlight_color == transfer.FITS_COLOR, "над инвентарём зелёная рамка")
+		check(transfer.drag.size() > 0 and transfer.highlight_rect == destination.get_global_rect() and transfer.highlight_color == transfer.FITS_COLOR, "над инвентарём зелёная рамка")
 		check(not main.get_node("UI/Tooltip").visible, "подсказка спрятана, пока стопка на курсоре")
-	await drag(crate_slot("Coal"), inv_slot("Wood"), MOUSE_BUTTON_LEFT, check_green)
+	await drag(crate_slot("Coal"), destination.get_global_rect().get_center(), MOUSE_BUTTON_LEFT, check_green)
 	check(inv.get_amount("Coal") == 30 and crate.get_items().get("Coal", 0) == 0, "уголь перетащен в инвентарь целиком")
 	check(not transfer.highlight_rect.has_area() and not transfer.held_icon.visible, "рамка и стопка на курсоре сняты")
 	await frames(3)
@@ -176,24 +186,29 @@ func run() -> void:
 		await key(KEY_ESCAPE, false)
 	await drag(inv_slot("Coal"), panel.get_drop_rect().get_center(), MOUSE_BUTTON_LEFT, press_esc)
 	check(inv.get_amount("Coal") == 17 and not transfer.is_busy() and not main.get_node("UI/PauseMenu").visible, "Esc отменил перенос, меню паузы не открылось")
-	await drag(inv_slot("Coal"), inv_slot("Stone"))
+	await drag(inv_slot("Coal"), inv_slot("Coal") + Vector2(26, 0))
 	check(inv.get_amount("Coal") == 17, "отпустил над тем же окном — ничего")
 
 	print("== Бросок в мир")
+	panel.close()
+	gm.player_inventory_ui.set_expanded(true)
+	await frames(3)
 	var player_pos: Vector2 = gm.player.global_position
-	var near_target: Vector2 = root.get_canvas_transform() * (player_pos + Vector2(-64, 0))
+	var near_target: Vector2 = view.get_canvas_transform() * (player_pos + Vector2(-64, -132))
 	await drag(inv_slot("Stone"), near_target)
 	check(inv.get_amount("Stone") == 0, "камень брошен")
 	await wait(0.8)
 	var stones: Array = drops_of("Stone")
-	check(stones.size() == 1 and stones[0].global_position.distance_to(player_pos + Vector2(-64, 0)) < 3.0, "лёг в точку под курсором")
-	var far_target: Vector2 = root.get_canvas_transform() * (player_pos + Vector2(200, 0))
+	check(stones.size() == 1 and stones[0].global_position.distance_to(player_pos + Vector2(-64, -132)) < 3.0, "лёг в точку под курсором")
+	var far_target: Vector2 = view.get_canvas_transform() * (player_pos + Vector2(280, 0))
 	await drag(inv_slot("Coal"), far_target)
 	await wait(0.8)
 	var coal_drop: Array = drops_of("Coal")
 	var center: Vector2 = world.terrain.map_to_local(c)
 	check(coal_drop.size() == 1 and absf(coal_drop[0].global_position.x - center.x) <= 4.5 * 32.0 and coal_drop[0].global_position.x > center.x + 100.0, "далёкая точка — не дальше рабочего квадрата: %s" % (coal_drop[0].global_position - center if coal_drop.size() == 1 else "-"))
 
+	bus.storage_opened.emit(crate)
+	await frames(3)
 	print("== Q рядом с игроком")
 	bus.add_item_to_inventory.emit("Wood", 18)
 	var wood_before: int = inv.get_amount("Wood")
@@ -232,6 +247,8 @@ func run() -> void:
 	await click(inv_slot("Stone Furnace"))
 	check(gm.buildings.build_item == "Stone Furnace", "ЛКМ по постройке — режим стройки")
 	gm.buildings.set_build_item("")
+	gm.player_inventory_ui.set_expanded(true)
+	await frames(2)
 	await wheel(inv_slot("Wood"), true)
 	check(inv.get_amount("Wood") == wood_before, "колесо без открытого хранилища ничего не делает")
 

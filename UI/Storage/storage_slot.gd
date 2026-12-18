@@ -5,7 +5,7 @@ signal pressed(item: String)
 # Ячейка предмета в окнах хранилищ (ящик, накопитель, склад сети, верстак дисков): вдавленный квадрат
 # UiStyle, иконка по центру, число — в правом нижнем углу с чёрной обводкой, большие числа короче (12k).
 # У диска с ячейкой вместо числа — заполнение: процент и полоска по верху клетки
-const SIZE: Vector2 = Vector2(44, 44)
+const SIZE := Vector2(48, 48)
 const FILL_REFRESH: float = 0.25
 const FILL_BACK: Color = Color(0, 0, 0, 0.6)
 
@@ -23,14 +23,14 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiStyle.make_slot(self, Rect2(Vector2.ZERO, SIZE)).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon = TextureRect.new()
-	icon.position = Vector2(6, 6)
+	icon.position = Vector2(8, 6)
 	icon.size = Vector2(32, 32)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(icon)
-	amount_label = UiStyle.make_label(self, "", Vector2(2, 27))
+	amount_label = UiStyle.make_label(self, "", Vector2(2, SIZE.y - 17))
 	amount_label.size = Vector2(SIZE.x - 5.0, 16)
 	amount_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fill = Control.new()

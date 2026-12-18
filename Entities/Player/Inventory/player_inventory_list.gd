@@ -1,12 +1,16 @@
 extends Node
 
-@export var max_item_types: int = 8
+const COLUMNS := 6
+const ROWS := 3
+const SLOT_COUNT := COLUMNS * ROWS
+var max_item_types: int = SLOT_COUNT
 @export var default_stacksize: int = 100
 
 # Отдельные ячейки задают раскладку; сводный словарь оставлен для систем игры и старых сохранений.
 var inventory_slots: Array[Dictionary] = []
 var inventory_list: Dictionary[String, int] = {}
 var preferred_remove_slot: int = -1
+var preferred_add_slot: int = -1
 # Всё, что игрок хоть раз получал. Рецепт виден, когда открыты все его ингредиенты.
 var discovered_items: Dictionary[String, bool] = {}
 
@@ -24,7 +28,9 @@ func _on_add_item_to_inventory(item: String, amount: int) -> void:
 	if added <= 0:
 		return
 	discovered_items[item] = true
-	_add_to_slots(item, added)
+	_add_to_slots(inventory_slots, item, added, preferred_add_slot)
+	preferred_add_slot = -1
+	_rebuild_inventory_list()
 	EventBus.inventory_changed.emit()
 
 func _on_remove_item_from_inventory(item: String, amount: int) -> void:
@@ -36,7 +42,8 @@ func _on_remove_item_from_inventory(item: String, amount: int) -> void:
 		if preferred < inventory_slots.size() and inventory_slots[preferred]["Item"] == item:
 			take_from_slot(preferred, amount)
 			return
-	_remove_from_slots(item, amount)
+	_remove_from_slots(inventory_slots, item, amount)
+	_rebuild_inventory_list()
 	EventBus.inventory_changed.emit()
 
 func get_amount(item: String) -> int:
@@ -69,7 +76,10 @@ func get_occupied_slots() -> Array[Dictionary]:
 func get_slot_save_data() -> Array[Dictionary]:
 	return get_slots()
 
+# Раскладки на 8 и 16 мест дополняются пустыми ячейками без уплотнения.
 func load_slot_save_data(saved_slots: Array) -> Dictionary:
+	preferred_add_slot = -1
+	preferred_remove_slot = -1
 	_ensure_slot_count()
 	for index in inventory_slots.size():
 		inventory_slots[index] = _empty_slot()
@@ -98,17 +108,65 @@ func load_slot_save_data(saved_slots: Array) -> Dictionary:
 	EventBus.inventory_changed.emit()
 	return overflow
 
-func swap_slots(first: int, second: int) -> bool:
+func space_in_slot(index: int, item: String) -> int:
+	if index < 0 or index >= inventory_slots.size():
+		return 0
+	var slot: Dictionary = inventory_slots[index]
+	return _get_stacksize(item) - int(slot.Amount) if slot.Item in ["", item] else 0
+
+func split_slot(index: int) -> int:
+	if index < 0 or index >= inventory_slots.size() or inventory_slots[index].Amount < 2:
+		return -1
+	for target in inventory_slots.size():
+		if inventory_slots[target].Item == "":
+			move_stack(index, target, ceili(inventory_slots[index].Amount / 2.0))
+			return target
+	return -1
+
+# По явной команде заполняем ранние стопки из более поздних. Остальные места сохраняются.
+func merge_stacks() -> void:
+	var changed := false
+	for first in inventory_slots.size():
+		var item: String = inventory_slots[first].Item
+		if item == "":
+			continue
+		for second in range(inventory_slots.size() - 1, first, -1):
+			var source: Dictionary = inventory_slots[second]
+			if source.Item != item:
+				continue
+			var moved := mini(source.Amount, space_in_slot(first, item))
+			if moved == 0:
+				break
+			changed = true
+			inventory_slots[first].Amount += moved
+			source.Amount -= moved
+			if source.Amount == 0:
+				inventory_slots[second] = _empty_slot()
+	if changed:
+		EventBus.inventory_changed.emit()
+
+func move_stack(first: int, second: int, amount: int) -> bool:
 	_ensure_slot_count()
 	if first < 0 or second < 0 or first >= inventory_slots.size() or second >= inventory_slots.size() or first == second:
 		return false
 	var first_slot: Dictionary = inventory_slots[first]
 	var second_slot: Dictionary = inventory_slots[second]
-	if first_slot["Item"] == "" and second_slot["Item"] == "":
+	if first_slot.Item == "" or amount <= 0:
 		return false
-	inventory_slots[first] = second_slot
-	inventory_slots[second] = first_slot
-	_rebuild_inventory_list()
+	if second_slot.Item in ["", first_slot.Item]:
+		var moved: int = mini(mini(amount, first_slot.Amount), space_in_slot(second, first_slot.Item))
+		if moved <= 0:
+			return false
+		second_slot.Item = first_slot.Item
+		second_slot.Amount += moved
+		first_slot.Amount -= moved
+		if first_slot.Amount == 0:
+			inventory_slots[first] = _empty_slot()
+	elif amount >= first_slot.Amount:
+		inventory_slots[first] = second_slot
+		inventory_slots[second] = first_slot
+	else:
+		return false
 	EventBus.inventory_changed.emit()
 	return true
 
@@ -151,29 +209,32 @@ func has_items(items: Dictionary, multiplier: int = 1) -> bool:
 
 # Проверяет итоговую раскладку после списания сырья и выдачи результата.
 func can_exchange(removed: Dictionary, added: Dictionary) -> bool:
-	var result: Dictionary = inventory_list.duplicate()
+	# Две половинки занимают две ячейки, даже когда в сумме помещаются в одну.
+	var result: Array[Dictionary] = get_slots()
 	for item in removed:
-		result[item] = result.get(item, 0) - removed[item]
-		if result[item] < 0:
+		if _remove_from_slots(result, item, removed[item]) < removed[item]:
 			return false
-		if result[item] == 0:
-			result.erase(item)
 	for item in added:
-		if added[item] > 0:
-			result[item] = result.get(item, 0) + added[item]
-	return _get_slot_count(result) <= max_item_types
+		if _add_to_slots(result, item, added[item]) > 0:
+			return false
+	return true
 
-func _add_to_slots(item: String, amount: int) -> void:
+func _add_to_slots(layout: Array[Dictionary], item: String, amount: int, preferred: int = -1) -> int:
 	var left: int = amount
 	var stacksize: int = _get_stacksize(item)
-	for slot in inventory_slots:
+	if preferred >= 0 and preferred < layout.size() and layout[preferred].Item in ["", item]:
+		var moved: int = mini(left, stacksize - int(layout[preferred].Amount))
+		layout[preferred].Item = item
+		layout[preferred].Amount += moved
+		left -= moved
+	for slot in layout:
 		if left <= 0:
 			break
 		if slot["Item"] == item and int(slot["Amount"]) < stacksize:
 			var added: int = mini(left, stacksize - int(slot["Amount"]))
 			slot["Amount"] = int(slot["Amount"]) + added
 			left -= added
-	for slot in inventory_slots:
+	for slot in layout:
 		if left <= 0:
 			break
 		if slot["Item"] == "":
@@ -181,13 +242,13 @@ func _add_to_slots(item: String, amount: int) -> void:
 			slot["Item"] = item
 			slot["Amount"] = added
 			left -= added
-	_rebuild_inventory_list()
+	return left
 
-func _remove_from_slots(item: String, amount: int) -> int:
+func _remove_from_slots(layout: Array[Dictionary], item: String, amount: int) -> int:
 	var left: int = amount
 	var removed: int = 0
-	for index in inventory_slots.size():
-		var slot: Dictionary = inventory_slots[index]
+	for index in layout.size():
+		var slot: Dictionary = layout[index]
 		if slot["Item"] != item:
 			continue
 		var taken: int = mini(left, int(slot["Amount"]))
@@ -195,10 +256,9 @@ func _remove_from_slots(item: String, amount: int) -> int:
 		left -= taken
 		removed += taken
 		if slot["Amount"] <= 0:
-			inventory_slots[index] = _empty_slot()
+			layout[index] = _empty_slot()
 		if left <= 0:
 			break
-	_rebuild_inventory_list()
 	return removed
 
 func _rebuild_inventory_list() -> void:
@@ -217,14 +277,6 @@ func _ensure_slot_count() -> void:
 
 func _empty_slot() -> Dictionary:
 	return {Item = "", Amount = 0}
-
-func _get_slot_count(items: Dictionary) -> int:
-	var count: int = 0
-	for item in items:
-		var amount: int = int(items[item])
-		if amount > 0:
-			count += ceili(float(amount) / float(_get_stacksize(item)))
-	return count
 
 func _get_stacksize(item: String) -> int:
 	if Database.items.has(item):

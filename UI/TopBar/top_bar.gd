@@ -8,8 +8,8 @@ extends Control
 # щелчок — следить за ней: рамка мигает, а если постройка за экраном — стрелка у края с расстоянием.
 # Решилась проблема — слежка снимается
 
-const TOP: float = 6.0
-const HEIGHT: float = 28.0
+const TOP: float = UiStyle.HUD_CORNER.y
+const HEIGHT: float = UiStyle.HUD_BUTTON_SIZE
 const PAD: float = 8.0
 const ICON_SIZE: float = UiIcons.SIZE
 const ICON_GAP: float = 6.0
@@ -27,6 +27,7 @@ const TEXT_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 
 # Единая панель; разделы — её дети
 var panel: Panel = null
+var summary: HBoxContainer
 # Разделы сводки по id: {Section, Icon, Label, Bar (полоска заряда), Hover, Divider, Tip (текст подсказки)}
 var sections: Dictionary = {}
 var order: Array[String] = []
@@ -51,13 +52,47 @@ func _ready() -> void:
 	panel = Panel.new()
 	panel.add_theme_stylebox_override("panel", UiStyle.floating_style())
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(panel)
+	var center := CenterContainer.new()
+	add_child(center)
+	center.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	center.offset_top = TOP
+	center.offset_bottom = TOP + HEIGHT
+	center.mouse_filter = MOUSE_FILTER_IGNORE
+	center.add_child(panel)
+	summary = HBoxContainer.new()
+	summary.add_theme_constant_override("separation", 0)
+	panel.add_child(summary)
+	summary.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var bell_section: Dictionary = _make_section("bell", "alerts", UiStyle.RED)
 	bell = bell_section["Section"]
 	bell_icon = bell_section["Icon"]
 	bell_count = bell_section["Label"]
 	bell.gui_input.connect(_on_bell_input)
+	var book := _shortcut("EngineerBook", 1, false)
+	UiStyle.make_pixel_icon(book, PackedStringArray([
+		"XXX...XXX", "X..X.X..X", "X..XXX..X", "X...X...X",
+		"X...X...X", "X...X...X", "XXXX.XXXX", "....X...."
+	]), Vector2(5, 6), Color("62d4d0"))
+	var stats := _shortcut("Statistics", 2, true)
+	stats.draw.connect(func() -> void:
+		for i in 3:
+			stats.draw_rect(Rect2(6 + i * 6, 16 - i * 4, 4, 6 + i * 4), UiStyle.GREEN)
+	)
 	_layout()
+
+func _shortcut(id: String, index: int, energy: bool) -> Button:
+	var stats := Button.new()
+	stats.name = id
+	stats.focus_mode = Control.FOCUS_NONE
+	stats.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	stats.size = Vector2.ONE * HEIGHT
+	stats.position = UiStyle.HUD_CORNER + Vector2.RIGHT * index * UiStyle.HUD_BUTTON_STEP
+	stats.add_theme_stylebox_override("normal", UiStyle.floating_style())
+	stats.add_theme_stylebox_override("hover", UiStyle.floating_style(UiStyle.NAVY_3, 0.96, UiStyle.STEEL))
+	stats.add_theme_stylebox_override("pressed", UiStyle.floating_style(UiStyle.NAVY_2, 1, UiStyle.ORANGE))
+	stats.pressed.connect(func() -> void: EventBus.statistics_requested.emit(energy))
+	add_child(stats)
+	return stats
 
 func _process(delta: float) -> void:
 	refresh_timer += delta
@@ -96,6 +131,7 @@ func _refresh() -> void:
 		_show_spec(sections[spec["Id"]], spec)
 	for id in sections.keys():
 		if not ids.has(id):
+			sections[id]["Section"].hide()
 			sections[id]["Section"].queue_free()
 			sections.erase(id)
 	order = ids
@@ -132,16 +168,18 @@ func _get_energy_spec(power: PowerNetwork) -> Dictionary:
 			stored += battery.charge
 			capacity += battery.capacity
 	var color: Color = UiStyle.WHITE
-	var lines: PackedStringArray = ["Energy", "Used %d W of %d W" % [roundi(power.demand), roundi(power.supply)]]
+	var settings = GameManager.settings
+	var lines: PackedStringArray = [settings.menu_text("Энергия", "Energy")]
 	if capacity > 0.0:
-		lines.append("Batteries %d%%%s" % [roundi(stored / capacity * 100.0), "  (%+d W)" % roundi(power.battery_flow) if absf(power.battery_flow) >= 1.0 else ""])
-	if power.satisfaction < 1.0:
+		lines.append(settings.menu_text("Заряд %d%%", "Charge %d%%") % roundi(stored / capacity * 100.0))
+	if power.demand > 0.0 and power.satisfaction < 1.0:
 		color = UiStyle.RED
-		lines.append("Not enough: machines slow down")
+		lines.append(settings.menu_text("Дефицит энергии замедляет машины", "Low power. Machines slow down"))
 	elif power.battery_flow <= -1.0:
 		color = WARN
-		lines.append("Running on batteries")
-	return {Id = "energy", Icon = "energy", Text = "%d/%d W" % [roundi(power.demand), roundi(power.supply)], Color = color, Bar = stored / capacity if capacity > 0.0 else -1.0, Tip = "\n".join(lines)}
+		lines.append(settings.menu_text("Питание от батарей", "Running on batteries"))
+	var load_ratio := clampf(power.demand / maxf(power.supply, 0.01), 0.0, 1.0)
+	return {Id = "energy", Icon = "energy", Text = "%d/%d W" % [roundi(power.demand), roundi(power.supply)], Color = color, Bar = load_ratio, Tip = "\n".join(lines)}
 
 func _get_process_spec(data_network: DataNetwork, cpus: int) -> Dictionary:
 	var lines: PackedStringArray = ["Processes", "%d of %d busy" % [data_network.processes_used, data_network.processes_total], "CPU: %d" % cpus, "A printer or scanner uses one while it works"]
@@ -170,8 +208,8 @@ func _get_storage_spec(data_network: DataNetwork) -> Dictionary:
 	elif fill >= 0.8:
 		color = WARN
 	var text: String = "%d%%" % roundi(fill * 100.0) if data_network.is_online else "off"
-	var summary: String = data_network.get_summary() if capacity > 0 or not data_network.is_online else "No disks in drives"
-	return {Id = "storage", Icon = "storage", Text = text, Color = color, Bar = -1.0, Tip = "Network storage\n" + summary}
+	var storage_summary: String = data_network.get_summary() if capacity > 0 or not data_network.is_online else "No disks in drives"
+	return {Id = "storage", Icon = "storage", Text = text, Color = color, Bar = -1.0, Tip = "Network storage\n" + storage_summary}
 
 func _refresh_alerts() -> void:
 	var count_before: int = alerts.size()
@@ -200,7 +238,7 @@ func _alert_keys(source: Array) -> Array:
 func _make_section(id: String, icon: String, text_color: Color = UiStyle.WHITE) -> Dictionary:
 	var section: Control = Control.new()
 	section.mouse_filter = Control.MOUSE_FILTER_STOP
-	panel.add_child(section)
+	summary.add_child(section)
 	var hover: ColorRect = ColorRect.new()
 	hover.color = Color(HOVER, 0.0)
 	hover.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -230,10 +268,20 @@ func _get_section(id: String) -> Control:
 func _add_section(spec: Dictionary) -> void:
 	var entry: Dictionary = _make_section(spec["Id"], spec["Icon"])
 	sections[spec["Id"]] = entry
+	if spec["Id"] == "energy":
+		entry.Section.gui_input.connect(_energy_input)
 	# Новая ступень: раздел появляется с пружинкой
 	var section: Control = entry["Section"]
 	section.scale = Vector2(0.6, 0.6)
 	section.create_tween().tween_property(section, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _energy_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_hide_tip()
+		EventBus.statistics_requested.emit(true)
+
+func energy_at(pos: Vector2) -> bool:
+	return sections.has("energy") and sections.energy.Section.get_global_rect().has_point(pos)
 
 func _show_spec(entry: Dictionary, spec: Dictionary) -> void:
 	entry["Label"].text = spec["Text"]
@@ -258,7 +306,8 @@ func _layout() -> void:
 		var entry: Dictionary = sections.get(ids[index], {})
 		var label: Label = entry["Label"] if not entry.is_empty() else bell_count
 		var width: float = _get_width(label)
-		section.position = Vector2(x, 0)
+		summary.move_child(section, index)
+		section.custom_minimum_size = Vector2(width, HEIGHT)
 		section.size = Vector2(width, HEIGHT)
 		section.pivot_offset = section.size / 2.0
 		section.get_child(0).position = Vector2(1, 2)
@@ -269,10 +318,9 @@ func _layout() -> void:
 			bar.position = Vector2(4, HEIGHT - 4)
 			bar.size = Vector2((width - 8.0) * float(bar.get_meta("fill", 0.0)), 2)
 		x += width
-	panel.size = Vector2(x, HEIGHT)
-	panel.position = Vector2(roundf((size.x - x) / 2.0), TOP)
+	panel.custom_minimum_size = Vector2(x, HEIGHT)
 	if list_panel:
-		list_panel.position = Vector2(clampf(panel.position.x + panel.size.x - LIST_WIDTH, 4.0, size.x - LIST_WIDTH - 4.0), TOP + HEIGHT + 4.0)
+		list_panel.position = Vector2(clampf(panel.global_position.x + panel.size.x - LIST_WIDTH, 4.0, size.x - LIST_WIDTH - 4.0), TOP + HEIGHT + 4.0)
 
 func _on_section_hovered(id: String, is_on: bool) -> void:
 	var section: Control = _get_section(id)
@@ -300,7 +348,7 @@ func _show_tip(id: String) -> void:
 	for line in lines:
 		width = maxf(width, TEXT_SETTINGS.font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SETTINGS.font_size).x)
 	var rect: Rect2 = Rect2(0, TOP + HEIGHT + 4.0, width + 20.0, lines.size() * 18.0 + 10.0)
-	rect.position.x = clampf(panel.position.x + section.position.x + section.size.x / 2.0 - rect.size.x / 2.0, 4.0, size.x - rect.size.x - 4.0)
+	rect.position.x = clampf(panel.global_position.x + section.position.x + section.size.x / 2.0 - rect.size.x / 2.0, 4.0, size.x - rect.size.x - 4.0)
 	tip = UiStyle.make_panel(self, rect)
 	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for index in lines.size():

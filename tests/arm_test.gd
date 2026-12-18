@@ -182,10 +182,23 @@ func run() -> void:
 	check(keep_arm.keep_amount == 15, "+10 в окне: %d" % keep_arm.keep_amount)
 	panel._change(-100)
 	check(keep_arm.keep_amount == 0, "ниже нуля не опускается")
+	panel.amount_edit.grab_focus()
+	panel.amount_edit.text = "1234567890123456789012345"
+	panel._refresh()
+	check(panel.amount_edit.has_focus() and panel.amount_edit.text.length() == 25, "обновление не прерывает ввод")
+	panel.amount_edit.release_focus()
+	check(keep_arm.keep_amount == keep_arm.MAX_KEEP and panel.amount_edit.text == str(keep_arm.MAX_KEEP), "верхняя граница при выходе из поля")
+	panel.amount_edit.text = "42x"
+	panel._apply_text()
+	check(panel.amount_edit.text == str(keep_arm.MAX_KEEP), "неверный ввод отменён")
+	panel.amount_edit.text = "-1"
+	panel._apply_text()
+	check(keep_arm.keep_amount == 0, "отрицательный ввод сбрасывает лимит")
 	panel.amount_edit.text = "20"
 	panel._apply_text()
 	check(keep_arm.keep_amount == 20 and panel.amount_edit.text == "20", "число вписано в поле")
-	panel.close()
+	panel.header.get_node("Close").pressed.emit()
+	check(not panel.visible and not panel.amount_edit.has_focus(), "крестик закрыл окно и снял фокус")
 	keep_arm.held = "Coal"
 	var saved: Dictionary = keep_arm.get_save_data()
 	var copy = load(db.items["Robot Arm"]["Scene"]).instantiate()

@@ -130,7 +130,7 @@ func run() -> void:
 	check(second.icon_index == 2 and second.color_index == 4, "иконка и цвет выбраны")
 	check(panel.icon_buttons[2].button_pressed and panel.color_buttons[4].button_pressed, "выбранные кнопки подсвечены")
 	panel._on_arrow_pressed()
-	check(not second.show_arrow and panel.arrow_label.text.ends_with("OFF"), "стрелку можно выключить")
+	check(not second.show_arrow and panel.arrow_label.text.ends_with(gm.settings.menu_text("Выкл", "OFF")), "стрелку можно выключить")
 	panel._on_arrow_pressed()
 	await shot("beacon_panel")
 	await key(KEY_ESCAPE)

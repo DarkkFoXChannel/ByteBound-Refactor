@@ -41,6 +41,7 @@ func _physics_process(delta: float) -> void:
 			burning_item = ""
 
 func _finish_smelt(recipe: String) -> void:
+	GameManager.buildings.history.record_recipe(recipe, self)
 	for item in Database.craftings[recipe]["Ingredients"]:
 		_remove_input(item, int(Database.craftings[recipe]["Ingredients"][item]))
 	var result: String = Database.get_recipe_result(recipe)
@@ -57,6 +58,7 @@ func _light_fuel() -> bool:
 	if duration <= 0.0:
 		return false
 	var lit_item: String = fuel_item
+	EventBus.factory_flow.emit(lit_item, 0.0, 1.0, self)
 	fuel_count -= 1
 	if fuel_count <= 0:
 		fuel_count = 0

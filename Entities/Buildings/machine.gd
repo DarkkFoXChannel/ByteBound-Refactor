@@ -124,6 +124,7 @@ func _draw() -> void:
 
 # Крафт готов: сырьё уходит из входа, результат — в выход, заказ Craft N уменьшается
 func _finish_job(recipe: String) -> void:
+	GameManager.buildings.history.record_recipe(recipe, self)
 	var ingredients: Dictionary = Database.craftings[recipe]["Ingredients"]
 	for item in ingredients:
 		_remove_input(item, ingredients[item])
@@ -131,7 +132,8 @@ func _finish_job(recipe: String) -> void:
 	if result != "":
 		output[result] = output.get(result, 0) + Database.get_recipe_amount(recipe)
 		GameManager.discover(result)
-		if item_name == "Assembler":
+		EventBus.recipe_completed.emit(recipe, Database.get_recipe_amount(recipe))
+		if item_name in ["Assembler", "Advanced Assembler", "Alloy Smelter"]:
 			EventBus.item_crafted.emit(result, Database.get_recipe_amount(recipe))
 	if not queue.is_empty() and queue[0]["Recipe"] == recipe:
 		queue[0]["Count"] -= 1
@@ -199,7 +201,7 @@ func is_output_full() -> bool:
 	if auto_recipe == "":
 		return false
 	var result: String = Database.get_recipe_result(auto_recipe)
-	return result != "" and output.get(result, 0) >= OUTPUT_LIMIT
+	return result != "" and output.get(result, 0) + Database.get_recipe_amount(auto_recipe) > OUTPUT_LIMIT
 
 # ---------- окно машины: выбор рецепта ----------
 
@@ -283,7 +285,7 @@ func _find_recipe_for(item: String) -> String:
 		var data: Dictionary = Database.craftings[recipe]
 		if data["Station"] != station or not data["Ingredients"].has(item):
 			continue
-		if not Database.is_item_open(Database.get_recipe_result(recipe)):
+		if not Database.is_recipe_open(recipe):
 			continue
 		if found != "":
 			return ""
@@ -514,6 +516,9 @@ func _get_power_text() -> String:
 func get_save_data() -> Dictionary:
 	return {Orders = queue, Progress = progress, Progress_Recipe = progress_recipe, Output = output, Auto = auto_recipe, Upgrades = upgrades, Input = input, Auto_Pick = auto_pick, Paused = paused}
 
+func _owns_recipe(recipe: String) -> bool:
+	return Database.craftings.has(recipe) and Database.craftings[recipe]["Station"] == station
+
 func load_save_data(data: Dictionary) -> void:
 	# Рецепты и улучшения, которых больше нет в игре (медный провод, Servo), пропускаются
 	var known: Callable = func(job: Dictionary) -> bool: return Database.craftings.has(job["Recipe"])
@@ -531,7 +536,13 @@ func load_save_data(data: Dictionary) -> void:
 	progress_recipe = data.get("Progress_Recipe", queue[0]["Recipe"] if not queue.is_empty() else "")
 	output.assign(Database.known_items(data.get("Output", {})))
 	auto_recipe = data.get("Auto", "")
-	if not Database.craftings.has(auto_recipe):
+	# Сталь переехала из электропечи в плавильню. Снимаем заказ после возврата
+	# предоплаты старых Queue. Вход и выход остаются доступны для выгрузки.
+	queue = queue.filter(func(job: Dictionary) -> bool: return _owns_recipe(job["Recipe"]))
+	if progress_recipe != "" and not _owns_recipe(progress_recipe):
+		progress_recipe = ""
+		progress = 0.0
+	if not _owns_recipe(auto_recipe):
 		auto_recipe = ""
 	auto_pick = data.get("Auto_Pick", true)
 	# Паузы в окне машины больше нет (2026-11-20): машина на паузе из старого сохранения снова работает

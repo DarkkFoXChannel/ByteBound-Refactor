@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Entities/Buildings/Warehouse/warehouse.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://Entities/Buildings/Warehouse/advanced_warehouse.png" id="2_sprite"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(44, 32)
+
+[node name="Warehouse" type="StaticBody2D"]
+use_parent_material = true
+script = ExtResource("1_script")
+max_types = 32
+capacity = 12800
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+show_behind_parent = true
+use_parent_material = true
+texture = ExtResource("2_sprite")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 7)
+shape = SubResource("RectangleShape2D_body")

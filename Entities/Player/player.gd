@@ -20,6 +20,7 @@ const HIT_FRAME: int = 2
 @onready var equipment: Node = get_node("Equipment")
 @onready var body: AnimatedSprite2D = get_node("Body")
 
+var hotbar := preload("res://Entities/Player/build_hotbar.gd").new()
 var speed: float:
 	get:
 		return base_speed * affected_speed_multiplier
@@ -79,8 +80,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact"):
 		interact()
-	elif event.is_action_pressed("dismantle"):
-		EventBus.cell_dismantle.emit(get_global_mouse_position())
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and can_attack():
 		attack()
 
@@ -90,7 +89,7 @@ func interact():
 
 # ЛКМ в режиме стройки ставит постройку, а на карте мир не трогаем
 func can_attack() -> bool:
-	return GameManager.buildings.build_item == "" and not GameManager.camera.is_map_view
+	return not GameManager.buildings.demolishing and GameManager.buildings.build_item == "" and not GameManager.camera.is_map_view
 
 func attack() -> void:
 	if not is_attacking:

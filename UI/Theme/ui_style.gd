@@ -24,6 +24,9 @@ const DIVIDER: Color = Color("3d4b72")
 # Парящие плашки: прозрачность фона и скругление
 const FLOATING_ALPHA: float = 0.8
 const FLOATING_RADIUS: int = 4
+const HUD_CORNER := Vector2(16, 6)
+const HUD_BUTTON_SIZE := 28.0
+const HUD_BUTTON_STEP := HUD_BUTTON_SIZE + 4.0
 # Мягкие окна (макет B3, 2026-11-20): плотный синий, скругления, группы выделены фоном, а не рамками.
 # Строки — NAVY_2, выбранная строка — NAVY_3 с оранжевой рамкой, второстепенный текст — LIGHT
 const SOFT_WINDOW: Color = Color("1c2337")
@@ -32,6 +35,31 @@ const SOFT_EDGE: Color = Color("0a0e19")
 const SOFT_SLOT: Color = Color("0e1320")
 const YELLOW: Color = Color("f2c224")
 const FIRE: Color = Color("ff7a3c")
+
+# Отображение в инвентаре, стройке и при обмене. Идентификаторы в мире и сейвах прежние.
+const ITEM_NAMES_RU := {
+	"Wood": "Древесина", "Stone": "Камень", "Coal": "Уголь", "Sand": "Песок", "Glass": "Стекло",
+	"Raw Copper": "Медная руда", "Raw Tin": "Оловянная руда", "Raw Iron": "Железная руда", "Raw Gold": "Золотая руда",
+	"Crushed Copper": "Дроблёная медь", "Crushed Tin": "Дроблёное олово", "Crushed Iron": "Дроблёное железо", "Crushed Gold": "Дроблёное золото",
+	"Copper Ingot": "Медный слиток", "Tin Ingot": "Оловянный слиток", "Iron Ingot": "Железный слиток",
+	"Gold Ingot": "Золотой слиток", "Bronze Ingot": "Бронзовый слиток", "Steel Ingot": "Стальной слиток",
+	"Copper Wire": "Медная проволока", "Iron Gear": "Железная шестерня", "Blank Board": "Пустая плата",
+	"Circuit": "Электросхема", "Processor": "Процессор", "Motor": "Мотор", "Heating Coil": "Нагревательная спираль",
+	"Data Disk 1K": "Диск 1К", "Data Disk 4K": "Диск 4К", "Data Tape 16K": "Лента данных 16К",
+	"Conveyor Belt": "Конвейер", "Underground Belt": "Подземная лента", "Robot Arm": "Манипулятор",
+	"Pipe": "Труба", "Water Pump": "Водяной насос", "Boiler": "Котёл", "Steam Turbine": "Паровая турбина",
+	"Backpack": "Рюкзак", "Network Link": "Сетевой модуль", "Beacon": "Маяк", "Storage Crate": "Ящик",
+	"Planetary Terminal": "Планетарный терминал", "Warehouse": "Склад", "Advanced Warehouse": "Большой склад",
+	"Forestry": "Лесхоз", "Stone Furnace": "Каменная печь", "Workbench": "Верстак", "Burner Generator": "Топливный генератор",
+	"Crusher": "Дробилка", "Electric Drill": "Электробур", "Sapling": "Саженец", "Electric Furnace": "Электропечь",
+	"Alloy Smelter": "Печь для сплавов", "Battery": "Аккумулятор", "Solar Panel": "Солнечная панель",
+	"Network Core": "Ядро сети", "Storage Drive": "Накопитель", "Disk Workbench": "Верстак дисков", "CPU": "ЦП",
+	"Assembler": "Сборщик", "Advanced Assembler": "Улучшенный сборщик", "Network Terminal": "Сетевой терминал",
+	"Printer": "Принтер", "Scanner": "Сканер",
+}
+
+static func item_title(item: String) -> String:
+	return GameManager.settings.menu_text(ITEM_NAMES_RU.get(item, item), item)
 const MAGNIFIER: PackedStringArray = ["..XXX....", ".X...X...", "X.....X..", "X.....X..", "X.....X..", ".X...X...", "..XXX.X..", ".......X.", "........X"]
 
 static func panel_style(bg: Color = NAVY_1, border: Color = Color.BLACK) -> StyleBoxFlat:
@@ -207,6 +235,29 @@ static func make_label(parent: Control, text: String, position: Vector2, color: 
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
 	return label
+
+# Обозначение клавиши внутри кнопки. При снятой привязке остаётся сама кнопка.
+static func make_keycap(parent: Control, action: String) -> Label:
+	var key := make_label(parent, "", Vector2.ZERO)
+	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var style := panel_style(NAVY_0, STEEL)
+	style.set_content_margin_all(0)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(2)
+	key.add_theme_stylebox_override("normal", style)
+	update_keycap(key, action)
+	return key
+
+static func update_keycap(key: Label, action: String) -> void:
+	const NAMES := {
+		"PageUp": "PgUp", "PageDown": "PgDn", "Backspace": "Bksp", "Delete": "Del",
+		"Insert": "Ins", "Space": "Spc", "Enter": "Ent", "CapsLock": "Caps",
+	}
+	var binding: String = GameManager.settings.get_binding_text(action)
+	key.text = NAMES.get(binding, binding.replace("Kp ", "K"))
+	key.visible = GameManager.settings.get_binding_key(action) != 0
+	key.size = Vector2(maxf(18, key.get_minimum_size().x + 8), 18)
 
 # Поле поиска: тёмное, в фокусе рамка светлее, шрифт окон
 static func make_search_field(parent: Control, rect: Rect2, placeholder: String) -> LineEdit:

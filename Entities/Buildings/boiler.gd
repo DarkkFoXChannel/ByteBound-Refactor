@@ -24,6 +24,8 @@ func _physics_process(delta: float) -> void:
 	if made <= 0.0:
 		return
 	water -= made
+	EventBus.factory_flow.emit("Water", 0.0, made, self)
+	EventBus.factory_flow.emit("Steam", made, 0.0, self)
 	steam += made
 	steam_rate = made / delta
 	is_working = true

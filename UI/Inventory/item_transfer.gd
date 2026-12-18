@@ -2,7 +2,7 @@ extends Control
 
 # Перенос стопок мышью между инвентарём и открытым хранилищем (ящик, накопитель, терминал,
 # диск на верстаке дисков или вход и выход машины в её панели).
-# Щелчок ЛКМ — всё, ПКМ — половина, Ctrl+ЛКМ — одна штука, колесо — по одной (Shift — по 10):
+# ЛКМ или Shift+ЛКМ — всё, ПКМ — половина (без окна — разделить), Ctrl+ЛКМ — одна штука, колесо — по одной (Shift — по 10):
 # вверх — туда, вниз — обратно. Зажал и потянул — стопка едет за курсором: над другим окном —
 # переложить, над миром — бросить в точку (не дальше рабочего квадрата). Q — уронить рядом.
 # Пока стопка на курсоре, предметы остаются на месте: переносятся только при отпускании
@@ -29,6 +29,7 @@ var highlight_color: Color = FITS_COLOR
 
 func _ready() -> void:
 	GameManager.item_transfer = self
+	EventBus.map_view_changed.connect(func(_is_map: bool) -> void: cancel())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	held_icon = TextureRect.new()
@@ -54,6 +55,8 @@ func _notification(what: int) -> void:
 		cancel()
 
 func _process(_delta: float) -> void:
+	if is_busy() and GameManager.is_modal_ui_open():
+		cancel()
 	if drag.is_empty():
 		return
 	if _get_amount(drag["Source"], drag["Item"]) <= 0:
@@ -84,7 +87,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("drop_item") and not GameManager.is_typing():
 		var hovered: Dictionary = _get_hovered()
 		if not hovered.is_empty():
-			_drop(hovered["Source"], hovered["Item"])
+			_drop(hovered["Source"], hovered["Item"], event)
 			get_viewport().set_input_as_handled()
 
 func _button_input(event: InputEventMouseButton) -> void:
@@ -107,6 +110,10 @@ func _button_input(event: InputEventMouseButton) -> void:
 			_move(_get_other(source), item, step)
 		get_viewport().set_input_as_handled()
 	elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.shift_pressed and _has_other(source):
+			_move(source, item, hovered.Amount, int(hovered.get("Slot", -1)))
+			get_viewport().set_input_as_handled()
+			return
 		press = {Source = source, Item = item, Amount = hovered["Amount"], Slot = hovered.get("Slot", -1), Button = event.button_index, Position = get_viewport().get_mouse_position(), Ctrl = event.ctrl_pressed}
 		get_viewport().set_input_as_handled()
 
@@ -117,9 +124,13 @@ func _click(pressed: Dictionary) -> void:
 	# Строка кармана под курсором пружинит
 	var slot: Control = GameManager.player_inventory_ui.get_hovered_inv_slot() if source == INVENTORY else null
 	if slot:
-		UiJuice.press(slot)
+		UiJuice.press(slot.icon)
 	if pressed["Button"] == MOUSE_BUTTON_RIGHT:
-		_move(source, item, ceili(amount / 2.0), int(pressed.get("Slot", -1)))
+		if source == INVENTORY and not _has_other(source):
+			if amount > 1 and GameManager.player.inventory.split_slot(pressed.Slot) < 0 and slot:
+				UiJuice.shake(slot.icon)
+		else:
+			_move(source, item, ceili(amount / 2.0), int(pressed.get("Slot", -1)))
 	elif _has_other(source):
 		_move(source, item, 1 if pressed["Ctrl"] else amount, int(pressed.get("Slot", -1)))
 	# Хранилище закрыто: щелчок по постройке в инвентаре — начать строить, по снаряжению — надеть
@@ -184,15 +195,19 @@ func _finish_drag() -> void:
 		else:
 			available = int(source_data[source_slot]["Amount"])
 	var amount: int = mini(drag["Amount"], mini(drag["Maximum"], available))
-	if source == INVENTORY and target == INVENTORY:
+	if target == INVENTORY:
 		var target_slot: InventorySlot = GameManager.player_inventory_ui.get_hovered_inv_slot()
 		var target_index: int = target_slot.slot_index if target_slot else -1
-		var is_full_stack_drag: bool = drag["Button"] == MOUSE_BUTTON_LEFT and drag["Amount"] == drag["Maximum"]
 		cancel()
-		if is_full_stack_drag and amount > 0 and target_index >= 0:
-			GameManager.player.inventory.swap_slots(source_slot, target_index)
-			if target_slot:
-				UiJuice.press(target_slot)
+		if target_slot == null or amount <= 0:
+			return
+		var inventory: Node = GameManager.player.inventory
+		if source == STORAGE:
+			inventory.preferred_add_slot = target_index
+			_move(source, item, mini(amount, inventory.space_in_slot(target_index, item)))
+			inventory.preferred_add_slot = -1
+		elif inventory.move_stack(source_slot, target_index, amount):
+			UiJuice.press(target_slot.icon)
 		return
 	cancel()
 	if amount <= 0 or target == "" or target == source:
@@ -226,18 +241,27 @@ func _update_highlight() -> void:
 		var slot: InventorySlot = GameManager.player_inventory_ui.get_hovered_inv_slot()
 		if slot:
 			highlight_rect = slot.get_global_rect()
-			highlight_color = FITS_COLOR if drag["Source"] == INVENTORY or GameManager.player.inventory.get_free_space(item) > 0 else NO_SPACE_COLOR
+			var fits: bool = GameManager.player.inventory.space_in_slot(slot.slot_index, item) > 0
+			if drag.Source == INVENTORY:
+				if slot.slot_index == drag.Slot:
+					highlight_rect = Rect2()
+					return
+				if slot.item_name not in ["", item]:
+					fits = drag.Amount >= GameManager.player_inventory_ui.slots[drag.Slot].amount
+			highlight_color = FITS_COLOR if fits else NO_SPACE_COLOR
 
 # Q — одна штука, Ctrl+Q — стак, Ctrl+Shift+Q — всё; падает рядом с игроком
-func _drop(source: String, item: String) -> void:
+func _drop(source: String, item: String, event: InputEvent) -> void:
 	var hovered: Dictionary = _get_hovered()
 	var amount: int = int(hovered.get("Amount", 0))
 	if amount <= 0:
 		return
 	var dropped: int = 1
-	if Input.is_key_pressed(KEY_CTRL):
-		dropped = _get_amount(source, item) if Input.is_key_pressed(KEY_SHIFT) else mini(Database.items[item]["Stacksize"], amount)
-	_take(source, item, dropped, int(hovered.get("Slot", -1)) if not Input.is_key_pressed(KEY_SHIFT) else -1)
+	var whole_stack: bool = event is InputEventWithModifiers and event.ctrl_pressed
+	var all_stacks: bool = whole_stack and event.shift_pressed
+	if whole_stack:
+		dropped = _get_amount(source, item) if event.shift_pressed else mini(Database.items[item]["Stacksize"], amount)
+	_take(source, item, dropped, -1 if all_stacks else int(hovered.get("Slot", -1)))
 	GameManager.world.drop_near_player(item, dropped)
 
 # ---------- источники ----------
@@ -255,11 +279,18 @@ func _get_hovered() -> Dictionary:
 
 func _get_target() -> String:
 	var mouse: Vector2 = get_viewport().get_mouse_position()
-	if _get_window() and _get_window().get_drop_rect().has_point(mouse):
-		return STORAGE
-	if GameManager.player_inventory_ui.get_drop_rect().has_point(mouse):
+	var pocket: Rect2 = GameManager.player_inventory_ui.get_drop_rect()
+	if pocket.has_point(mouse):
 		return INVENTORY
-	if GameManager.is_mouse_over_world():
+	var window := _get_window()
+	if window:
+		var other: Rect2 = window.get_drop_rect()
+		if other.has_point(mouse):
+			return STORAGE
+		# Промах между двумя панелями не должен выбросить стопку на землю.
+		if pocket.merge(other).has_point(mouse):
+			return ""
+	if GameManager.is_mouse_over_world() and get_viewport().gui_get_hovered_control() == null:
 		return WORLD
 	return ""
 
@@ -295,6 +326,11 @@ func _move(source: String, item: String, amount: int, source_slot: int = -1) -> 
 	var moved: int = 0
 	var window: Control = _get_window()
 	if source == INVENTORY:
+		if source_slot >= 0:
+			var slot: Dictionary = GameManager.player.inventory.get_slots()[source_slot]
+			if slot.Item != item:
+				return 0
+			amount = mini(amount, slot.Amount)
 		GameManager.player.inventory.prefer_next_removal_from_slot(source_slot)
 		moved = window.deposit(item, amount)
 		GameManager.player.inventory.preferred_remove_slot = -1

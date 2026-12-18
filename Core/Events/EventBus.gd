@@ -14,7 +14,11 @@ signal arm_delivered(target: String, item: String)
 
 # CRAFTING MENU
 signal item_crafted(item: String, amount: int)
+signal recipe_completed(recipe: String, amount: int)
+signal factory_flow(item: String, made: float, spent: float, source: Building)
+signal statistics_requested(energy: bool)
 signal station_opened(machine: Node)
+signal engineer_item_requested(item: String)
 
 # QUESTS
 # Условия задания закрыты, но награда ещё не получена
@@ -25,6 +29,7 @@ signal quest_completed(quest: Dictionary)
 # PROGRESSION
 # Открылась эра (Database.stages, модуль Progression)
 signal stage_opened(stage: String)
+signal stage_unlocked(stage: String)
 
 # BUILDINGS
 signal build_mode_requested(item: String)

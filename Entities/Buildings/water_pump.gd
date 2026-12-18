@@ -26,6 +26,8 @@ func _physics_process(delta: float) -> void:
 		return
 	pumped_rate = fluid_network.put("Water", pump_rate * delta) / delta
 	is_working = pumped_rate > 0.0
+	if is_working:
+		EventBus.factory_flow.emit("Water", pumped_rate * delta, 0.0, self)
 
 func has_job() -> bool:
 	return is_working

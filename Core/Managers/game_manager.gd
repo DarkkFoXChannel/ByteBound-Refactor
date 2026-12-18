@@ -53,7 +53,8 @@ func _ready() -> void:
 	get_window().mouse_exited.connect(func() -> void: is_mouse_in_window = false)
 
 func is_mouse_over_ui() -> bool:
-	return get_viewport().gui_get_hovered_control() != null
+	var viewport := player.get_viewport() if is_instance_valid(player) else get_viewport()
+	return viewport.gui_get_hovered_control() != null
 
 # Затемнение переживает обе сцены, включая выход из приостановленного мира.
 func switch_scene(path: String, loading: Control = null) -> void:
@@ -104,7 +105,8 @@ func is_mouse_over_world() -> bool:
 
 # Игрок печатает в поле ввода: клавиши не должны двигать его и открывать окна
 func is_typing() -> bool:
-	return get_viewport().gui_get_focus_owner() is LineEdit
+	var viewport := player.get_viewport() if is_instance_valid(player) else get_viewport()
+	return viewport.gui_get_focus_owner() is LineEdit
 
 func is_in_reach(world_pos: Vector2) -> bool:
 	var terrain: TileMapLayer = world.terrain

@@ -29,6 +29,12 @@ var ring_pixels: Array = []
 # Что рисовать в этом кадре: [центр, данные значка, постройка]
 var entries: Array = []
 var icons: Node2D = null
+var show_all := false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and not GameManager.is_typing() and not GameManager.is_modal_ui_open() and event.is_action_pressed("machine_overlay"):
+		show_all = not show_all
+		get_viewport().set_input_as_handled()
 
 func _ready() -> void:
 	z_index = 100
@@ -62,7 +68,14 @@ func _process(_delta: float) -> void:
 	if GameManager.buildings == null:
 		return
 	var view: Rect2 = (get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(48.0)
-	for building in GameManager.buildings.get_placed_buildings():
+	var buildings: Array = []
+	if show_all:
+		buildings = GameManager.buildings.get_placed_buildings()
+	elif is_instance_valid(GameManager.station_window) and GameManager.station_window.is_open() and is_instance_valid(GameManager.station_window.machine):
+		buildings.append(GameManager.station_window.machine)
+	elif is_instance_valid(GameManager.buildings.hovered):
+		buildings.append(GameManager.buildings.hovered)
+	for building: Building in buildings:
 		if not view.has_point(building.global_position):
 			continue
 		var badge: Dictionary = building.get_badge()
@@ -95,7 +108,8 @@ func _draw() -> void:
 			color.a = blink
 			_draw_corners(entry[2], color)
 		if state != "waiting" and state != "idle":
-			var progress: float = 1.0 if state == "full" else clampf(badge.get("Progress", 0.0), 0.0, 1.0)
+			# При нулевом прогрессе без питания иначе виден лишь один красный пиксель.
+			var progress: float = 1.0 if state in ["full", "no_power"] else clampf(badge.get("Progress", 0.0), 0.0, 1.0)
 			for pixel in ring_pixels:
 				if pixel[1] <= progress:
 					draw_rect(Rect2(center + pixel[0], Vector2.ONE), color)

@@ -18,6 +18,7 @@ func _physics_process(delta: float) -> void:
 		progress = maxf(0.0, progress - mine_time)
 		var ore: String = get_ore()
 		output[ore] = output.get(ore, 0) + 1
+		EventBus.factory_flow.emit(ore, 1.0, 0.0, self)
 		GameManager.discover(ore)
 
 # Руда выпадает только из жёлоба — снизу справа, у отражённого бура снизу слева — на ленту под ним,

@@ -4,7 +4,7 @@ extends Node
 # если у неё нет Unlock_Item, если игрок хоть раз получил этот предмет (GameManager.discover: карман,
 # хранилище, выход машины) или если в мире уже стоит постройка этой эры (старые сохранения).
 # Предмет без Stage открыт всегда. Открылась эра — сигнал EventBus.stage_opened, а если это случилось
-# в игре, а не при загрузке, — ещё и надпись над игроком.
+# в игре, а не при загрузке, — ещё и stage_unlocked для уведомлений.
 # Модуль необязательный: без этого узла Database.is_item_open считает открытым всё
 
 const CHECK_TIME: float = 0.5
@@ -15,13 +15,15 @@ const CHECK_TIME: float = 0.5
 # Эры, о которых уже сообщили сигналом
 var opened: Array[String] = []
 var check_timer: float = 0.0
-# Первая проверка после загрузки мира прошла: дальше новые эры объявляются надписью
+# Первый проход после старта мира задаёт уже известные этапы.
 var is_loaded: bool = false
 
 func _ready() -> void:
 	add_to_group("progression")
 	EventBus.inventory_changed.connect(_check)
 	EventBus.building_placed.connect(func(_building: Node) -> void: _check())
+	# World._start_game также отложен и вызывается раньше, в том же кадре.
+	_check.call_deferred()
 
 func _process(delta: float) -> void:
 	check_timer += delta
@@ -66,6 +68,6 @@ func _check() -> void:
 			continue
 		opened.append(stage)
 		EventBus.stage_opened.emit(stage)
-		if is_loaded and data.has("Unlock_Item") and is_instance_valid(GameManager.player):
-			GameManager.show_text("New era: %s" % data["Name"], GameManager.player.global_position + Vector2(0, -24), GameManager.TEXT_GOOD)
+		if is_loaded and data.has("Unlock_Item"):
+			EventBus.stage_unlocked.emit(stage)
 	is_loaded = true

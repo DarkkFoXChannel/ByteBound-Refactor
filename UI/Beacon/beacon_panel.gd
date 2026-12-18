@@ -2,15 +2,12 @@ extends MarginContainer
 
 # Настройка маяка: иконка, цвет и стрелка у края экрана. Меняется сразу
 
-const NORMAL_COLOR: Color = Color(0.19, 0.19, 0.2, 0.6)
-const HOVER_COLOR: Color = Color(0.32, 0.32, 0.34, 0.7)
-const SELECTED_BORDER: Color = Color(0.95, 0.95, 0.95, 1)
-
-@onready var icons_grid: GridContainer = get_node("%Icons")
-@onready var colors_grid: GridContainer = get_node("%Colors")
-@onready var arrow_button: Button = get_node("%ArrowButton")
-@onready var arrow_label: Label = get_node("%ArrowLabel")
-
+const Frame = preload("res://UI/Theme/building_window.gd")
+var header: HBoxContainer
+var icons_grid := GridContainer.new()
+var colors_grid := GridContainer.new()
+var arrow_button: Button
+var arrow_label: Label
 var beacon: Beacon = null
 var icon_buttons: Array[Button] = []
 var color_buttons: Array[Button] = []
@@ -21,9 +18,14 @@ func _ready() -> void:
 	visible = false
 	GameManager.beacon_panel = self
 	EventBus.beacon_opened.connect(open)
-	arrow_button.pressed.connect(_on_arrow_pressed)
-	arrow_button.mouse_entered.connect(func() -> void: arrow_button.get_parent().self_modulate = Color(1.25, 1.25, 1.25))
-	arrow_button.mouse_exited.connect(func() -> void: arrow_button.get_parent().self_modulate = Color.WHITE)
+	var body := Frame.column(self, 316)
+	header = Frame.header(body, "", close)
+	for grid: GridContainer in [icons_grid, colors_grid]:
+		grid.columns = 8
+		grid.add_theme_constant_override("h_separation", 4)
+		body.add_child(grid)
+	arrow_button = Frame.button(body, Vector2(0, 30), _on_arrow_pressed)
+	arrow_label = Frame.caption(arrow_button, "")
 
 	var icon_group: ButtonGroup = ButtonGroup.new()
 	for n in Beacon.ICON_COUNT:
@@ -59,6 +61,7 @@ func _process(_delta: float) -> void:
 
 func open(new_beacon: Beacon) -> void:
 	beacon = new_beacon
+	Frame.set_title(header, beacon.item_name)
 	visible = true
 	GameManager.storage_panel.close()
 	GameManager.network_panel.close()
@@ -76,7 +79,8 @@ func _refresh() -> void:
 		icon_buttons[n].get_child(0).modulate = beacon.get_color()
 	for n in color_buttons.size():
 		color_buttons[n].set_pressed_no_signal(n == beacon.color_index)
-	arrow_label.text = "Edge arrow: ON" if beacon.show_arrow else "Edge arrow: OFF"
+	arrow_label.text = GameManager.settings.menu_text("Стрелка у края экрана  Вкл", "Edge arrow  ON") if beacon.show_arrow else GameManager.settings.menu_text("Стрелка у края экрана  Выкл", "Edge arrow  OFF")
+	arrow_label.label_settings.font_color = UiStyle.GREEN if beacon.show_arrow else UiStyle.LIGHT
 
 func _on_icon_pressed(index: int) -> void:
 	beacon.set_marker(index, beacon.color_index, beacon.show_arrow)
@@ -97,10 +101,10 @@ func _make_choice_button(group: ButtonGroup, content: Control) -> Button:
 	button.button_group = group
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(36, 36)
-	button.add_theme_stylebox_override("normal", _make_style(NORMAL_COLOR, false))
-	button.add_theme_stylebox_override("hover", _make_style(HOVER_COLOR, false))
-	button.add_theme_stylebox_override("pressed", _make_style(NORMAL_COLOR, true))
-	button.add_theme_stylebox_override("hover_pressed", _make_style(HOVER_COLOR, true))
+	button.add_theme_stylebox_override("normal", _make_style(Frame.SECTION, false))
+	button.add_theme_stylebox_override("hover", _make_style(UiStyle.NAVY_3, false))
+	button.add_theme_stylebox_override("pressed", _make_style(Frame.SECTION, true))
+	button.add_theme_stylebox_override("hover_pressed", _make_style(UiStyle.NAVY_3, true))
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 7)
@@ -109,9 +113,4 @@ func _make_choice_button(group: ButtonGroup, content: Control) -> Button:
 	return button
 
 func _make_style(color: Color, is_selected: bool) -> StyleBoxFlat:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = color
-	if is_selected:
-		style.set_border_width_all(2)
-		style.border_color = SELECTED_BORDER
-	return style
+	return UiStyle.soft_style(color, 2, UiStyle.ORANGE if is_selected else UiStyle.DIVIDER, 2 if is_selected else 1)

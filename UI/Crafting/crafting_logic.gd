@@ -42,6 +42,8 @@ func get_block_reason(recipe: String, amount: int) -> String:
 	var inventory: Node = GameManager.player.inventory
 	var ingredients: Dictionary = Database.craftings[recipe]["Ingredients"]
 	var result: String = Database.get_recipe_result(recipe)
+	if Database.items.get(result, {}).get("Legacy_Network", false):
+		return "Unavailable"
 	var is_equipment: bool = is_equipment_recipe(recipe)
 
 	if is_equipment and GameManager.player.equipment.is_equipped(result):

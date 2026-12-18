@@ -13,15 +13,21 @@ var usage: float = 0.0
 # Батареи сейчас заряжаются (+Вт) или отдают энергию (-Вт)
 var battery_flow: float = 0.0
 
+var meter: RefCounted
+
 func update(delta: float) -> void:
 	supply = 0.0
 	demand = 0.0
 	var batteries: Array[Battery] = []
 	for building in members:
-		supply += building.get_power_supply()
-		demand += building.get_power_demand()
+		var available := building.get_power_supply()
+		var watts := building.get_power_demand()
+		supply += available
+		demand += watts
 		if building is Battery:
 			batteries.append(building)
+	if meter:
+		meter.current.peak = maxf(meter.current.peak, demand)
 
 	var can_charge: float = 0.0
 	var can_discharge: float = 0.0
@@ -38,6 +44,14 @@ func update(delta: float) -> void:
 		satisfaction = (supply - battery_flow) / demand
 	usage = 0.0 if supply <= 0.0 else minf((demand + maxf(battery_flow, 0.0)) / supply, 1.0)
 
+	if meter:
+		# В историю попадает фактическая мощность с учётом нагрузки и дефицита.
+		for building in members:
+			var produced := building.get_power_supply() * usage
+			var consumed := building.get_power_demand() * satisfaction
+			if produced > 0 or consumed > 0:
+				meter.power(building.item_name, produced, consumed, delta, building)
+
 	for battery in batteries:
 		battery.rate = 0.0
 		if battery_flow > 0.0:
@@ -46,7 +60,7 @@ func update(delta: float) -> void:
 			battery.rate = battery_flow * battery.get_discharge_limit(delta) / can_discharge
 		battery.change_charge(battery.rate * delta)
 
-# Нужно / могут дать источники. Батареи: заряд и сколько Вт сейчас принимают (+) или отдают (-)
+# Нужно / могут дать источники. Батареи показывают заряд и поток.
 func get_summary() -> String:
 	var text: String = "Energy: %d / %d W" % [roundi(demand), roundi(supply)]
 	var stored: float = 0.0

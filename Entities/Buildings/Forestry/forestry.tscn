@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Entities/Buildings/Forestry/forestry.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://Entities/Buildings/Forestry/forestry.png" id="2_preview"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(76, 44)
+
+[node name="Forestry" type="StaticBody2D"]
+use_parent_material = true
+texture_filter = 1
+script = ExtResource("1_script")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("2_preview")
+offset = Vector2(0, -16)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 2)
+shape = SubResource("RectangleShape2D_body")

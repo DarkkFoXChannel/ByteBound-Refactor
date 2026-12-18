@@ -165,6 +165,7 @@ func save_game(notify_player: bool = true) -> bool:
 			Position = player.global_position,
 			Inventory = player.inventory.inventory_list,
 			InventorySlots = player.inventory.get_slot_save_data(),
+			BuildHotbar = player.hotbar.get_save_data(),
 			Discovered = player.inventory.discovered_items,
 			Equipment = player.equipment.equipped_items,
 			Zoom = GameManager.camera.zoom_level,
@@ -209,6 +210,7 @@ func load_game() -> bool:
 
 	var player: CharacterBody2D = GameManager.player
 	var player_data: Dictionary = data["Player"]
+	player.hotbar.load_save_data(player_data.get("BuildHotbar"))
 	player.global_position = player_data["Position"]
 	GameManager.camera.zoom_level = player_data.get("Zoom", GameManager.camera.default_zoom_level)
 	var legacy_equipment: Array[String] = []

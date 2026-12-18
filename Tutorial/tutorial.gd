@@ -30,6 +30,7 @@ func _ready() -> void:
 	GameManager.tutorial = self
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	EventBus.item_crafted.connect(_on_item_crafted)
+	EventBus.recipe_completed.connect(_on_recipe_completed)
 	EventBus.loot_collected.connect(_on_loot_collected)
 	EventBus.drill_delivery.connect(_record_transfer.bind("DrillDelivery"))
 	EventBus.arm_delivered.connect(_on_arm_delivered)
@@ -144,7 +145,7 @@ func get_quest_requirements(quest: Dictionary) -> Array[Dictionary]:
 		if requirement_was_met:
 			have = maxi(have, amount)
 		result.append({
-			Label = String(requirement.get("Label", item)),
+			Label = Data.translated(requirement, "Label", item),
 			Item = item,
 			Current = have,
 			Amount = amount,
@@ -231,13 +232,24 @@ func _count_placed(item: String) -> int:
 # Прогресс одного требования без ограничения сверху
 func _requirement_progress(requirement: Dictionary) -> int:
 	match String(requirement.get("Kind", "")):
+		"Bay", "Flights", "AutoDelivery", "AutoFlights":
+			var terminal := get_tree().get_first_node_in_group("planet")
+			if not terminal:
+				return 0
+			if requirement.Kind == "Bay":
+				return terminal.progress(requirement.Bay)
+			if requirement.Kind == "AutoFlights":
+				return terminal.best_streak
+			return terminal.flights if requirement.Kind == "Flights" else terminal.delivered
 		"Inventory":
 			return _inventory_amount(String(requirement.get("Item", "")))
 		"Gathered":
 			var item: String = requirement.Item
 			return maxi(_inventory_amount(item), int(counters.get("Gathered:" + item, 0)))
-		"DrillDelivery", "FeedFurnace", "FeedGenerator":
+		"DrillDelivery", "FeedFurnace", "FeedGenerator", "FeedDust", "FeedBoards":
 			return int(counters.get(requirement.Kind, 0))
+		"Recipe":
+			return int(counters.get("Recipe:" + requirement.Recipe, 0))
 		"Crafted":
 			return int(counters.get(requirement.get("Item", ""), 0))
 		"Placed":
@@ -371,10 +383,19 @@ func _on_loot_collected(item: String, amount: int) -> void:
 		counters[key] = int(counters.get(key, 0)) + amount
 
 func _on_arm_delivered(target: String, item: String) -> void:
-	if target == "Stone Furnace" and item in ["Raw Iron", "Raw Copper", "Raw Tin", "Raw Gold"]:
+	if target == "Stone Furnace" and (item.begins_with("Raw ") or item.begins_with("Crushed ")):
 		_record_transfer("FeedFurnace")
 	elif target == "Burner Generator" and item == "Coal":
 		_record_transfer("FeedGenerator")
+	elif target == "Electric Furnace" and item.begins_with("Crushed "):
+		_record_transfer("FeedDust")
+	elif target == "Advanced Assembler" and item == "Blank Board":
+		_record_transfer("FeedBoards")
+
+# Считаем изделия по способу, чтобы простые схемы не закрыли серийный выпуск.
+func _on_recipe_completed(recipe: String, amount: int) -> void:
+	var key: String = "Recipe:" + recipe
+	counters[key] = int(counters.get(key, 0)) + amount
 
 func _record_transfer(kind: String) -> void:
 	if not counters.has(kind):

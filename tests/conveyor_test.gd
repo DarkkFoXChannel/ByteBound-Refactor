@@ -54,6 +54,80 @@ func feed(belt, item: String, amount: int) -> void:
 		left -= belt.insert_item(item, 1)
 		await physics_frame
 
+func step_belts() -> void:
+	var conveyor = load("res://Entities/Buildings/conveyor.gd")
+	conveyor._resolve_step(conveyor.resolved_step + 1)
+
+func test_full_warehouse() -> void:
+	print("== Три заполненные линии на последнее место склада")
+	var warehouse = put("Warehouse", Vector2i(31, 28))
+	var first := line(Vector2i(29, 28), Vector2i.RIGHT, 2)
+	var second := line(Vector2i(29, 29), Vector2i.RIGHT, 2)
+	var copper := line(Vector2i(29, 30), Vector2i.RIGHT, 2)
+	warehouse.add("Coal", warehouse.capacity - 1)
+	for belt in first + second:
+		belt.insert_item("Coal", 1)
+	for belt in copper:
+		belt.insert_item("Raw Copper", 1)
+	step_belts()
+	check(warehouse.get_stock("Coal") == warehouse.capacity and first[0].items.is_empty() and first[1].items.size() == 1, "первый груз принят, очередь продвинулась без пробела")
+	for belt in second + copper:
+		check(belt.items.size() == 1, "занятую клетку %s не освободили под следующий груз" % belt.cell)
+	warehouse.remove("Coal", 5)
+	step_belts()
+	check(warehouse.get_total_amount() == warehouse.capacity - 2, "при достаточном месте прошли три груза за шаг")
+	step_belts()
+	check(warehouse.get_stock("Coal") == warehouse.capacity - 2 and warehouse.get_stock("Raw Copper") == 2, "после разгрузки сохранились все четыре угля и обе руды")
+
+	print("== Одно место под новый вид товара")
+	warehouse.max_types = 3
+	warehouse.remove("Coal", 10)
+	first[1].insert_item("Stone", 1)
+	second[1].insert_item("Wood", 1)
+	second[0].insert_item("Wood", 1)
+	copper[1].insert_item("Raw Copper", 1)
+	step_belts()
+	check(warehouse.get_stock("Stone") == 1 and warehouse.get_stock("Raw Copper") == 3, "новый и уже известный типы приняты за один шаг")
+	check(warehouse.get_stock("Wood") == 0 and second[0].items.size() == 1 and second[1].items.size() == 1, "для второго нового типа места нет, вся линия ждёт")
+
+	print("== Лишний груз старого сохранения")
+	var middle = first[0]
+	var tail = put("Conveyor Belt", Vector2i(28, 28))
+	middle.load_save_data({Items = ["Coal", "Raw Copper"], FromDrill = true})
+	for i in 2:
+		middle.load_save_data(middle.get_save_data())
+	var saved: Dictionary = middle.get_save_data()
+	check(middle.items.size() == 1 and saved.Items == ["Coal", "Raw Copper"] and saved.FromDrill, "повторное сохранение оставляет один видимый груз и сохраняет оба")
+	tail.insert_item("Stone", 1)
+	step_belts()
+	check(middle.get_contents() == {"Raw Copper": 1} and not middle.get_save_data().FromDrill and tail.get_stock("Stone") == 1, "второй груз занимает место первого раньше следующей ленты")
+	step_belts()
+	check(middle.get_contents() == {"Stone": 1} and first[1].get_stock("Raw Copper") == 1, "линия снова движется без пробела")
+	step_belts()
+	check(warehouse.get_stock("Raw Copper") == 4 and warehouse.get_stock("Coal") == warehouse.capacity - 11, "оба старых груза выгружены ровно раз")
+	step_belts()
+	var head = first[1]
+	head.load_save_data({Items = ["Coal", "Coal", "Raw Copper"]})
+	check(head.extract_item("Coal", 1) == 1 and head.get_contents() == {"Coal": 1, "Raw Copper": 1}, "рука забирает только один предмет")
+	var coal: int = gm.player.inventory.get_amount("Coal")
+	var ore: int = gm.player.inventory.get_amount("Raw Copper")
+	b.dismantle(head.cell)
+	check(gm.player.inventory.get_amount("Coal") == coal + 1 and gm.player.inventory.get_amount("Raw Copper") == ore + 1, "разборка возвращает оба оставшихся предмета ровно раз")
+
+func test_terminal_inputs() -> void:
+	print("== Независимые лимиты терминала")
+	var terminal = put("Planetary Terminal", Vector2i(33, 20))
+	terminal.insert_item("Motor", terminal.get_insert_space("Motor") - 1)
+	var left := line(Vector2i(33, 24), Vector2i.UP, 2)
+	var right := line(Vector2i(34, 24), Vector2i.UP, 2)
+	var circuit = put("Conveyor Belt", Vector2i(35, 23), Vector2i.UP)
+	for belt in left + right:
+		belt.insert_item("Motor", 1)
+	circuit.insert_item("Circuit", 1)
+	step_belts()
+	check(terminal.get_insert_space("Motor") == 0 and terminal.get_stock("Circuit") == 1, "последний мотор и схема поступили одновременно")
+	check(left[0].items.is_empty() and left[1].items.size() == 1 and right[0].items.size() == 1 and right[1].items.size() == 1, "терминал освободил только одну очередь моторов")
+
 func run() -> void:
 	await frames(5)
 	bus = root.get_node("EventBus")
@@ -224,5 +298,7 @@ func run() -> void:
 	check(b.get_building(Vector2i(30, 24)) == null and gm.world.deposits.get_drop(Vector2i(31, 25)) == "Raw Copper", "бур разобран за любую клетку, медь под ним осталась")
 	check(not db.items.has("Servo"), "Servo больше нет")
 
+	test_full_warehouse()
+	test_terminal_inputs()
 	print("FAILURES: ", failures)
 	quit(failures)

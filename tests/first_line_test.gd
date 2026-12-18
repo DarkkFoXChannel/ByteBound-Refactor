@@ -173,7 +173,8 @@ func run() -> void:
 	stand(home)
 	await create_timer(9.0).timeout
 	check(second.output.get("Iron Ingot", 0) > 0 and quests.is_quest_completed("FeedFurnace"), "Рука подала руду, печь выплавила железо")
-	check(quests.get_chapter_progress(load("res://Questbook/questbook_data.gd").find_chapter("automation")).Done == 2, "Основная линия завершена")
+	check(quests.get_chapter_progress(load("res://Questbook/questbook_data.gd").find_chapter("automation")).Done == 2, "Первая линия завершена")
+	check(quests.is_quest_available(quests.find_quest("FirstCircuit")), "Открыта электроника")
 	check(not inv.discovered_items.has("Bronze Ingot") and not quests.is_quest_completed("FeedGenerator"), "Без бронзы и ложного зачёта подачи угля")
 	await coal_loop(generator, furnace, assembler, box)
 	print("FAILURES: ", failures)

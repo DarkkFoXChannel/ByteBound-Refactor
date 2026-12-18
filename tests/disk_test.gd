@@ -2,6 +2,7 @@ extends SceneTree
 
 # Диски: в склад сети — только пустые, окно накопителя с гнёздами, кнопки верстака с подсказками
 var main: Node
+var view := SubViewport.new()
 var gm
 var b
 var bus
@@ -15,7 +16,10 @@ func _initialize() -> void:
 	gm.settings.apply_on_start = false
 	main = load("res://main.tscn").instantiate()
 	main.get_node("Game/World").use_generated_map = false
-	root.add_child(main)
+	view.size = Vector2i(1280, 720)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	view.add_child(main)
 	run.call_deferred()
 
 func frames(n: int) -> void:
@@ -100,15 +104,16 @@ func run() -> void:
 	var panel = gm.disk_workbench_panel
 	check(panel.button_hints.size() == 5, "5 кнопок с подсказками")
 	var unload: Control = panel.button_hints[0][0]
-	var at: Vector2 = root.get_final_transform() * unload.get_global_rect().get_center()
-	Input.warp_mouse(at)
+	var at := unload.get_global_rect().get_center()
+	gm.is_mouse_in_window = true
 	var move := InputEventMouseMotion.new()
 	move.position = at
-	Input.parse_input_event(move)
+	move.global_position = at
+	view.push_input(move, true)
 	await frames(5)
 	var hovered: Dictionary = panel.get_hovered()
-	check(hovered.get("Title", "") == "Unload to network" and hovered.has("Hint"), "наведение на кнопку: подсказка %s" % hovered)
-	check(main.get_node("UI/Tooltip").text.begins_with("Unload to network"), "подсказка у курсора про кнопку")
+	check(hovered.get("Title", "") == gm.settings.menu_text("Выгрузить в сеть", "Unload to network") and hovered.has("Hint"), "наведение на кнопку: подсказка %s" % hovered)
+	check(main.get_node("UI/Tooltip").text.begins_with(gm.settings.menu_text("Выгрузить в сеть", "Unload to network")), "подсказка у курсора про кнопку")
 	panel._act(bench.clear_filter)
 	check(bench.get_info().contains(bench.disk), "в подсказке верстака — имя диска")
 	bench.take_out()

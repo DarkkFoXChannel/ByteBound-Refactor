@@ -2,12 +2,15 @@ extends ScrollContainer
 
 # Один список для вкладки настроек на стартовом экране и окна управления в паузе.
 const UI = preload("res://UI/MainMenu/menu_ui.gd")
-const SECTIONS := {"Movement": "Движение", "Actions": "Действия", "Interface": "Интерфейс", "Build Tabs": "Строительство"}
+const SECTIONS := {"Movement": "Движение", "Actions": "Действия", "Interface": "Интерфейс", "Hotbar": "Быстрая стройка"}
 const ACTIONS := {
 	"move_up": "Вверх", "move_down": "Вниз", "move_left": "Влево", "move_right": "Вправо",
 	"interact": "Взаимодействие", "dismantle": "Разобрать", "drop_item": "Выбросить",
-	"rotate": "Повернуть / отразить", "crafting_menu": "Книга рецептов",
-	"open_network": "Сетевое хранилище", "map_view": "Карта",
+	"rotate": "Повернуть / отразить", "crafting_menu": "Книга инженера",
+	"map_view": "Карта", "build_catalog": "Каталог построек",
+	"inventory": "Инвентарь",
+	"factory_stats": "Книга инженера (статистика)",
+	"machine_overlay": "Индикаторы машин",
 }
 
 func _t(ru: String, en: String) -> String:
@@ -62,12 +65,8 @@ func _build_rows() -> void:
 			_add_section(section)
 		_add_row(binding)
 
-# Вкладки построек показываем только те, что сейчас есть в Database
 func _is_visible(action: String) -> bool:
-	if not action.begins_with("build_tab_"):
-		return true
-	var index: int = int(action.trim_prefix("build_tab_")) - 1
-	return index >= 0 and index < Database.build_categories.size()
+	return action != "open_network"
 
 func _add_section(title: String) -> void:
 	if _rows.get_child_count() > 0:
@@ -98,10 +97,7 @@ func _add_row(binding: Dictionary) -> void:
 func _row_label(binding: Dictionary) -> String:
 	if not binding.Id.begins_with("build_tab_"):
 		return _t(ACTIONS.get(binding.Id, binding.Label), binding.Label)
-	var index: int = int(binding.Id.trim_prefix("build_tab_")) - 1
-	if index < 0 or index >= Database.build_categories.size():
-		return binding.Label
-	return _t("Вкладка ", "Build: ") + String(Database.build_categories[index][0])
+	return _t("Ячейка ", "Slot ") + binding.Id.trim_prefix("build_tab_")
 
 func _make_button(text: String, width: float, action: Callable) -> Button:
 	var button: Button = Button.new()

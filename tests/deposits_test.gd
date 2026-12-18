@@ -72,7 +72,7 @@ func run() -> void:
 	root.canvas_transform = Transform2D(0.0, root.get_mouse_position() - pos)
 	await frames(2)
 	var tip: Dictionary = main.get_node("UI/Tooltip")._get_hover_content()
-	check(tip.get("Title") == "Copper Deposit" and tip.get("Health") == 5 and not tip.has("Keys") and not tip.has("Body"), "на залежи только название, значок и пять делений")
+	check(tip.get("Title") == gm.settings.menu_text("Медная жила", "Copper Deposit") and tip.get("Health") == 5 and not tip.has("Keys") and not tip.has("Body"), "на залежи только название, значок и пять делений")
 	check(gm.world.active_hover_outline != null and gm.world.active_hover_outline.outline_texture != null, "у залежи есть контур")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -125,6 +125,12 @@ func run() -> void:
 	var body = drill.get_node("CollisionShape2D")
 	var body_rect: Rect2 = Rect2(drill.global_position + body.position - body.shape.size / 2.0, body.shape.size)
 	check(body_rect == Rect2(Vector2(ore_cell) * 16.0, Vector2(32, 32)), "коллизия бура занимает 2×2 клетки")
+	gm.player.global_position = pos + Vector2(32, 0)
+	bus.add_item_to_inventory.emit("Iron Ingot", 2)
+	for x in 2:
+		check(b.can_place("Conveyor Belt", ore_cell + Vector2i(x, -1)), "лента за нависающей частью бура")
+		check(not b.can_place("Conveyor Belt", ore_cell + Vector2i(x, 0)), "под основанием места нет")
+	bus.remove_item_from_inventory.emit("Iron Ingot", 2)
 	gm.player.global_position = pos + Vector2(32, 0)
 	gm.world.hit_object(pos)
 	check(gm.world.drops.get_child_count() == 0, "кирка не бьёт сквозь бур")

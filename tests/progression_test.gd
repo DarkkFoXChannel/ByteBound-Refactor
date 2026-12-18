@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Эры (модуль Progression): на старте открыта ручная эра, индустриальная — с первой шестерёнкой,
-# цифровая — с первым процессором или с уже стоящей постройкой этой эры. Меню построек, верстак
+# улучшенный склад — с первым процессором или с уже стоящей постройкой этой эры. Меню построек, верстак
 # и книга рецептов прячут закрытое; без модуля открыто всё
 var main: Node
 var gm
@@ -54,7 +54,7 @@ func run() -> void:
 	await frames(2)
 
 	print("== Старт без верстака, бронзы и пара")
-	check(progression.is_stage_open("manual") and not progression.is_stage_open("industrial") and not progression.is_stage_open("digital"), "машины второго этапа ещё закрыты")
+	check(progression.is_stage_open("manual") and not progression.is_stage_open("industrial") and not progression.is_stage_open("advanced"), "машины второго этапа ещё закрыты")
 	check(not db.is_item_open("Workbench") and db.is_item_open("Stone Furnace") and db.is_item_open("Assembler"), "печь и сборщик открыты, верстак скрыт")
 	check(db.is_item_open("Burner Generator") and db.is_item_open("Electric Drill") and db.is_item_open("Conveyor Belt"), "для первой линии шестерня не нужна")
 	check(not db.is_item_open("Robot Arm") and not db.is_item_open("Network Core") and not db.is_item_open("Boiler"), "рука, ядро сети и котёл закрыты")
@@ -66,12 +66,12 @@ func run() -> void:
 	await frames(3)
 	check(progression.is_stage_open("industrial") and opened.has("industrial"), "индустриальная эра открылась, сигнал пришёл")
 	check(db.is_item_open("Robot Arm") and db.is_item_open("Crusher") and not db.is_item_open("Steam Turbine"), "рука и дробилка открыты независимо от пара")
-	check(category_names().has("Power") and category_names().has("Logistics") and not category_names().has("Network"), "появились Power и Logistics, Network ещё нет: %s" % [category_names()])
+	check(category_names().has("Power") and category_names().has("Logistics") and not category_names().has("Network"), "появились Power и Logistics, нет Network: %s" % [category_names()])
 	menu.toggle(menu.get_visible_categories()[0])
 	check(menu.is_open(), "первая видимая вкладка открывается")
 	menu.toggle(menu.active)
 
-	print("== Сборщик не предлагает цифровое до цифровой эры")
+	print("== Сборщик делает общие детали")
 	var b = gm.buildings
 	gm.player.global_position = Vector2(36, 29) * 16.0 + Vector2(8, 8)
 	for x in range(30, 44):
@@ -86,24 +86,30 @@ func run() -> void:
 	var station = gm.station_window
 	check(station.machine == bench and not station.get_recipes().has("Assemble Network Link"), "в сборщике нет Network Link: %s" % [station.get_recipes()])
 
-	print("== Процессор открывает цифровую эру")
+	check(db.is_item_open("Warehouse") and not db.is_item_open("Advanced Warehouse"), "шестерня открыла только первый склад")
+	check(station.get_recipes().has("Circuit") and station.get_recipes().has("Processor"), "общие детали доступны")
 	bus.add_item_to_inventory.emit("Processor", 1)
 	await frames(3)
-	check(progression.is_stage_open("digital") and opened.has("digital"), "цифровая эра открылась")
-	check(category_names().has("Network"), "появилась вкладка Network")
-	check(station.get_recipes().has("Assemble Network Link"), "в сборщике появился Network Link")
+	check(db.is_item_open("Advanced Warehouse") and opened.has("advanced"), "процессор открыл улучшенный склад")
+	check(not category_names().has("Network") and not opened.has("digital"), "сетевой вкладки и цифровой эры нет")
+	progression.open_all = true
+	var book = main.get_node("UI/RecipeBook")
+	var recipes: Array = station.get_recipes()
+	for item in ["Data Disk 1K", "Data Disk 4K", "Data Tape 16K", "Network Link", "Network Core", "Storage Drive", "CPU", "Network Terminal", "Disk Workbench", "Printer", "Scanner"]:
+		check(db.items.has(item) and not db.is_item_open(item) and not recipes.has(item) and not book._get_recipes_using("Processor").has(item) and not book._get_recipes_using("Circuit").has(item), "только для сохранений — " + item)
+	check(not recipes.has("Assemble Network Link") and not book._get_station_recipes("Assembler").has("Assemble Network Link"), "сборщик и книга не предлагают браслет")
+	check(db.get_build_cost("Advanced Warehouse").has("Processor") and not book._get_recipes_using("Processor").has("Advanced Warehouse"), "стоимость склада не считается рецептом")
+	for part in ["Glass", "Steel Ingot", "Processor"]:
+		bus.add_item_to_inventory.emit(part, 5)
+	check(not b.can_pay("Network Core"), "даже с материалами недоступна покупка старого ядра")
 	station.close()
-
-	print("== Стоящая постройка открывает эру (старые сохранения)")
+	progression.open_all = false
 	inv.discovered_items.clear()
-	check(not progression.is_stage_open("digital"), "без процессора и построек цифровая эра закрыта")
 	var core = b.create_building("Network Core", Vector2i(38, 30))
 	b._add_building(core)
-	check(progression.is_stage_open("digital"), "ядро сети стоит — цифровая эра открыта")
-
-	print("== Всё открыто")
-	progression.open_all = true
-	check(db.is_item_open("Scanner") and db.is_item_open("Battery"), "open_all открывает всё")
+	check(not db.is_item_open("Advanced Warehouse"), "старое ядро не открывает склад")
+	b._add_building(b.create_building("Advanced Warehouse", Vector2i(41, 30)))
+	check(db.is_item_open("Advanced Warehouse"), "построенный склад открывает свой этап")
 
 	print("FAILURES: ", failures)
 	quit(failures)

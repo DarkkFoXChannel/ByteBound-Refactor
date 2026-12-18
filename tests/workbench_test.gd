@@ -70,7 +70,7 @@ func run() -> void:
 	check(station.machine == bench, "F открыл окно верстака")
 	check(station.selected == "" and not bench.has_input_port(), "способ не выбран; руки верстак не кормят")
 	var recipes: Array = station.get_recipes()
-	check(recipes.has("Workbench Iron Gear") and recipes.has("Workbench Copper Wire") and recipes.has("Network Link") and not recipes.has("Backpack"), "шестерня, провод и Network Link — на верстаке, рюкзака больше нет: %s" % str(recipes))
+	check(recipes.has("Workbench Iron Gear") and recipes.has("Workbench Copper Wire") and not recipes.has("Network Link") and not recipes.has("Backpack"), "на старом верстаке доступны детали без браслета и рюкзака: %s" % str(recipes))
 	check(not recipes.has("Motor") and not recipes.has("Processor"), "мотора и процессора на верстаке нет")
 
 	print("== Выбрать способ, положить, подождать, забрать")
@@ -83,19 +83,19 @@ func run() -> void:
 	station.withdraw("Iron Gear")
 	check(inv.get_amount("Iron Gear") == 2, "шестерни забраны щелчком по ячейке")
 	check(station.selected == "Workbench Iron Gear" and bench.auto_recipe == "Workbench Iron Gear", "верстак держит выбранный рецепт")
-	station._pick("Workbench Iron Gear")
+	station._clear_recipe()
 	station._rebuild()
-	check(station.selected == "" and bench.auto_recipe == "" and station.window != null, "повторный щелчок снял выбор, панель на месте")
+	check(station.selected == "" and bench.auto_recipe == "" and station.window != null, "фильтр снят, панель на месте")
 
 	station.close()
 
 	print("== Сборщик заменяет верстак")
 	var assembler_recipes: Array = []
 	for recipe in db.craftings:
-		if db.craftings[recipe]["Station"] == "Hand":
+		if db.craftings[recipe]["Station"] == "Hand" and db.is_item_open(db.get_recipe_result(recipe)):
 			assembler_recipes.append(recipe)
 	check(assembler_recipes.has("Iron Gear") and assembler_recipes.has("Processor"), "ассемблер делает детали и процессоры")
-	check(not assembler_recipes.has("Backpack") and assembler_recipes.has("Assemble Network Link"), "браслет доступен без верстака")
+	check(not assembler_recipes.has("Backpack") and not assembler_recipes.has("Assemble Network Link"), "браслет скрыт и у сборщика")
 
 	print("FAILURES: ", failures)
 	quit(failures)

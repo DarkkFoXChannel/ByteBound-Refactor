@@ -81,10 +81,24 @@ func _pick() -> void:
 	var target: Building = _get_target()
 	if source == null or target == null:
 		return
+	var filter: String = source.filters.get(cell - source.cell, "") if source is Warehouse else ""
 	for item in source.get_takeable_items():
+		if filter != "" and item != filter:
+			continue
 		if _wants(target, item) and source.extract_item(item, 1) == 1:
 			held = item
 			return
+
+# В момент прихода груза на склад рука может получить его в общей очереди
+# с лентами. В остальное время она забирает из запаса обычным способом.
+func take_from_warehouse(item: String) -> bool:
+	if held != "" or swing > 0.0 or get_power_ratio() <= 0.0:
+		return false
+	var target: Building = _get_target()
+	if target == null or not _wants(target, item):
+		return false
+	held = item
+	return true
 
 func _wants(target: Building, item: String) -> bool:
 	return not _is_kept(target, item) and target.can_accept_item(item)

@@ -15,6 +15,8 @@ func _physics_process(delta: float) -> void:
 		steam += fluid_network.take("Steam", tank_capacity - steam)
 	var used: float = minf(get_power_supply() * get_power_ratio() * delta / FluidNetwork.STEAM_ENERGY, steam)
 	steam -= used
+	if used > 0.0:
+		EventBus.factory_flow.emit("Steam", 0.0, used, self)
 	steam_use_rate = used / delta
 	is_working = used > 0.0
 

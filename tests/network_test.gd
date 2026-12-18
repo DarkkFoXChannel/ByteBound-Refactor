@@ -73,7 +73,7 @@ func run() -> void:
 	check(world.get_object_at(o16(Vector2i(22, 5))) == "Tree", "саженец вырос в дерево")
 	check(buildings.get_building(o16(Vector2i(22, 5))) == null, "постройка саженца убрана")
 	var saplings_before: int = inv.get_amount("Sapling")
-	var got_sapling: bool = false
+	var wood_before: int = inv.get_amount("Wood")
 	gm.player.global_position = Vector2(22, 6) * 32.0 + Vector2(16, 16)
 	for i in 20:
 		world.gather_layer.set_cell(o16(Vector2i(22, 5)), 0, Vector2i(3, 0))
@@ -81,10 +81,7 @@ func run() -> void:
 			world.hit_object(Vector2(22, 5) * 32.0 + Vector2(16, 16))
 		for drop in world.drops.get_children():
 			drop._pick_up()
-		if inv.get_amount("Sapling") > saplings_before:
-			got_sapling = true
-			break
-	check(got_sapling, "с деревьев падают саженцы")
+	check(inv.get_amount("Wood") > wood_before and inv.get_amount("Sapling") == saplings_before, "с деревьев падает только древесина")
 	gm.player.global_position = Vector2(20, 7) * 32.0 + Vector2(16, 16)
 
 	print("== Восстановление ресурсов")

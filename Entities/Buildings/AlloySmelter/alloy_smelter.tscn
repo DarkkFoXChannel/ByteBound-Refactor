@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Entities/Buildings/machine.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://Entities/Buildings/AlloySmelter/smelter.res" id="2_sprite"]
+[ext_resource type="Texture2D" path="res://Entities/Buildings/AlloySmelter/smelter_running.res" id="3_work"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(42, 12)
+
+[node name="AlloySmelter" type="StaticBody2D"]
+use_parent_material = true
+script = ExtResource("1_script")
+is_power_node = true
+station = "Alloy Smelter"
+power_use = 40.0
+led_position = Vector2(8, 8)
+work_sheet = ExtResource("3_work")
+work_frames = 4
+work_fps = 8.0
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+show_behind_parent = true
+use_parent_material = true
+texture = ExtResource("2_sprite")
+offset = Vector2(0, -8)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 6)
+shape = SubResource("RectangleShape2D_body")

@@ -103,7 +103,7 @@ func run() -> void:
 	print("== Окно ядра")
 	core.interact()
 	await frames(2)
-	check(panel.visible and panel.status_label.text.contains("Energy: ") and panel.status_label.text.contains("Storage: ") and panel.status_label.text.contains("Processes: 0 / 8"), "F по ядру: состояние сети — " + panel.status_label.text.replace("\n", " | "))
+	check(panel.visible and panel.status_label.text.contains(gm.settings.menu_text("Энергия: ", "Energy: ")) and panel.status_label.text.contains(gm.settings.menu_text("Склад: ", "Storage: ")) and panel.status_label.text.contains(gm.settings.menu_text("Процессы: ", "Processes: ") + "0 / 8"), "F по ядру: состояние сети — " + panel.status_label.text.replace("\n", " | "))
 	check(panel.get_node_or_null("%NameEdit") == null, "имени сети больше нет")
 	await key(KEY_ESCAPE, 0)
 	await frames(2)

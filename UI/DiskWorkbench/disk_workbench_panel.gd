@@ -7,13 +7,17 @@ extends MarginContainer
 # Пока диска нет, внизу — диски из инвентаря: щелчок ставит диск на верстак.
 # В окне только короткие подписи, а что делает кнопка — в подсказке при наведении (get_hovered)
 
+const Frame = preload("res://UI/Theme/building_window.gd")
+var header: HBoxContainer
 const REFRESH_TIME: float = 0.25
 const STORAGE_SLOT: PackedScene = preload("res://UI/Storage/storage_slot.tscn")
-const EMPTY_SLOT_SIZE: Vector2 = Vector2(84, 36)
-const EMPTY_SLOT_COLOR: Color = Color(0.07, 0.07, 0.1, 0.45)
-const UNLOAD_TEXT: String = "Unload"
-const LOAD_TEXT: String = "Load"
-const STOP_TEXT: String = "Stop"
+const EMPTY_SLOT_SIZE := preload("res://UI/Storage/storage_slot.gd").SIZE
+const EMPTY_SLOT_COLOR: Color = UiStyle.SOFT_SLOT
+const STATUS_RU := {
+	"No network": "Нет сети", "Unloaded": "Выгружено", "Unloading to the network": "Выгрузка в сеть",
+	"Waiting: network full": "Сеть заполнена", "Disk full": "Диск заполнен",
+	"Loading from the network": "Загрузка из сети", "Waiting: nothing to load": "Нет предметов",
+}
 
 @onready var disk_icon: TextureRect = get_node("%DiskIcon")
 @onready var disk_name_label: Label = get_node("%DiskName")
@@ -41,9 +45,10 @@ var content_slots: Array[Control] = []
 var filter_slots: Array[Control] = []
 var item_slots: Array[Control] = []
 var empty_slot_style: StyleBoxFlat = StyleBoxFlat.new()
-var unload_label: Label = null
-var load_label: Label = null
-# Кнопки и их подсказки: [кнопка, заголовок, пояснение]
+var unload_icon: Texture2D
+var load_icon: Texture2D
+var stop_icon: Texture2D
+# Кнопки и их подсказки: [кнопка, RU, EN]
 var button_hints: Array[Array] = []
 
 func _ready() -> void:
@@ -52,20 +57,41 @@ func _ready() -> void:
 	visible = false
 	GameManager.disk_workbench_panel = self
 	EventBus.disk_workbench_opened.connect(open)
+	var column := status_label.get_parent()
+	header = Frame.header(column, "", close)
+	column.move_child(header, 0)
 	empty_slot_style.bg_color = EMPTY_SLOT_COLOR
-	unload_label = _add_button(UNLOAD_TEXT, func() -> void: _act(workbench.toggle_transfer.bind(DiskWorkbench.Transfer.UNLOAD)),
-		"Unload to network", "Moves everything from the disk\nto the other disks of the network").get_child(0)
-	load_label = _add_button(LOAD_TEXT, func() -> void: _act(workbench.toggle_transfer.bind(DiskWorkbench.Transfer.LOAD)),
-		"Load from network", "Fills the disk from the network:\nthe filter items, or any without a filter").get_child(0)
-	_add_button("From disk", func() -> void: _act(workbench.filter_from_contents), "Filter from disk", "The filter becomes what is on the disk")
-	_add_button("Clear", func() -> void: _act(workbench.clear_filter), "Clear filter", "The disk takes any items again")
-	_add_button("Take out", func() -> void: _act(workbench.take_out), "Take out", "Puts the disk into your inventory")
+	stop_icon = UiStyle.make_pixel_texture(["XXXXXX", "XXXXXX", "XXXXXX", "XXXXXX", "XXXXXX", "XXXXXX"], UiStyle.ORANGE, 2)
+	unload_icon = _add_button(["...X...", "..XXX..", ".X.X.X.", "X..X..X", "...X...", "...X...", ".......", "XXXXXXX"],
+		func() -> void: _act(workbench.toggle_transfer.bind(DiskWorkbench.Transfer.UNLOAD)),
+		"Выгрузить в сеть", "Unload to network").icon
+	load_icon = _add_button(["...X...", "...X...", "X..X..X", ".X.X.X.", "..XXX..", "...X...", ".......", "XXXXXXX"],
+		func() -> void: _act(workbench.toggle_transfer.bind(DiskWorkbench.Transfer.LOAD)),
+		"Загрузить из сети", "Load from network").icon
+	_add_button(["XXXXX..", "X...X..", "X.XXXXX", "X.X...X", "XXX...X", "..X...X", "..XXXXX"],
+		func() -> void: _act(workbench.filter_from_contents), "Фильтр по содержимому диска", "Filter from disk")
+	_add_button(["XXXXXXX", ".X...X.", "..X.X..", "...X...", "...X.XX", "...X.XX", "...X..."],
+		func() -> void: _act(workbench.clear_filter), "Сбросить фильтр", "Clear filter")
+	_add_button(["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", ".......", "XXXXXXX", "XXXXXXX"],
+		func() -> void: _act(workbench.take_out), "Извлечь диск", "Eject disk")
 
-func _add_button(text: String, action: Callable, title: String, hint: String) -> NinePatchRect:
-	var button: NinePatchRect = PixelButton.make(text, action)
+func _add_button(pattern: PackedStringArray, action: Callable, ru: String, en: String) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(48, 26)
+	button.icon = UiStyle.make_pixel_texture(pattern, UiStyle.LIGHT, 2)
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.focus_mode = FOCUS_NONE
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	button.add_theme_stylebox_override("normal", UiStyle.soft_style(UiStyle.SOFT_SECTION, 3))
+	button.add_theme_stylebox_override("hover", UiStyle.soft_style(UiStyle.NAVY_3, 3, UiStyle.STEEL, 1))
+	button.add_theme_stylebox_override("pressed", UiStyle.soft_style(UiStyle.NAVY_0, 3))
+	button.pressed.connect(action)
 	buttons.add_child(button)
-	button_hints.append([button, title, hint])
+	button_hints.append([button, ru, en])
 	return button
+
+func _t(ru: String, en: String) -> String:
+	return GameManager.settings.menu_text(ru, en)
 
 func _input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
@@ -84,7 +110,9 @@ func _process(delta: float) -> void:
 		_refresh()
 
 func open(new_workbench: DiskWorkbench) -> void:
+	GameManager.player_inventory_ui.dock_window(self, self)
 	workbench = new_workbench
+	Frame.set_title(header, workbench.item_name)
 	visible = true
 	GameManager.storage_panel.close()
 	GameManager.beacon_panel.close()
@@ -94,6 +122,7 @@ func open(new_workbench: DiskWorkbench) -> void:
 	_refresh()
 
 func close() -> void:
+	GameManager.player_inventory_ui.undock_window(self)
 	visible = false
 	workbench = null
 
@@ -135,13 +164,15 @@ func get_hovered() -> Dictionary:
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
 	for hint in button_hints:
 		if hint[0].is_visible_in_tree() and hint[0].get_global_rect().has_point(mouse_pos):
-			return {Title = hint[1], Hint = hint[2]}
+			var title := _t("Остановить", "Stop") if hint[0].icon == stop_icon else _t(hint[1], hint[2])
+			return {Title = title, Hint = ""}
 	for slot in filter_slots:
 		if slot.get_global_rect().has_point(mouse_pos):
-			return {Item = slot.item, Action = "remove from filter"}
-	for slot in item_slots:
-		if slot.get_global_rect().has_point(mouse_pos):
-			return {Item = slot.item, Action = "add to filter" if workbench.disk != "" else "put on the workbench"}
+			return {Item = slot.item, Action = _t("убрать из фильтра", "remove from filter")}
+	if items_grid.get_parent().get_global_rect().has_point(mouse_pos):
+		for slot in item_slots:
+			if slot.get_global_rect().has_point(mouse_pos):
+				return {Item = slot.item, Action = _t("в фильтр", "add to filter") if workbench.disk != "" else _t("на верстак", "insert disk")}
 	return {}
 
 func _act(action: Callable) -> void:
@@ -154,20 +185,21 @@ func _refresh() -> void:
 	for node in [disk_icon, contents_label, contents_grid, filter_label, filter_grid, buttons]:
 		node.visible = is_loaded
 	status_label.visible = is_loaded and workbench.transfer_status != ""
-	status_label.text = workbench.transfer_status
-	unload_label.text = STOP_TEXT if workbench.transfer == DiskWorkbench.Transfer.UNLOAD else UNLOAD_TEXT
-	load_label.text = STOP_TEXT if workbench.transfer == DiskWorkbench.Transfer.LOAD else LOAD_TEXT
+	status_label.text = _t(STATUS_RU.get(workbench.transfer_status, workbench.transfer_status), workbench.transfer_status)
+	buttons.get_child(0).icon = stop_icon if workbench.transfer == DiskWorkbench.Transfer.UNLOAD else unload_icon
+	buttons.get_child(1).icon = stop_icon if workbench.transfer == DiskWorkbench.Transfer.LOAD else load_icon
 	if is_loaded:
 		disk_icon.texture = Database.get_item_icon(workbench.disk)
-		disk_name_label.text = workbench.disk
-		disk_limits_label.text = cell.get_limits_text()
-		contents_label.text = "On the disk" if not cell.contents.is_empty() else "On the disk: empty"
-		filter_label.text = "Filter %d / %d%s" % [cell.filter.size(), cell.max_types, "" if not cell.filter.is_empty() else "   any items"]
-		items_label.text = "Add to filter"
+		disk_name_label.text = Frame.item_title(workbench.disk)
+		var limits: String = cell.get_limits_text()
+		disk_limits_label.text = Frame.limits(limits)
+		contents_label.text = _t("На диске", "On disk") if not cell.contents.is_empty() else _t("Диск пуст", "Disk empty")
+		filter_label.text = _t("Фильтр", "Filter") + " %d / %d" % [cell.filter.size(), cell.max_types]
+		items_label.text = _t("В фильтр", "Add to filter")
 	else:
-		disk_name_label.text = "No disk"
-		disk_limits_label.text = "Put a disk from the inventory"
-		items_label.text = "Disks in inventory"
+		disk_name_label.text = _t("Нет диска", "No disk")
+		disk_limits_label.text = ""
+		items_label.text = _t("Диски в инвентаре", "Disks in inventory")
 
 	var candidates: Array[String] = workbench.get_candidates() if is_loaded else _get_inventory_disks()
 	var stored: Array = cell.contents.keys() if is_loaded else []
@@ -181,7 +213,7 @@ func _refresh() -> void:
 		for slot in filter_slots + item_slots:
 			slot.set_amount(_get_amount(slot.item, cell))
 	empty_label.visible = candidates.is_empty()
-	empty_label.text = "Nothing to add" if is_loaded else "No disks in inventory"
+	empty_label.text = _t("Нет предметов", "No items") if is_loaded else _t("Нет дисков", "No disks")
 
 func _rebuild(cell: StorageCell, stored: Array, candidates: Array[String]) -> void:
 	for grid in [contents_grid, filter_grid, items_grid]:

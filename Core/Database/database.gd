@@ -12,8 +12,6 @@ var objects: Dictionary = {
 		Health = 5,
 		Drop = "Wood",
 		Drop_Amount = [1, 4],
-		Bonus_Drop = "Sapling",
-		Bonus_Amount = [0, 2],
 		Atlas_Coords = [Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(3, 0), Vector2i(5, 0)],
 	},
 	"Rock" = {
@@ -177,7 +175,7 @@ var items: Dictionary = {
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Material",
-		Description = "Smelted copper. Drawn into wire for circuits, coils and data cables.",
+		Description = "Drawn into wire for circuits, coils and motors.",
 	},
 	"Tin Ingot" = {
 		Icon_Path = ITEMS_PATH + "Ingots/Tin Ingot.png",
@@ -201,7 +199,7 @@ var items: Dictionary = {
 		Description = "Perfect contacts for circuits.",
 	},
 	"Bronze Ingot" = {
-		Stage = "steam",
+		Stage = "industrial",
 		Icon_Path = ITEMS_PATH + "Ingots/Bronze Ingot.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -222,6 +220,14 @@ var items: Dictionary = {
 		Type = "Component",
 		Description = "Every machine needs some.",
 	},
+	"Blank Board" = {
+		Stage = "industrial",
+		Icon_Path = ITEMS_PATH + "Components/blank_board.tres",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Component",
+		Description = "Copper traces on glass. Used in circuits, processors and warehouse controls.",
+	},
 	"Circuit" = {
 		Icon_Path = ITEMS_PATH + "Components/Circuit.png",
 		Is_Fuel = false,
@@ -241,7 +247,7 @@ var items: Dictionary = {
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Material",
-		Description = "For solar panels, screens and fiber cables.",
+		Description = "For blank boards, processors and solar panels.",
 	},
 	"Steel Ingot" = {
 		Icon_Path = ITEMS_PATH + "Ingots/Steel Ingot.png",
@@ -256,12 +262,14 @@ var items: Dictionary = {
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Component",
-		Description = "Logic core for data network devices.",
+		Description = "Controls advanced assemblers and warehouses.",
 	},
+	# Legacy_Network скрывает ветку из прогресса. Оставляем данные, рецепты начатых партий
+	# и работающий браслет для старых миров (Legacy у рюкзака ещё и запрещает экипировку).
 	# Диски сети: склад — это они, накопитель только держит 4 штуки. Disk_Types и Disk_Items — лимиты,
 	# Disk_Color — наклейка в слоте накопителя. Диск с содержимым — отдельный предмет (disk_manager.gd)
 	"Data Disk 1K" = {
-		Stage = "digital",
+		Legacy_Network = true,
 		Icon_Path = ITEMS_PATH + "Disks/Data Disk 1K.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -272,7 +280,7 @@ var items: Dictionary = {
 		Description = "Network storage: 8 item types, up to 1024 items. Put it into a Storage Drive. Carries its items when taken out.",
 	},
 	"Data Disk 4K" = {
-		Stage = "digital",
+		Legacy_Network = true,
 		Icon_Path = ITEMS_PATH + "Disks/Data Disk 4K.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -283,7 +291,7 @@ var items: Dictionary = {
 		Description = "Network storage: 8 item types, up to 4096 items. Put it into a Storage Drive. Carries its items when taken out.",
 	},
 	"Data Tape 16K" = {
-		Stage = "digital",
+		Legacy_Network = true,
 		Icon_Path = ITEMS_PATH + "Disks/Data Tape 16K.png",
 		Is_Fuel = false,
 		Stacksize = 100,
@@ -307,7 +315,7 @@ var items: Dictionary = {
 		Is_Fuel = false,
 		Stacksize = 100,
 		Type = "Component",
-		Description = "Electric furnace upgrade: +50% speed and +50% power per coil, up to 2.",
+		Description = "For electric furnaces and alloy smelters. Each coil adds 50% speed and power use, up to 2.",
 	},
 	"Conveyor Belt" = {
 		Stage = "manual",
@@ -321,7 +329,21 @@ var items: Dictionary = {
 		Walkable = true,
 		Conveyor = true,
 		Directional = true,
-		Description = "Carries items. R - turn, hold LMB to lay a line: it turns by itself. A belt pointing into a crate fills it. Machines don't use belts - robot arms load and unload them; only a drill drops ore onto the belt under its chute.",
+		Description = "Point into storage to fill it. Run a belt out of a warehouse and pick its cargo there. Use arms at machines, except under the drill chute.",
+	},
+	"Underground Belt" = {
+		Stage = "industrial",
+		Category = "Logistics",
+		Build_Cost = {"Iron Ingot": 4, "Iron Gear": 1},
+		Icon_Path = BUILDINGS_PATH + "Conveyor/underground_icon.tres",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Scene = BUILDINGS_PATH + "Conveyor/underground_belt.tscn",
+		Walkable = true,
+		Conveyor = true,
+		Directional = true,
+		Description = "R to turn. Pick entry, then exit. Belts only.",
 	},
 	"Robot Arm" = {
 		Stage = "industrial",
@@ -396,7 +418,7 @@ var items: Dictionary = {
 		Description = "Legacy item. Inventory capacity is fixed.",
 	},
 	"Network Link" = {
-		Stage = "digital",
+		Legacy_Network = true,
 		Icon_Path = ITEMS_PATH + "Equipment/Network Link/Network Link.png",
 		Is_Fuel = false,
 		Stacksize = 1,
@@ -424,7 +446,48 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "StorageCrate/storage_crate.tscn",
-		Description = "Holds 8 item types, up to 800 items. Store and take by clicking.",
+		Description = "800 items, 8 types. Unload with arms.",
+	},
+	"Planetary Terminal" = {
+		Type = "Building", Size = Vector2i(4, 3), Fixed = true,
+		Icon_Path = BUILDINGS_PATH + "NetworkTerminal/Network Terminal Icon.png",
+		Scene = BUILDINGS_PATH + "Planet/terminal.tscn",
+	},
+	"Warehouse" = {
+		Stage = "industrial",
+		Category = "Base",
+		Build_Cost = {"Wood": 20, "Iron Ingot": 4, "Iron Gear": 2, "Copper Wire": 2},
+		Icon_Path = BUILDINGS_PATH + "Warehouse/warehouse.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Size = Vector2i(3, 3),
+		Scene = BUILDINGS_PATH + "Warehouse/warehouse.tscn",
+		Description = "3200 items. Choose cargo per exit.",
+	},
+	"Forestry" = {
+		Stage = "industrial",
+		Category = "Base",
+		Build_Cost = {"Stone": 12, "Iron Ingot": 4, "Iron Gear": 1},
+		Icon_Path = BUILDINGS_PATH + "Forestry/forestry.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Size = Vector2i(5, 3),
+		Scene = BUILDINGS_PATH + "Forestry/forestry.tscn",
+		Description = "Grows and cuts trees. Collect Wood with F or a robot arm.",
+	},
+	"Advanced Warehouse" = {
+		Stage = "advanced",
+		Category = "Base",
+		Build_Cost = {"Steel Ingot": 8, "Motor": 2, "Blank Board": 3, "Circuit": 2, "Processor": 1},
+		Icon_Path = BUILDINGS_PATH + "Warehouse/advanced_warehouse.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Size = Vector2i(3, 3),
+		Scene = BUILDINGS_PATH + "Warehouse/advanced_warehouse.tscn",
+		Description = "12800 items. Choose cargo per exit.",
 	},
 	"Stone Furnace" = {
 		Stage = "manual",
@@ -471,7 +534,7 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "Crusher/crusher.tscn",
-		Description = "Crushes raw ore into dust: double ingots. Uses 30 W.",
+		Description = "2× ore yield. Stone to sand. 30 W.",
 	},
 	"Electric Drill" = {
 		Stage = "manual",
@@ -506,7 +569,19 @@ var items: Dictionary = {
 		Stacksize = 100,
 		Type = "Building",
 		Scene = BUILDINGS_PATH + "ElectricFurnace/electric_furnace.tscn",
-		Description = "Smelts without coal and twice as fast. Makes steel. Uses 40 W.",
+		Description = "Ore 2.5 s, crushed ore 1.2 s. 40 W.",
+	},
+	"Alloy Smelter" = {
+		Stage = "industrial",
+		Category = "Production",
+		Build_Cost = {"Stone": 12, "Iron Ingot": 4, "Heating Coil": 2, "Circuit": 1},
+		Icon_Path = BUILDINGS_PATH + "AlloySmelter/smelter.res",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Size = Vector2i(3, 2),
+		Scene = BUILDINGS_PATH + "AlloySmelter/alloy_smelter.tscn",
+		Description = "Makes steel and bronze. 40 W.",
 	},
 	"Battery" = {
 		Stage = "industrial",
@@ -532,8 +607,7 @@ var items: Dictionary = {
 	},
 	# Сеть данных одна на весь мир, как энергия: провода не нужны. Работает, пока у ядра есть энергия
 	"Network Core" = {
-		Stage = "digital",
-		Category = "Network",
+		Legacy_Network = true,
 		Build_Cost = {"Steel Ingot": 4, "Processor": 2, "Glass": 2},
 		Icon_Path = BUILDINGS_PATH + "NetworkCore/Network Core Icon.png",
 		Is_Fuel = false,
@@ -543,8 +617,7 @@ var items: Dictionary = {
 		Description = "Heart of the data network: while it has power, the network works everywhere. 10 W.",
 	},
 	"Storage Drive" = {
-		Stage = "digital",
-		Category = "Network",
+		Legacy_Network = true,
 		Build_Cost = {"Steel Ingot": 4, "Processor": 1, "Iron Gear": 2},
 		Icon_Path = BUILDINGS_PATH + "StorageDrive/Storage Drive.png",
 		Is_Fuel = false,
@@ -554,8 +627,7 @@ var items: Dictionary = {
 		Description = "Holds 4 storage disks: the disks are the network storage. F - insert and take out disks.",
 	},
 	"Disk Workbench" = {
-		Stage = "digital",
-		Category = "Network",
+		Legacy_Network = true,
 		Build_Cost = {"Steel Ingot": 3, "Processor": 1, "Glass": 2, "Iron Gear": 2},
 		Icon_Path = BUILDINGS_PATH + "DiskWorkbench/Disk Workbench.png",
 		Is_Fuel = false,
@@ -567,8 +639,7 @@ var items: Dictionary = {
 	# Cores — ядра; в каждом DataNetwork.PROCESSES_PER_CORE (4) процесса. Процесс занимают принтер и сканер,
 	# пока работают. Процессоры мощнее — новые постройки с Cores 4, 8, 16 (позже — сервер со слотами под процессоры)
 	"CPU" = {
-		Stage = "digital",
-		Category = "Network",
+		Legacy_Network = true,
 		Build_Cost = {"Steel Ingot": 4, "Processor": 2, "Circuit": 2},
 		Icon_Path = BUILDINGS_PATH + "CraftingCpu/Crafting CPU Icon.png",
 		Is_Fuel = false,
@@ -589,9 +660,20 @@ var items: Dictionary = {
 		Scene = BUILDINGS_PATH + "Assembler/assembler.tscn",
 		Description = "Makes parts from ingots. Load it by hand or with robot arms. 20 W.",
 	},
+	"Advanced Assembler" = {
+		Stage = "advanced",
+		Category = "Production",
+		Build_Cost = {"Steel Ingot": 4, "Motor": 2, "Blank Board": 3, "Processor": 1},
+		Icon_Path = "res://Tiny Factory/Assets/Structures & Machines/Assembler_Machine_3.png",
+		Is_Fuel = false,
+		Stacksize = 100,
+		Type = "Building",
+		Size = Vector2i(3, 2),
+		Scene = BUILDINGS_PATH + "Assembler/advanced_assembler.tscn",
+		Description = "6 circuits per gold ingot. 60 W.",
+	},
 	"Network Terminal" = {
-		Stage = "digital",
-		Category = "Network",
+		Legacy_Network = true,
 		Build_Cost = {"Steel Ingot": 2, "Processor": 1, "Glass": 3},
 		Icon_Path = BUILDINGS_PATH + "NetworkTerminal/Network Terminal Icon.png",
 		Is_Fuel = false,
@@ -603,8 +685,7 @@ var items: Dictionary = {
 	# Ворота склада сети: только через них предметы уходят из сети (принтер) и попадают в неё (сканер).
 	# Машины и ящики сами с сетью не связаны. Пока работают, занимают процесс CPU
 	"Printer" = {
-		Stage = "digital",
-		Category = "Network",
+		Legacy_Network = true,
 		Build_Cost = {"Steel Ingot": 2, "Circuit": 2, "Copper Wire": 4},
 		Icon_Path = BUILDINGS_PATH + "Printer/Printer Icon.png",
 		Is_Fuel = false,
@@ -615,8 +696,7 @@ var items: Dictionary = {
 		Description = "Prints the chosen item from network storage for arms to take. Uses a CPU process and 15 W while printing.",
 	},
 	"Scanner" = {
-		Stage = "digital",
-		Category = "Network",
+		Legacy_Network = true,
 		Build_Cost = {"Steel Ingot": 2, "Circuit": 2, "Copper Wire": 4},
 		Icon_Path = BUILDINGS_PATH + "Scanner/Scanner Icon.png",
 		Is_Fuel = false,
@@ -669,6 +749,44 @@ var craftings: Dictionary = {
 	"Circuit" = {
 		Station = "Hand",
 		Ingredients = {"Copper Wire": 3, "Gold Ingot": 1},
+	},
+	"Blank Board" = {
+		Station = "Hand",
+		Ingredients = {"Copper Wire": 3, "Glass": 1},
+		Amount = 3,
+		Time = 4.0,
+	},
+	"Board Circuit" = {
+		Name = "Circuit",
+		Result = "Circuit",
+		Station = "Hand",
+		Ingredients = {"Blank Board": 3, "Gold Ingot": 1},
+		Amount = 3,
+		Time = 4.0,
+	},
+	"Batch Circuit" = {
+		Name = "Circuit",
+		Result = "Circuit",
+		Station = "Advanced Assembler",
+		Ingredients = {"Blank Board": 3, "Gold Ingot": 1},
+		Amount = 6,
+		Time = 7.0,
+	},
+	"Batch Processor" = {
+		Name = "Processor",
+		Result = "Processor",
+		Station = "Advanced Assembler",
+		Ingredients = {"Circuit": 2, "Gold Ingot": 1, "Blank Board": 1},
+		Amount = 2,
+		Time = 4.0,
+	},
+	"Batch Motor" = {
+		Name = "Motor",
+		Result = "Motor",
+		Station = "Advanced Assembler",
+		Ingredients = {"Copper Wire": 4, "Steel Ingot": 1, "Iron Gear": 1},
+		Amount = 2,
+		Time = 5.0,
 	},
 	"Processor" = {
 		Station = "Hand",
@@ -818,28 +936,28 @@ var craftings: Dictionary = {
 		Station = "Electric Furnace",
 		Ingredients = {"Crushed Copper": 1},
 		Result = "Copper Ingot",
-		Time = 2.5,
+		Time = 1.2,
 	},
 	"Electric Tin Dust" = {
 		Name = "Tin Ingot (Dust)",
 		Station = "Electric Furnace",
 		Ingredients = {"Crushed Tin": 1},
 		Result = "Tin Ingot",
-		Time = 2.5,
+		Time = 1.2,
 	},
 	"Electric Iron Dust" = {
 		Name = "Iron Ingot (Dust)",
 		Station = "Electric Furnace",
 		Ingredients = {"Crushed Iron": 1},
 		Result = "Iron Ingot",
-		Time = 2.5,
+		Time = 1.2,
 	},
 	"Electric Gold Dust" = {
 		Name = "Gold Ingot (Dust)",
 		Station = "Electric Furnace",
 		Ingredients = {"Crushed Gold": 1},
 		Result = "Gold Ingot",
-		Time = 2.5,
+		Time = 1.2,
 	},
 	"Electric Glass" = {
 		Name = "Glass",
@@ -849,7 +967,7 @@ var craftings: Dictionary = {
 		Time = 2.5,
 	},
 	"Steel Ingot" = {
-		Station = "Electric Furnace",
+		Station = "Alloy Smelter",
 		Ingredients = {"Iron Ingot": 2, "Coal": 1},
 		Time = 10.0,
 	},
@@ -870,13 +988,13 @@ var craftings: Dictionary = {
 		Station = "Crusher",
 		Ingredients = {"Raw Iron": 1},
 		Amount = 2,
-		Time = 3.0,
+		Time = 2.5,
 	},
 	"Crushed Gold" = {
 		Station = "Crusher",
 		Ingredients = {"Raw Gold": 1},
 		Amount = 2,
-		Time = 3.0,
+		Time = 2.5,
 	},
 	"Sand" = {
 		Station = "Crusher",
@@ -905,13 +1023,13 @@ var craftings: Dictionary = {
 # скорости и потребления за штуку
 var upgrades: Dictionary = {
 	"Motor" = {
-		Machines = ["Crusher", "Electric Drill", "Assembler"],
+		Machines = ["Crusher", "Electric Drill", "Assembler", "Advanced Assembler"],
 		Max = 2,
 		Speed = 0.5,
 		Power = 0.5,
 	},
 	"Heating Coil" = {
-		Machines = ["Electric Furnace"],
+		Machines = ["Electric Furnace", "Alloy Smelter"],
 		Max = 2,
 		Speed = 0.5,
 		Power = 0.5,
@@ -937,25 +1055,34 @@ var build_categories: Array = [
 	["Production", "Stone Furnace", "production"],
 	["Power", "Burner Generator", "energy"],
 	["Base", "Storage Crate", "base"],
-	["Network", "Network Core", "network"],
 ]
 
 # Эры по порядку (docs/DESIGN.md, модуль Progression). Эра открыта, когда игрок хоть раз получил её
-# Unlock_Item или уже поставил её постройку; без Unlock_Item — с начала игры. Паровая пока пустая.
+# Unlock_Item или уже поставил её постройку; без Unlock_Item — с начала игры.
 # Постройка или предмет попадает в эру полем Stage; без Stage — открыт всегда
 var stages: Array[Dictionary] = [
 	{Id = "manual", Name = "Manual"},
 	{Id = "steam", Name = "Steam", Unlock_Item = "Bronze Ingot"},
 	{Id = "industrial", Name = "Industrial", Unlock_Item = "Iron Gear"},
-	{Id = "digital", Name = "Digital", Unlock_Item = "Processor"},
+	{Id = "advanced", Name = "Advanced Industry", Unlock_Item = "Processor"},
 ]
 
 # Открыт ли предмет игроку (эры). Решает модуль Progression; без него открыто всё
 func is_item_open(item: String) -> bool:
-	if items.get(item, {}).get("Legacy", false):
+	var data: Dictionary = items.get(item, {})
+	if data.get("Legacy", false) or data.get("Legacy_Network", false):
 		return false
 	var progression: Node = get_tree().get_first_node_in_group("progression")
 	return progression == null or progression.is_item_open(item)
+
+# У доступного продукта могут быть способы с деталями более позднего этапа.
+func is_recipe_open(recipe: String) -> bool:
+	if not is_item_open(get_recipe_result(recipe)):
+		return false
+	for ingredient in craftings[recipe]["Ingredients"]:
+		if not is_item_open(ingredient):
+			return false
+	return true
 
 # Цена постройки материалами (Build_Cost). Пустая — постройку не купить
 # (саженец ставится только из кармана)

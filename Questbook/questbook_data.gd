@@ -26,7 +26,7 @@ const GROUPS: Array = [
 						Id = "FirstWood", Title = "Собери древесину",
 						Description = "Из 10 дерева получится ящик. Дрова также можно сжигать в печи.",
 						Requirements = [{Kind = "Gathered", Item = "Wood", Amount = 10}],
-						Rewards = [{Item = "Sapling", Amount = 4}],
+						Rewards = [],
 						Requires = [], Optional = true, Column = 0, Row = 0,
 					},
 					{
@@ -128,6 +128,12 @@ const GROUPS: Array = [
 						Rewards = [], Requires = ["FirstArm"], Key = true, Column = 1, Row = 0,
 					},
 					{
+						Id = "BuildWarehouse", Title = "Построй склад",
+						Description = "Выбери Warehouse во вкладке Base. Подведи к складу ленту с рудой и отведи две к печам. Открой склад и назначь руду обоим выходам. У печей поставь руки.",
+						Requirements = [{Kind = "Placed", Item = "Warehouse"}],
+						Rewards = [], Requires = ["FeedFurnace"], Optional = true, Column = 2, Row = 0,
+					},
+					{
 						Id = "FeedGenerator", Title = "Замкни подачу угля",
 						Description = "Протяни ленту от угольного бура к руке у генератора. Для запуска положи в генератор первый уголь сам.",
 						Requirements = [{Kind = "FeedGenerator", Item = "Coal", Label = "Уголь от руки"}],
@@ -135,35 +141,134 @@ const GROUPS: Array = [
 					},
 				],
 			},
-		],
-	},
-	{
-		Id = "digital",
-		Title = "Цифровая эпоха",
-		Chapters = [
 			{
-				Id = "digital_age",
-				Title = "Цифровая эпоха",
-				Summary = "Процессоры, диски и сеть данных.",
-				Icon = "network",
-				Quests = [],
+				Id = "electronics", Title = "Электроника",
+				Summary = "Сколько схем можно получить из одного слитка золота?",
+				Icon = "production",
+				Quests = [
+					{
+						Id = "FirstCircuit", Title = "Собери первую схему",
+						Description = "Выплавь золото. Выбери Circuit в сборщике. На одну схему хватит трёх проводов и одного золотого слитка.",
+						Requirements = [{Kind = "Crafted", Item = "Circuit"}],
+						Rewards = [], Requires = ["FeedFurnace"], Column = 0, Row = 1,
+					},
+					{
+						Id = "BuildCrusher", Title = "Построй дробилку",
+						Description = "Потрать схему на Crusher. Из камня получится песок для стекла, из каждой руды — две порции для плавки. Дробилке нужно 30 Вт.",
+						Requirements = [{Kind = "Placed", Item = "Crusher"}],
+						Rewards = [], Requires = ["FirstCircuit"], Column = 1, Row = 1,
+					},
+					{
+						Id = "FastSmelting", Title = "Удвой выпуск слитков",
+						Description = "Поставь руку от дробилки к электропечи. Печь плавит дроблёную руду за 1,2 с. При полном питании она успеет за обеими порциями с одного бура.",
+						Requirements = [{Kind = "FeedDust", Item = "Electric Furnace", Label = "Дроблёная руда от руки"}],
+						Rewards = [], Requires = ["BuildCrusher"], Optional = true, Column = 2, Row = 0,
+					},
+					{
+						Id = "FirstBoards", Title = "Подготовь платы",
+						Description = "Раздроби камень и переплавь песок в стекло. Выбери Blank Board в сборщике. Три провода и одно стекло дадут три платы.",
+						Requirements = [{Kind = "Crafted", Item = "Blank Board", Amount = 3}],
+						Rewards = [], Requires = ["BuildCrusher"], Column = 2, Row = 1,
+					},
+					{
+						Id = "BoardCircuits", Title = "Три схемы вместо одной",
+						Description = "В сборщике выбери второй способ для Circuit. Подай три платы и один слиток золота. Одну схему отложи на плавильню, две оставь для процессора.",
+						Requirements = [{Kind = "Recipe", Recipe = "Board Circuit", Item = "Circuit", Label = "Схемы из плат", Amount = 3}],
+						Rewards = [], Requires = ["FirstBoards"], Key = true, Column = 3, Row = 1,
+					},
+				],
 			},
-		],
-	},
-	{
-		Id = "final",
-		Title = "Финал",
-		Chapters = [
 			{
-				Id = "compiler",
-				Title = "Компилятор",
-				Summary = "Финальная постройка всей прогрессии.",
-				Icon = "processes",
-				Quests = [],
+				Id = "mass_production", Title = "Серийный выпуск",
+				Summary = "Подготовь сталь и процессоры для станции. Ускорить выпуск можно в улучшенном сборщике.",
+				Icon = "logistics",
+				Quests = [
+					{
+						Id = "FirstSteel", Title = "Выплавь сталь",
+						Description = "Собери две Heating Coil и построй Alloy Smelter. На каждый слиток стали подай два железных и один уголь. Плавильня потребляет 40 Вт.",
+						Requirements = [{Kind = "Crafted", Item = "Steel Ingot", Amount = 4}],
+						Rewards = [], Requires = ["BoardCircuits"], Column = 0, Row = 0,
+					},
+					{
+						Id = "FirstProcessor", Title = "Собери процессор",
+						Description = "Загрузи две схемы, два золотых слитка и стекло в обычный сборщик. Процессор откроет улучшенные сборщик и склад.",
+						Requirements = [{Kind = "Crafted", Item = "Processor"}],
+						Rewards = [], Requires = ["BoardCircuits"], Column = 0, Row = 2,
+					},
+					{
+						Id = "BuildAdvancedAssembler", Title = "Улучши сборку",
+						Description = "Сделай ещё три платы и два мотора. Построй Advanced Assembler. Ему нужно 60 Вт, поэтому одного генератора мало.",
+						Requirements = [{Kind = "Placed", Item = "Advanced Assembler"}],
+						Rewards = [], Requires = ["FirstSteel", "FirstProcessor"], Optional = true, Column = 1, Row = 1,
+					},
+					{
+						Id = "BatchCircuits", Title = "Выпусти 12 схем",
+						Description = "Выбери Circuit в улучшенном сборщике. За те же три платы и слиток золота получишь шесть схем. Запусти две партии.",
+						Requirements = [{Kind = "Recipe", Recipe = "Batch Circuit", Item = "Circuit", Label = "Серийные схемы", Amount = 12}],
+						Rewards = [], Requires = ["BuildAdvancedAssembler"], Optional = true, Column = 2, Row = 1,
+					},
+					{
+						Id = "SupplyBoards", Title = "Наладь подачу плат",
+						Description = "Подавай платы рукой из обычного сборщика, золото подведи с другой стороны. Одна рука на выходе успеет забрать все шесть схем за семь секунд.",
+						Requirements = [{Kind = "FeedBoards", Item = "Blank Board", Label = "Платы от руки"}],
+						Rewards = [], Requires = ["BuildAdvancedAssembler"], Optional = true, Column = 2, Row = 0,
+					},
+					{
+						Id = "BuildAdvancedWarehouse", Title = "Расширь склад",
+						Description = "В улучшенном сборщике процессоры и моторы выходят парами. Используй их вместе с платами, схемами и сталью для склада на 12 800 предметов.",
+						Requirements = [{Kind = "Placed", Item = "Advanced Warehouse"}],
+						Rewards = [], Requires = ["BatchCircuits"], Optional = true, Column = 3, Row = 1,
+					},
+				],
+			},
+			{
+				Id = "orbit", Title = "Орбита", TitleEN = "Orbit", Icon = "logistics",
+				Summary = "Дострой терминал и наладь регулярные рейсы.", SummaryEN = "Expand the terminal and automate round trips.",
+				Quests = [
+					{
+						Id = "Dock", Title = "Грузовой док", TitleEN = "Cargo dock",
+						Description = "Ты прибыл с действующей станции. Открой терминал у места высадки. Выбери док и сдавай детали частями. Моторы выгоднее собирать парами.",
+						DescriptionEN = "You arrived from a working station. Open the landing site terminal. Select the dock and deliver parts in batches. Advanced assemblers make motors in pairs.",
+						Requirements = [{Kind = "Bay", Bay = 0, Item = "Motor", Label = "%", Amount = 100}],
+						Rewards = [], Requires = ["FirstSteel", "FirstProcessor"], Column = 0, Row = 0,
+					},
+					{
+						Id = "Guidance", Title = "Навигация", TitleEN = "Guidance",
+						Description = "Выбери навигацию в терминале. Шесть партий схем из улучшенного сборщика покроют спрос. Прогресс дока сохранится.",
+						DescriptionEN = "Choose guidance in the terminal. Six advanced circuit batches meet the demand. Dock progress is kept.",
+						Requirements = [{Kind = "Bay", Bay = 1, Item = "Circuit", Label = "%", Amount = 100}],
+						Rewards = [], Requires = ["FirstSteel", "FirstProcessor"], Column = 0, Row = 2,
+					},
+					{
+						Id = "AutoDelivery", Title = "Подача со склада", TitleEN = "Supply line",
+						Description = "Поставь склад под терминалом. Направь руку или ленту вверх. Для ленты выбери товар на выходе склада. Входы принимают только нужные детали.",
+						DescriptionEN = "Place a warehouse south of the terminal. Point an arm or belt north. Filter the warehouse exit for a belt. Only required parts are accepted.",
+						Requirements = [{Kind = "AutoDelivery", Item = "Warehouse", Label = "Поставка", LabelEN = "Delivered", Amount = 12}],
+						Rewards = [], Requires = ["FirstSteel", "FirstProcessor"], Optional = true, Column = 0, Row = 1,
+					},
+					{
+						Id = "FirstFlight", Title = "Первый рейс", TitleEN = "First flight",
+						Description = "Выбери «Орбита». Отправь четыре платы, четыре схемы и два золотых слитка. Станция вернёт восемь процессоров через 24 секунды. Выгружай их рукой для новых рейсов.",
+						DescriptionEN = "Select Orbit. Send four boards, four circuits and two gold ingots. The station returns eight processors in 24 seconds. Unload with an arm to repeat.",
+						Requirements = [{Kind = "Flights", Item = "Processor", Label = "Рейсы", LabelEN = "Trips"}],
+						Rewards = [], Requires = ["Dock", "Guidance"], Column = 1, Row = 1,
+					},
+					{
+						Id = "AutoFlights", Title = "Регулярные рейсы", TitleEN = "Scheduled flights",
+						Description = "Подведи к терминалу платы, схемы и золото. Выведи процессоры рукой на склад или ленту. Пусть линия сама загрузит и разгрузит два рейса подряд. Ручная передача в терминале прерывает серию.",
+						DescriptionEN = "Feed boards, circuits and gold to the terminal. Route processors out with an arm. Automate loading and unloading for two trips in a row. A manual transfer at the terminal breaks the streak.",
+						Requirements = [{Kind = "AutoFlights", Item = "Processor", Label = "Лучшая серия", LabelEN = "Best streak", Amount = 2}],
+						Rewards = [], Requires = ["FirstFlight"], Key = true, Column = 2, Row = 1,
+					},
+				],
 			},
 		],
 	},
 ]
+
+static func translated(entry: Dictionary, key: String, fallback := "") -> String:
+	var original := String(entry.get(key, fallback))
+	return GameManager.settings.menu_text(original, entry.get(key + "EN", original))
 
 # Первая глава книги — с неё открывается квестбук
 static func first_chapter() -> Dictionary:

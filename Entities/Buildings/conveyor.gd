@@ -50,6 +50,9 @@ static var step_claims: Dictionary = {}
 var direction: Vector2i = Vector2i.RIGHT
 # Предмет на ленте — не больше одного
 var items: Array[Dictionary] = []
+# В старых сохранениях на одной клетке могли оказаться несколько грузов.
+# Они выходят по одному, прежде чем лента примет новый предмет.
+var _legacy_items: Array[String] = []
 # Поворот: 0 — лента прямая, -1 — заходит слева от направления движения, 1 — справа
 var bend: int = 0
 # Направление, для которого найдена форма ленты
@@ -102,13 +105,19 @@ static func get_step_phase() -> float:
 static func _resolve_step(step: int) -> void:
 	resolved_step = step
 	var belts: Array[Conveyor] = []
-	for building in GameManager.buildings.buildings.values():
-		var belt: Conveyor = building as Conveyor
-		if belt and not belt.items.is_empty():
-			belt.items[0]["From"] = Vector2.ZERO
-			belts.append(belt)
-	step_moves.clear()
+	var warehouses: Array[Warehouse] = []
+	var grid: Dictionary = GameManager.buildings.buildings
 	step_targets.clear()
+	for tile: Vector2i in grid:
+		var building: Building = grid[tile]
+		if building is Warehouse and building.cell == tile:
+			warehouses.append(building)
+		if building is UndergroundBelt and building.cell == tile:
+			for segment in building.segments:
+				_schedule_belt(segment, belts)
+		elif building is Conveyor:
+			_schedule_belt(building, belts)
+	step_moves.clear()
 	step_stack.clear()
 	step_claims.clear()
 	# Откат решений может стереть уже разобранные предметы — их разбирают заново
@@ -124,10 +133,24 @@ static func _resolve_step(step: int) -> void:
 	for belt in belts:
 		var entry: Dictionary = belt.items[0]
 		if step_moves[entry["Id"]]:
-			moving.append([belt, entry, step_targets[entry["Id"]]])
-			belt.items.clear()
+			moving.append([belt, belt._take_item(), step_targets[entry["Id"]]])
 	for move in moving:
 		move[0]._apply_move(move[1], move[2])
+	for warehouse in warehouses:
+		warehouse.dispatch()
+
+static func _schedule_belt(belt: Conveyor, belts: Array[Conveyor]) -> void:
+	if belt.items.is_empty():
+		return
+	belt.items[0]["From"] = Vector2.ZERO
+	var next := belt._get_next_belt()
+	if next:
+		step_targets[belt.items[0]["Id"]] = next
+		belts.append(belt)
+	else:
+		# Сначала реально отдаём груз. Каждый вход видит остаток места
+		# после предыдущих, а очередь поедет только на свободную клетку.
+		belt._hand_over()
 
 static func _can_move(belt: Conveyor) -> bool:
 	var entry: Dictionary = belt.items[0]
@@ -140,11 +163,8 @@ static func _can_move(belt: Conveyor) -> bool:
 		step_stack[id] = STACK_RELIED
 		return true
 	var result: bool = false
-	var next: Conveyor = belt._get_next_belt()
-	step_targets[id] = next
-	if next == null:
-		result = belt._can_hand_over(entry["Item"])
-	else:
+	var next: Conveyor = step_targets.get(id)
+	if next != null:
 		var moves_before: int = step_moves.size()
 		var claims_before: int = step_claims.size()
 		step_stack[id] = STACK_MOVING
@@ -157,10 +177,12 @@ static func _can_move(belt: Conveyor) -> bool:
 	return result
 
 static func _can_take(belt: Conveyor, next: Conveyor, id: int) -> bool:
+	if not next._legacy_items.is_empty():
+		return false
 	# Сбоку въезжают, только если предмет с входа ленты не может уехать, пока этот стоит. Если же
 	# его путь идёт по кругу через этот боковой, первым едет боковой
 	if next.get_entry_cell() != belt.cell:
-		var main: Conveyor = GameManager.buildings.get_building(next.get_entry_cell()) as Conveyor
+		var main: Conveyor = _surface_belt(next.get_entry_cell())
 		if main and not main.items.is_empty() and main._get_next_belt() == next:
 			var moves_before: int = step_moves.size()
 			var claims_before: int = step_claims.size()
@@ -186,23 +208,34 @@ static func _roll_back(moves_before: int, claims_before: int) -> void:
 	for index in range(claims_before, slots.size()):
 		step_claims.erase(slots[index])
 
+static func _surface_belt(tile: Vector2i) -> Conveyor:
+	var building: Building = GameManager.buildings.get_building(tile)
+	if building is UndergroundBelt:
+		return building.segments.front() if tile == building.cell else building.segments.back()
+	return building as Conveyor
+
 # Лента впереди, которая берёт с этой стороны (прямо, на поворот или сбоку), или null
 func _get_next_belt() -> Conveyor:
-	var next: Conveyor = GameManager.buildings.get_building(cell + direction) as Conveyor
-	return next if next and next.direction != -direction else null
+	var next: Conveyor = _surface_belt(cell + direction)
+	return next if next and next.accepts_items_from(-direction) else null
 
-func _can_hand_over(item: String) -> bool:
+func _hand_over() -> void:
 	var target: Building = GameManager.buildings.get_building(cell + direction)
-	return target != null and not target is Conveyor and target.accepts_items_from(-direction) and target.takes_from_belts() and target.get_insert_space(item) > 0
+	if target == null or target is Conveyor or not target.accepts_items_from(-direction) or not target.takes_from_belts():
+		return
+	if target.insert_item(items[0]["Item"], 1) != 1:
+		return
+	var entry: Dictionary = _take_item()
+	if target is Storage and entry.get("FromDrill", false):
+		EventBus.drill_delivery.emit()
+
+func _take_item() -> Dictionary:
+	var entry: Dictionary = items.pop_front()
+	if not _legacy_items.is_empty():
+		items.append(_new_item(_legacy_items.pop_front(), Vector2.ZERO))
+	return entry
 
 func _apply_move(entry: Dictionary, next: Conveyor) -> void:
-	if next == null:
-		var building: Building = GameManager.buildings.get_building(cell + direction)
-		if building.insert_item(entry["Item"], 1) != 1:
-			items.append(entry)
-		elif building is Storage and entry.get("FromDrill", false):
-			EventBus.drill_delivery.emit()
-		return
 	entry["From"] = Vector2(cell - next.cell) * TILE
 	next.items.append(entry)
 
@@ -248,7 +281,7 @@ func get_takeable_items() -> Array[String]:
 func extract_item(item: String, amount: int) -> int:
 	if amount <= 0 or items.is_empty() or items[0]["Item"] != item or not _is_under_hand(items[0]):
 		return 0
-	items.clear()
+	_take_item()
 	return 1
 
 func _is_under_hand(entry: Dictionary) -> bool:
@@ -277,10 +310,14 @@ func _find_bend() -> int:
 
 func _is_fed_from(from: Vector2i, with_machines: bool) -> bool:
 	var neighbor: Building = GameManager.buildings.get_building(from)
+	if neighbor is UndergroundBelt:
+		return neighbor.outlet == from and from + neighbor.direction == cell
 	if neighbor is Conveyor:
 		return from + (neighbor as Conveyor).direction == cell
 	# Постройка кормит ленту, которая стоит у её выхода (бур — под жёлобом) и уходит от неё
 	if with_machines and neighbor != null:
+		if neighbor is Warehouse:
+			return from == cell - direction and neighbor.filters.has(cell - neighbor.cell)
 		return from == cell - direction and neighbor.get_output_belt() == self
 	return false
 
@@ -290,8 +327,7 @@ func get_entry_cell() -> Vector2i:
 
 func _get_texture_key() -> Vector4i:
 	var caps: int = 0
-	var back: Conveyor = GameManager.buildings.get_building(cell - direction) as Conveyor
-	if back == null or back.cell + back.direction != cell:
+	if not _is_fed_from(cell - direction, false):
 		caps |= CAP_START
 	# Лента, которая смотрит в бок другой ленты, кончается без торца: упирается в её борт
 	if _get_next_belt() == null:
@@ -404,6 +440,8 @@ func get_contents() -> Dictionary:
 	var contents: Dictionary = {}
 	for entry in items:
 		contents[entry["Item"]] = contents.get(entry["Item"], 0) + 1
+	for item in _legacy_items:
+		contents[item] = contents.get(item, 0) + 1
 	return contents
 
 func get_info() -> String:
@@ -412,8 +450,9 @@ func get_info() -> String:
 	return item_name + "\nCarrying: " + items[0]["Item"]
 
 func get_save_data() -> Dictionary:
-	# На ленте одно место. Сохраняем источник груза вместе с ним, старые записи читаются как раньше.
-	return {Direction = direction, Items = items.map(func(entry: Dictionary) -> String: return entry["Item"]),
+	var cargo: Array = items.map(func(entry: Dictionary) -> String: return entry["Item"])
+	cargo.append_array(_legacy_items)
+	return {Direction = direction, Items = cargo,
 		FromDrill = not items.is_empty() and items[0].get("FromDrill", false), Bend = bend}
 
 func load_save_data(data: Dictionary) -> void:
@@ -421,8 +460,14 @@ func load_save_data(data: Dictionary) -> void:
 	if data.has("Bend"):
 		bend = data["Bend"]
 		shape_direction = direction
+	items.clear()
+	_legacy_items.clear()
 	for item in data.get("Items", []):
-		if items.is_empty() and Database.items.has(item):
+		if not Database.items.has(item):
+			continue
+		if items.is_empty():
 			items.append(_new_item(item, Vector2.ZERO))
 			if data.get("FromDrill", false):
 				items[0]["FromDrill"] = true
+		else:
+			_legacy_items.append(item)

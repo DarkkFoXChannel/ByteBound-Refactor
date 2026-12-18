@@ -1,10 +1,13 @@
 extends Control
 
-# Панель принтера и сканера сети (F): справа, как панель машины. Выбрать предмет — любой, чтобы участок
-# завода можно было собрать заранее, до сети: принтер печатает его со склада, сканер принимает только его
-# (у сканера первая плитка — Any, любой предмет). Поиск по названию, на плитке — сколько этого в сети.
-# Внизу — лоток принтера или очередь сканера и Take. Почему стоит — в шапке (get_problem)
-
+# Принтер и сканер допускают настройку и без подключённой сети.
+const Frame = preload("res://UI/Theme/building_window.gd")
+const PowerMeter = preload("res://UI/StationWindow/power_meter.gd")
+const STATUS_RU := {
+	"Network offline": "Сеть отключена", "No power": "Нет питания", "Tray full": "Лоток заполнен",
+	"Network storage full": "Хранилище заполнено", "No free process": "Все процессы заняты",
+	"Pick an item": "Выберите предмет", "Printing": "Печать", "Scanning": "Сканирование", "Ready": "Готов",
+}
 const WIDTH: float = 296.0
 const PAD: float = 14.0
 const TILE: float = 40.0
@@ -12,7 +15,6 @@ const TILE_GAP: float = 4.0
 const GRID_COLUMNS: int = 6
 const GRID_ROWS: int = 4
 const REFRESH_TIME: float = 0.25
-const ACCENT: Color = Color("b8642a")
 const OTHER_PANELS: Array[String] = ["station_window", "storage_panel", "beacon_panel", "network_panel", "robot_arm_panel", "disk_workbench_panel"]
 
 var building: Machine = null
@@ -22,12 +24,13 @@ var refresh_timer: float = 0.0
 var shown_state: Array = []
 var window: Panel = null
 var search_field: LineEdit = null
-var led: ColorRect = null
+var meter: PowerMeter
 var animate_open: bool = false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group("ui_windows")
 	GameManager.network_io_panel = self
 	EventBus.network_io_opened.connect(open)
 
@@ -56,11 +59,11 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(building) or building.is_queued_for_deletion() or not GameManager.is_in_reach(building.global_position) or _is_other_panel_open():
 		close()
 		return
-	if led:
-		led.color = building.get_led_color()
+	meter.update_tip()
 	refresh_timer += delta
 	if refresh_timer >= REFRESH_TIME:
 		refresh_timer = 0.0
+		meter.refresh(building)
 		if get_shown_state() != shown_state:
 			_rebuild()
 
@@ -107,7 +110,7 @@ func get_items() -> Array[String]:
 	if not is_printer() and query == "":
 		result.append("")
 	for item in Database.items:
-		if query == "" or item.to_lower().contains(query):
+		if query == "" or item.to_lower().contains(query) or Frame.item_title(item).to_lower().contains(query):
 			result.append(item)
 	return result
 
@@ -116,7 +119,7 @@ func get_network_amount(item: String) -> int:
 	return network.get_amount(item) if network and item != "" else 0
 
 func get_shown_state() -> Array:
-	var state: Array = [get_problem(), get_choice(), search, grid_scroll, building.output.duplicate(), building.input.duplicate(), building.get_signal_network() != null]
+	var state: Array = [GameManager.settings.menu_language, get_problem(), get_choice(), search, grid_scroll, building.output.duplicate(), building.input.duplicate(), building.get_signal_network() != null]
 	for item in get_items().slice(grid_scroll * GRID_COLUMNS, (grid_scroll + GRID_ROWS) * GRID_COLUMNS):
 		state.append(get_network_amount(item))
 	return state
@@ -125,20 +128,21 @@ func get_shown_state() -> Array:
 
 func _rebuild() -> void:
 	var had_focus: bool = search_field != null and search_field.has_focus()
+	var caret := search_field.caret_column if had_focus else 0
 	if window:
+		window.hide()
 		window.queue_free()
 		window = null
 	search_field = null
-	led = null
+	meter = null
 	shown_state = []
 	if building == null:
 		return
 	shown_state = get_shown_state()
 	window = Panel.new()
-	window.add_theme_stylebox_override("panel", UiStyle.floating_style())
+	window.add_theme_stylebox_override("panel", UiStyle.window_style(Frame.FACE))
 	add_child(window)
 	var y: float = _build_header()
-	y = _build_choice(y)
 	y = _build_grid(y)
 	y = _build_tray(y)
 	var height: float = y + 6.0
@@ -147,59 +151,68 @@ func _rebuild() -> void:
 	animate_open = false
 	if had_focus:
 		search_field.grab_focus()
-		search_field.caret_column = search.length()
+		search_field.caret_column = caret
+
+func _t(ru: String, en: String) -> String:
+	return GameManager.settings.menu_text(ru, en)
 
 func _build_header() -> float:
-	UiStyle.make_icon(window, building.item_name, Rect2(PAD - 4, 8, 28, 28))
-	UiStyle.make_label(window, building.item_name, Vector2(PAD + 30, 3), UiStyle.WHITE, true)
-	var problem: String = get_problem()
-	var state: String = problem if problem != "" else ("Printing" if is_printer() else ("Scanning" if not building.input.is_empty() else "Ready"))
-	led = _fill(window, Rect2(PAD + 31, 30, 5, 5), building.get_led_color())
-	var state_label: Label = UiStyle.make_label(window, state, Vector2(PAD + 41, 24), UiStyle.ORANGE if problem != "" else UiStyle.GREEN)
-	state_label.size = Vector2(WIDTH - PAD * 2.0 - 45.0, 16)
-	state_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var esc: Label = UiStyle.make_label(window, "Esc", Vector2(WIDTH - PAD - 30, 6), UiStyle.STEEL)
-	esc.size = Vector2(30, 16)
-	esc.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UiStyle.make_divider(window, Rect2(1, 44, WIDTH - 2, 1))
-	return 52.0
-
-# Что выбрано: ячейка, название и сколько этого в сети
-func _build_choice(y: float) -> float:
-	var choice: String = get_choice()
-	var slot: Panel = UiStyle.make_slot(window, Rect2(PAD, y, 34, 34))
+	var header := Frame.header(window, building.item_name, close)
+	header.position = Vector2(PAD, 9)
+	header.size = Vector2(WIDTH - PAD * 2, 24)
+	var panel := Panel.new()
+	panel.position = Vector2(PAD, 41)
+	panel.size = Vector2(WIDTH - PAD * 2, 50)
+	panel.add_theme_stylebox_override("panel", UiStyle.soft_style(Frame.SECTION, 2))
+	window.add_child(panel)
+	meter = PowerMeter.new()
+	panel.add_child(meter)
+	meter.position = Vector2(6, 6)
+	meter.refresh(building)
+	var choice := get_choice()
+	var slot := UiStyle.make_slot(panel, Rect2(64, 6, 38, 38))
+	var title := Frame.item_title(choice) if choice != "" else _t("Не выбрано", "No selection") if is_printer() else _t("Любой предмет", "Any item")
 	if choice != "":
-		UiStyle.make_icon(slot, choice, Rect2(5, 5, 24, 24))
+		UiStyle.make_icon(slot, choice, Rect2(5, 5, 28, 28))
+		if building.get_signal_network():
+			var count := UiStyle.make_label(slot, UiStyle.format_count(get_network_amount(choice)), Vector2(0, 21))
+			count.size.x = 35
+			count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	elif not is_printer():
+		_any_mark(slot, slot.size)
+	var problem := get_problem()
+	var state := problem if problem != "" else "Printing" if is_printer() else "Scanning" if not building.input.is_empty() else "Ready"
+	if problem.begins_with("No ") and problem.ends_with(" in network"):
+		state = _t("Нет в сети", "Out of stock")
 	else:
-		_any_mark(slot, Vector2(34, 34))
-	var title: String = choice if choice != "" else ("Pick an item to print" if is_printer() else "Any item")
-	var name_label: Label = UiStyle.make_label(window, title, Vector2(PAD + 42, y), UiStyle.WHITE if choice != "" else UiStyle.LIGHT)
-	name_label.size = Vector2(WIDTH - PAD * 2.0 - 42.0, 16)
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var note: String = "Prints from network storage" if is_printer() else "Takes from arms into the network"
-	if building.get_signal_network() == null:
-		note = "No network signal yet"
-	elif choice != "":
-		note = "In network: %d" % get_network_amount(choice)
-	UiStyle.make_label(window, note, Vector2(PAD + 42, y + 17), UiStyle.STEEL)
-	return y + 44.0
+		state = _t(STATUS_RU.get(state, state), state)
+	_summary_label(panel, title, 7, UiStyle.WHITE)
+	_summary_label(panel, state, 26, UiStyle.ORANGE if problem != "" else UiStyle.GREEN)
+	return 99.0
+
+func _summary_label(panel: Panel, text: String, y: int, color: Color) -> void:
+	var label := UiStyle.make_label(panel, text, Vector2(110, y), color)
+	label.size = Vector2(panel.size.x - 114, 18)
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.mouse_filter = MOUSE_FILTER_STOP
+	label.tooltip_text = text
 
 # Поиск и сетка предметов; больше GRID_ROWS рядов — колесо
 func _build_grid(y: float) -> float:
 	UiStyle.make_magnifier(window, Vector2(PAD, y + 4), UiStyle.LIGHT)
-	search_field = UiStyle.make_search_field(window, Rect2(PAD + 24, y, WIDTH - PAD * 2.0 - 24.0, 26), "Search")
+	search_field = UiStyle.make_search_field(window, Rect2(PAD + 24, y, WIDTH - PAD * 2.0 - 24.0, 26), _t("Поиск", "Search"))
 	search_field.text = search
 	search_field.text_changed.connect(_on_search_changed)
 	y += 34.0
 	var items: Array[String] = get_items()
 	var rows: int = maxi(ceili(items.size() / float(GRID_COLUMNS)), 1)
-	var shown_rows: int = mini(rows, GRID_ROWS)
-	grid_scroll = clampi(grid_scroll, 0, rows - shown_rows)
+	var shown_rows: int = GRID_ROWS
+	grid_scroll = clampi(grid_scroll, 0, maxi(0, rows - shown_rows))
 	var grid: Control = Control.new()
 	grid.position = Vector2(PAD, y)
 	grid.size = Vector2(GRID_COLUMNS * (TILE + TILE_GAP) - TILE_GAP, shown_rows * (TILE + TILE_GAP) - TILE_GAP)
 	window.add_child(grid)
-	grid.gui_input.connect(_on_grid_wheel.bind(rows - shown_rows))
+	grid.gui_input.connect(_on_grid_wheel.bind(maxi(0, rows - shown_rows)))
 	var is_online: bool = building.get_signal_network() != null
 	for index in items.size():
 		var row: int = floori(index / float(GRID_COLUMNS)) - grid_scroll
@@ -209,6 +222,7 @@ func _build_grid(y: float) -> float:
 		var at: Vector2 = Vector2((index % GRID_COLUMNS) * (TILE + TILE_GAP), row * (TILE + TILE_GAP))
 		var tile: Panel = UiStyle.make_slot(grid, Rect2(at, Vector2(TILE, TILE)))
 		tile.mouse_filter = Control.MOUSE_FILTER_PASS
+		tile.tooltip_text = Frame.item_title(item) if item != "" else _t("Любой предмет", "Any item")
 		if item == "":
 			_any_mark(tile, Vector2(TILE, TILE))
 		else:
@@ -227,8 +241,7 @@ func _build_grid(y: float) -> float:
 		tile.mouse_exited.connect(func() -> void: hover.visible = false)
 		UiJuice.attach(tile)
 	if items.is_empty():
-		UiStyle.make_label(window, "Nothing found", Vector2(PAD, y + 4), UiStyle.STEEL)
-		return y + 28.0
+		UiStyle.make_label(window, _t("Ничего не найдено", "Nothing found"), Vector2(PAD, y + 4), UiStyle.STEEL)
 	if rows > shown_rows:
 		var track: float = grid.size.y
 		_fill(window, Rect2(WIDTH - PAD + 5, y, 2, track), UiStyle.NAVY_0)
@@ -244,19 +257,25 @@ func _build_tray(y: float) -> float:
 	for item in items.keys().slice(0, 4):
 		var slot: Panel = UiStyle.make_slot(window, Rect2(x, y, 34, 34))
 		UiStyle.make_icon(slot, item, Rect2(5, 3, 24, 24))
+		slot.mouse_filter = MOUSE_FILTER_STOP
+		slot.tooltip_text = Frame.item_title(item)
 		var count: Label = UiStyle.make_label(slot, UiStyle.format_count(items[item]), Vector2(1, 18))
 		count.size = Vector2(31, 16)
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		x += 38.0
 	if items.is_empty():
 		UiStyle.make_slot(window, Rect2(PAD, y, 34, 34))
-		UiStyle.make_label(window, "Tray empty" if is_printer() else "Nothing to scan", Vector2(PAD + 42, y + 9), UiStyle.STEEL)
-	_button(window, Rect2(WIDTH - PAD - 80, y + 4, 80, 26), "Take", not items.is_empty(), _take)
+		UiStyle.make_label(window, _t("Лоток пуст", "Tray empty") if is_printer() else _t("Очередь пуста", "Queue empty"), Vector2(PAD + 42, y + 9), UiStyle.STEEL)
+	var take := Frame.button(window, Vector2(80, 28), _on_take)
+	take.position = Vector2(WIDTH - PAD - 80, y + 3)
+	take.disabled = items.is_empty()
+	var caption := Frame.caption(take, _t("Забрать", "Take"))
+	caption.label_settings.font_color = UiStyle.STEEL if take.disabled else UiStyle.WHITE
 	return y + 44.0
 
 # Плитка «любой предмет»: звёздочка
 func _any_mark(parent: Control, cell: Vector2) -> void:
-	var mark: Label = UiStyle.make_label(parent, "Any", Vector2(0, roundf(cell.y / 2.0) - 9.0), UiStyle.LIGHT)
+	var mark: Label = UiStyle.make_label(parent, "✱", Vector2(0, roundf(cell.y / 2.0) - 9.0), UiStyle.LIGHT)
 	mark.size = Vector2(cell.x, 16)
 	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -268,26 +287,6 @@ func _fill(parent: Control, rect: Rect2, color: Color) -> ColorRect:
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(fill)
 	return fill
-
-func _button(parent: Control, rect: Rect2, text: String, enabled: bool, action: Callable) -> Panel:
-	var style: StyleBoxFlat = UiStyle.panel_style(ACCENT, ACCENT.darkened(0.55))
-	style.set_corner_radius_all(3)
-	var button: Panel = Panel.new()
-	button.position = rect.position
-	button.size = rect.size
-	button.add_theme_stylebox_override("panel", style)
-	parent.add_child(button)
-	var label: Label = UiStyle.make_label(button, text, Vector2(0, roundf((rect.size.y - 16.0) / 2.0) - 1.0), UiStyle.WHITE)
-	label.size = Vector2(rect.size.x, 16)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if enabled:
-		button.gui_input.connect(_on_click.bind(action))
-		button.mouse_entered.connect(func() -> void: style.bg_color = ACCENT.lightened(0.18))
-		button.mouse_exited.connect(func() -> void: style.bg_color = ACCENT)
-		UiJuice.attach(button)
-	else:
-		button.modulate = Color(1, 1, 1, 0.4)
-	return button
 
 func _on_click(event: InputEvent, action: Callable) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -320,8 +319,9 @@ func _pick(item: String) -> void:
 	else:
 		(building as Scanner).set_filter_item(item)
 
-func _take() -> void:
+func _on_take() -> void:
 	building.collect_output()
+	_rebuild()
 
 func get_problem() -> String:
 	return (building as Printer).get_problem() if is_printer() else (building as Scanner).get_problem()

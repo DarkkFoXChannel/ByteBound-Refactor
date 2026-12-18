@@ -79,6 +79,8 @@ func _start_game() -> void:
 		else:
 			_convert_old_objects(true)
 		object_limit = gather_layer.get_used_cells().size()
+	if use_generated_map:
+		_place_terminal()
 	_setup_water()
 	# Остров — клетки с землёй, море вокруг в карту не входит
 	var used_rect: Rect2i = terrain.get_used_rect()
@@ -88,6 +90,33 @@ func _start_game() -> void:
 	is_started = true
 	if requested_seed >= 0 and not GameManager.save_manager.save_game(false):
 		GameManager.show_text(GameManager.settings.menu_text("Мир не сохранён", "Save failed"), GameManager.player.global_position, GameManager.TEXT_BAD)
+
+func _place_terminal() -> void:
+	for building in buildings.get_placed_buildings():
+		if building.item_name == "Planetary Terminal":
+			return
+	# Старые острова могут быть застроены. Оставляем свободный периметр.
+	var origin := MapGenerator.new().center + Vector2i(2, -5)
+	for radius in range(MapGenerator.WIDTH):
+		for x in range(-radius, radius + 1):
+			for y in range(-radius, radius + 1):
+				if maxi(absi(x), absi(y)) != radius:
+					continue
+				var site := origin + Vector2i(x, y)
+				if _terminal_fits(site):
+					buildings._add_building(buildings.create_building("Planetary Terminal", site))
+					return
+
+func _terminal_fits(site: Vector2i) -> bool:
+	var player_cell := terrain.local_to_map(GameManager.player.global_position)
+	for x in range(-1, 5):
+		for y in range(-1, 4):
+			var at := site + Vector2i(x, y)
+			if at == player_cell or not is_land(at) or buildings.get_building(at) or buildings.pipes.has(at):
+				return false
+			if get_object_at(at) != "" or deposits.get_deposit(at) != "":
+				return false
+	return true
 
 func get_layers() -> Dictionary:
 	return {Ground = terrain, Grass = grass_layer, Decor = decor_layer, Water = water_layer, Objects = gather_layer}

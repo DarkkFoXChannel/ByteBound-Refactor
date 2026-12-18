@@ -1,9 +1,14 @@
 extends MarginContainer
 
-# Подсказка у курсора: предмет в инвентаре, постройка или объект в мире.
-# Части: картинка и название (у машин на картинке огонёк состояния, как на спрайте), состояние,
-# блок сетей (имя сети — на разделительной черте) и клавиши значками.
-# Часть слов в тексте заменяется иконками: энергия, склад, сеть, вода, пар, батареи
+# Предметы используют окно у курсора, объекты мира — общую пиксельную табличку.
+const RESOURCE_NAMES := {
+	"Tree": "Дерево", "Rock": "Камень", "Coal Ore": "Уголь",
+	"Iron Ore": "Железная руда", "Copper Ore": "Медная руда",
+	"Tin Ore": "Оловянная руда", "Gold Ore": "Золотая руда",
+	"Stone Deposit": "Залежь камня", "Coal Deposit": "Залежь угля",
+	"Iron Deposit": "Железная жила", "Copper Deposit": "Медная жила",
+	"Tin Deposit": "Оловянная жила", "Gold Deposit": "Золотая жила",
+}
 
 # Шрифт и размеры — общие стили UI/Theme
 const TEXT_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
@@ -19,7 +24,6 @@ const MAIN_LINE_COLORS: Array[Color] = [VALUE_COLOR, VALUE_COLOR, LABEL_COLOR]
 const NETWORK_COLORS: Array[Color] = [Color("9a9ab4"), Color("d0d0e0"), Color("7c7c98")]
 # Проблемы: строка с «No » / «Not » в начале — красная, со словами отсюда — жёлтая
 const WARN_WORDS: Array[String] = ["offline", "nowhere", "(no network", "Storage full", "full of water", "Waiting"]
-const TRANSFER_KEYS: Array = [["LMB", "all"], ["RMB", "half"], ["Ctrl", "one"], ["Wheel", "one"]]
 # Иконки 7x7 вдвое крупнее: пиксель иконки — как пиксель буквы заголовка (18 / 9 пикселей в em)
 const ICON_TAG: String = "[img=14x14]res://UI/Tooltip/Icons/%s.png[/img]"
 # Подпись «Energy:» целиком становится иконкой, а слово «Water» и т.п. — только перед числом
@@ -28,7 +32,6 @@ const WORD_ICONS: Dictionary = {"Water": "water", "Steam": "steam", "Batteries":
 
 @onready var icon_rect: TextureRect = get_node("%Icon")
 @onready var led_badge: ColorRect = get_node("%LedOutline")
-@onready var led: ColorRect = get_node("%Led")
 @onready var title_label: Label = get_node("%Title")
 @onready var body_label: RichTextLabel = get_node("%Body")
 @onready var network_header: HBoxContainer = get_node("%NetworkHeader")
@@ -50,6 +53,8 @@ func _ready() -> void:
 	visible = false
 	resource_tag.hide()
 	add_child(resource_tag)
+	led_badge.hide()
+	resized.connect(_fit_screen)
 	key_style.bg_color = Color("2a2a3c")
 	key_style.set_border_width_all(2)
 	key_style.border_color = LABEL_COLOR
@@ -86,33 +91,44 @@ func _process(delta: float) -> void:
 	if not visible:
 		text = ""
 		return
-	var is_resource: bool = content.has("Health")
-	if resource_tag.visible != is_resource:
-		resource_tag.visible = is_resource
-		$Background.visible = not is_resource
-		$MarginContainer.visible = not is_resource
+	var in_world := world_hover_key != ""
+	if resource_tag.visible != in_world:
+		resource_tag.visible = in_world
+		$Background.visible = not in_world
+		$MarginContainer.visible = not in_world
 		text = ""
-	if is_resource:
+	if in_world:
 		resource_tag.update_tag(world_hover_key, content)
-		text = content.Title
+		text = _get_plain_text(content)
 	else:
-		# Огонёк мигает вместе с машиной, поэтому его цвет обновляется каждый кадр
-		led_badge.visible = content.has("Led")
-		if led_badge.visible:
-			led.color = content["Led"]
 		var new_text: String = _get_plain_text(content)
-		if new_text != text:
+		if new_text != text or icon_rect.visible != content.has("Icon"):
 			text = new_text
 			_show(content)
 	reset_size()
 	var screen_size: Vector2 = get_viewport_rect().size
 	var tooltip_pos: Vector2 = get_viewport().get_mouse_position() + Vector2(18.0, 18.0)
-	if world_hover_key != "":
+	if content.has("SlotCenter"):
+		# Не перекрываем ни верхнее окно, ни возможную цель переноса.
+		var pocket: Rect2 = GameManager.player_inventory_ui.get_drop_rect()
+		if GameManager.station_window and GameManager.station_window.is_open():
+			pocket = GameManager.player_inventory_ui.panel.get_global_rect()
+		var left := pocket.position.x - size.x - 8
+		var right := pocket.end.x + 8
+		var prefer_right: bool = content.SlotCenter >= pocket.get_center().x
+		tooltip_pos.x = right if left < 4 or (prefer_right and right + size.x <= screen_size.x - 4) else left
+		tooltip_pos.y -= size.y * 0.5 + 18
+	elif world_hover_key != "":
 		tooltip_pos = world_anchor - Vector2(size.x / 2.0, size.y + 8.0)
-	tooltip_pos = tooltip_pos.clamp(Vector2(4, 4), screen_size - size - Vector2(4, 4))
 	position = tooltip_pos.round()
+	_fit_screen()
 
-# Содержимое: Title, Icon, Body (строки состояния), Network, Keys (ряды пар [клавиша, действие]), Led
+# Контейнер может уточнить размер после раскладки дочерних подписей.
+func _fit_screen() -> void:
+	var edge := Vector2(4, 4)
+	position = position.clamp(edge, (get_viewport_rect().size - size - edge).max(edge))
+
+# Содержимое: Title, Icon, Body (строки состояния), Keys (ряды пар [клавиша, действие])
 func _get_hover_content() -> Dictionary:
 	# Курсор за окном: его последняя позиция ничего не значит
 	if not GameManager.is_mouse_in_window:
@@ -125,39 +141,37 @@ func _get_hover_content() -> Dictionary:
 		return {}
 	var slot: InventorySlot = GameManager.player_inventory_ui.get_hovered_inv_slot()
 	if slot and slot.get_item_name() != "":
-		var item: String = slot.get_item_name()
-		var drop_key: String = _key("drop_item")
-		if GameManager.storage_panel.is_open() or GameManager.disk_workbench_panel.has_disk():
-			return _get_item_content(item, [TRANSFER_KEYS, [["Drag", "move / throw"], [drop_key, "drop"], ["Ctrl+" + drop_key, "stack"]]])
-		var keys: Array = [[["Drag", "throw"], [drop_key, "drop"], ["Ctrl+" + drop_key, "drop stack"]]]
-		if Database.items[item]["Type"] == "Building":
-			keys.push_front([["LMB", "build"]])
-		return _get_item_content(item, keys)
+		var center := slot.get_global_rect().get_center().x
+		var station: Control = GameManager.station_window
+		if station and station.is_open():
+			return {Title = UiStyle.item_title(slot.item_name), SlotCenter = center}
+		var pocket_item := _get_item_content(slot.get_item_name(), _slot_keys(slot))
+		if not GameManager.player_inventory_ui.exchange:
+			var total: int = GameManager.player.inventory.get_amount(slot.item_name)
+			if total > slot.amount:
+				pocket_item.Body = GameManager.settings.menu_text("Всего при себе ", "Carrying ") + str(total)
+		pocket_item.SlotCenter = center
+		return pocket_item
 	var stored_item: String = GameManager.storage_panel.get_hovered_item()
 	if stored_item == "":
 		stored_item = GameManager.disk_workbench_panel.get_hovered_item()
 	if stored_item != "":
-		return _get_item_content(stored_item, [TRANSFER_KEYS, [["Drag", "move / throw"], [_key("drop_item"), "drop"]]])
+		return _get_item_content(stored_item, [_transfer_keys()])
 	var bench: Dictionary = GameManager.disk_workbench_panel.get_hovered()
 	if bench.has("Hint"):
 		return {Title = bench["Title"], Body = bench["Hint"]}
 	if not bench.is_empty():
-		return _get_item_content(bench["Item"], [[["LMB", bench["Action"]]]])
+		return _get_item_content(bench["Item"], [[[GameManager.settings.menu_text("ЛКМ", "LMB"), bench["Action"]]]])
 
 	var buildings: Node2D = GameManager.buildings
-	if GameManager.is_mouse_over_ui() or buildings.build_item != "" or GameManager.camera.is_map_view:
+	if get_viewport().gui_get_hovered_control() != null or buildings.build_item != "" or GameManager.camera.is_map_view:
 		return {}
 	var cell: Vector2i = buildings.get_mouse_cell()
-	# Свои постройки видно издалека, а ресурсы — только в пределах дотягивания,
-	# чтобы подсказка не работала как радар
+	# Сохраняем ограничение дальности для объектов мира.
 	var is_near: bool = GameManager.is_in_reach(buildings.terrain.map_to_local(cell))
 	var building: Building = buildings.get_building(cell)
 	if building and is_near:
-		var status: String = (building as Machine).get_status_text().get_slice("\n", 0) if building is Machine else ""
-		var content: Dictionary = {Title = building.item_name, Icon = Database.get_item_icon(building.item_name), Body = status}
-		if building is Machine:
-			content["Led"] = (building as Machine).get_led_color()
-		content["Keys"] = [[[_key("interact"), "use"], [_key("dismantle"), "dismantle"]]] if building.can_interact() else [[[_key("dismantle"), "dismantle"]]]
+		var content := _building_content(building)
 		var anchor: Vector2 = building.global_position - Vector2(0, building.size.y * 8.0 + 18.0)
 		return _with_world_anchor(content, "building:%s:%s" % [building.cell, building.item_name], anchor)
 	var world: Node2D = buildings.get_parent()
@@ -169,16 +183,88 @@ func _get_hover_content() -> Dictionary:
 	var name_tag: String = world.deposits.get_deposit(object_cell) if deposit else object
 	var drop: String = world.deposits.get_drop(object_cell) if deposit else Database.objects[object].Drop
 	var resource_data: Dictionary = {
-		Title = name_tag, Icon = Database.get_item_icon(drop),
+		Title = GameManager.settings.menu_text(RESOURCE_NAMES.get(name_tag, name_tag), name_tag),
+		Icon = Database.get_item_icon(drop),
 		Health = ceili(world.get_object_health(object_cell)), MaxHealth = ceili(world.get_max_health(object_cell)),
 		Full = GameManager.player.inventory.get_free_space(drop) <= 0,
 	}
 	return _with_world_anchor(resource_data, "resource:%s:%s" % [object_cell, name_tag], world.get_resource_anchor(object_cell))
 
+func _building_content(building: Building) -> Dictionary:
+	var item := building.item_name
+	var data := {Title = UiStyle.item_title(item), Icon = Database.get_item_icon(item)}
+	if building is Storage:
+		data.Body = "%d/%d" % [building.get_total_amount(), building.capacity]
+	elif building is Machine:
+		data.Body = _machine_status(building)
+	elif item == "Forestry":
+		data.Body = GameManager.settings.menu_text("Буфер полон", "Buffer full") if building.wood >= building.CAPACITY else GameManager.settings.menu_text("Работает", "Working")
+	elif item == "Planetary Terminal":
+		var stage: int = building.selected
+		var percent: int = building.progress(stage)
+		if building.remaining > 0.0 or building.output > 0:
+			stage = building.TRIP
+			percent = floori(100.0 * (1.0 - building.remaining / building.DURATION))
+		data.Progress = percent
+		data.Body = "%s: %d%%" % [building.title(stage), percent]
+	return data
+
+func _machine_status(machine: Machine) -> String:
+	var s := GameManager.settings
+	if machine.paused:
+		return s.menu_text("Пауза", "Paused")
+	var problem := machine.get_alert()
+	if machine.is_output_full() or problem in ["Output full", "Network storage full"]:
+		return s.menu_text("Буфер полон", "Buffer full")
+	match problem:
+		"No deposit": return s.menu_text("Нет залежи", "No deposit")
+		"No fuel": return s.menu_text("Нет топлива", "No fuel")
+		"No power": return s.menu_text("Нет энергии", "No power")
+		"Network offline": return s.menu_text("Сеть отключена", "Network offline")
+		"No free process": return s.menu_text("Нет свободных процессов", "No free process")
+	if machine.is_working:
+		return s.menu_text("Работает", "Working")
+	if machine is WaterPump:
+		return s.menu_text("Нет трубы", "No pipe") if machine.fluid_network == null else s.menu_text("Трубы полны", "Pipes full")
+	if machine is SteamTurbine and not machine.has_job():
+		return s.menu_text("Нет пара", "No steam")
+	if machine is Generator or machine is Boiler:
+		if not machine.has_job():
+			return s.menu_text("Нет топлива", "No fuel")
+		if machine is Boiler:
+			return s.menu_text("Нет воды", "No water") if machine.water <= 0.0 else s.menu_text("Бак пара полон", "Steam tank full")
+	if machine.has_job() or machine.is_manual():
+		return s.menu_text("Ожидание", "Standby")
+	if machine is Printer and machine.print_item == "":
+		return s.menu_text("Предмет не выбран", "No item selected")
+	if machine.station != "" and not machine.auto_pick and machine.get_current_recipe() == "":
+		return s.menu_text("Нет рецепта", "No recipe")
+	return s.menu_text("Нет сырья", "No input")
+
 func _with_world_anchor(content: Dictionary, key: String, world_pos: Vector2) -> Dictionary:
 	content["WorldKey"] = key
 	content["WorldAnchor"] = Vector2(get_viewport().get_canvas_transform() * world_pos)
 	return content
+
+func _transfer_keys() -> Array:
+	return [
+		[GameManager.settings.menu_text("Shift+ЛКМ", "Shift+LMB"), "→"],
+		[GameManager.settings.menu_text("ПКМ", "RMB"), "1/2"],
+		[GameManager.settings.menu_text("Ctrl+ЛКМ", "Ctrl+LMB"), "1"],
+	]
+
+func _slot_keys(slot: InventorySlot) -> Array:
+	if GameManager.storage_panel.is_open() or GameManager.disk_workbench_panel.has_disk():
+		return [_transfer_keys()]
+	var actions := []
+	var settings: Node = GameManager.settings
+	if Database.items[slot.get_item_name()].Type == "Building":
+		actions.append([settings.menu_text("ЛКМ", "LMB"), settings.menu_text("строить", "build")])
+	if slot.amount > 1 and not GameManager.player_inventory_ui.is_full():
+		actions.append([settings.menu_text("ПКМ", "RMB"), settings.menu_text("разделить", "split")])
+	if settings.get_binding_key("drop_item") != 0:
+		actions.append([_key("drop_item"), settings.menu_text("бросить", "drop")])
+	return [actions] if not actions.is_empty() else []
 
 # Клавиша действия из раскладки игрока — подсказка не врёт после переназначения
 func _key(action: String) -> String:
@@ -186,9 +272,14 @@ func _key(action: String) -> String:
 
 # Предмет в инвентаре или окне. У дисков ниже названия — заполнение, фильтр и содержимое
 func _get_item_content(item: String, keys: Array) -> Dictionary:
-	var content: Dictionary = {Title = item, Icon = Database.get_item_icon(item), Keys = keys}
+	const Frame = preload("res://UI/Theme/building_window.gd")
+	var exchange: bool = GameManager.storage_panel.is_open() or GameManager.disk_workbench_panel.is_open()
+	var title := Frame.item_title(item) if exchange else UiStyle.item_title(item)
+	var content: Dictionary = {Title = title, Icon = Database.get_item_icon(item), Keys = keys}
+	if title != item and not exchange:
+		content.Body = item
 	if GameManager.disks.is_disk(item):
-		content["Body"] = GameManager.disks.get_info(item)
+		content["Body"] = Frame.disk_info(item) if exchange else GameManager.disks.get_info(item)
 	return content
 
 func _get_plain_text(content: Dictionary) -> String:
