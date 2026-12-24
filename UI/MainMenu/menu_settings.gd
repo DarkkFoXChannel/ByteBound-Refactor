@@ -37,7 +37,7 @@ func build(tab: int, focus: String, done: Callable) -> void:
 
 func _setting(text: String) -> HBoxContainer:
 	var line: HBoxContainer = UI.row(self)
-	var label: Label = UI.label(line, text, 17)
+	var label: Label = UI.label(line, text, &"Label")
 	label.size_flags_horizontal = SIZE_EXPAND_FILL
 	label.custom_minimum_size.y = 42
 	return line
@@ -90,7 +90,7 @@ func _graphics() -> void:
 	slider.value = prefs.menu_brightness
 	slider.modulate = UI.MINT
 	line.add_child(slider)
-	var value: Label = UI.label(line, "%d%%" % prefs.menu_brightness, 17)
+	var value: Label = UI.label(line, "%d%%" % prefs.menu_brightness, &"Label")
 	value.custom_minimum_size.x = 48
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	slider.value_changed.connect(func(amount: float) -> void:

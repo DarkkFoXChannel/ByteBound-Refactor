@@ -1,7 +1,6 @@
 extends RefCounted
 
 const ART: String = "res://UI/MainMenu/TitleScreen/Art/"
-const FONT: Font = preload("res://Core/Fonts/Monocraft.ttf")
 const MINT := Color("50ffd2")
 const WHITE := Color("f8fbff")
 const MUTED := Color("b6c4df")
@@ -24,11 +23,10 @@ static func box(fill: Color, edge: Color, bottom: int = 0) -> StyleBoxFlat:
 	style.shadow_size = 1 if bottom > 0 else 0
 	return style
 
-static func label(parent: Node, caption: String, font_size: int = 18, color: Color = WHITE) -> Label:
+static func label(parent: Node, caption: String, role: StringName = &"MenuText", color: Color = WHITE) -> Label:
 	var item := Label.new()
+	UiText.apply(item, role)
 	item.text = caption
-	item.add_theme_font_override("font", FONT)
-	item.add_theme_font_size_override("font_size", font_size)
 	item.add_theme_color_override("font_color", color)
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -58,7 +56,7 @@ static func panel(parent: Node, heading: String, width: int = 628) -> VBoxContai
 	var header: HBoxContainer = row(stack, 12)
 	for i in 2:
 		if i == 1:
-			var title: Label = label(header, heading, 24)
+			var title: Label = label(header, heading, &"WindowTitle")
 			title.add_theme_color_override("font_shadow_color", INK)
 			title.add_theme_constant_override("shadow_offset_y", 2)
 		var bar := ColorRect.new()
@@ -113,11 +111,10 @@ static func button(parent: Node, id: String, caption: String, callback: Callable
 	return item
 
 static func style_button(item: Button, fill: Color = FACE, edge: Color = EDGE) -> void:
+	UiText.apply(item, &"MenuCommand")
 	item.custom_minimum_size = Vector2(54, 54)
 	item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	item.add_theme_font_override("font", FONT)
-	item.add_theme_font_size_override("font_size", 18)
 	item.add_theme_constant_override("h_separation", 10)
 	item.add_theme_stylebox_override("normal", box(fill, edge, 3))
 	var accent: Color = WARNING if edge == WARNING else MINT
@@ -158,13 +155,12 @@ static func _confirm_input(event: InputEvent, item: Button, left: Button, right:
 
 static func field(parent: Node, id: String, caption: String, limit: int) -> LineEdit:
 	var edit := LineEdit.new()
+	UiText.apply(edit, &"TitleLineEdit")
 	edit.name = id
 	edit.max_length = limit
 	edit.text = caption
 	edit.custom_minimum_size.y = 53
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	edit.add_theme_font_override("font", FONT)
-	edit.add_theme_font_size_override("font_size", 18)
 	var normal := box(Color("0e192e"), Color("536886"))
 	normal.set_content_margin_all(10)
 	edit.add_theme_stylebox_override("normal", normal)

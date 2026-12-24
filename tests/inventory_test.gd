@@ -72,10 +72,9 @@ func shot(file: String) -> void:
 func check_layout() -> void:
 	var menu: Node = ui.get_node("../BuildMenu")
 	var panel: Rect2 = ui.get_drop_rect()
-	var book: Rect2 = ui.get_node("../QuestHud")._button.get_global_rect()
-	var stats: Rect2 = ui.get_node("../TopBar/Statistics").get_global_rect()
+	var quests: Rect2 = ui.get_node("../QuestHud")._button.get_global_rect()
 	var engineer: Rect2 = ui.get_node("../TopBar/EngineerBook").get_global_rect()
-	check(book.size == stats.size and book.position.y == stats.position.y and book.end.x < engineer.position.x and engineer.end.x < stats.position.x, "задания, книга и сети слева")
+	check(engineer.position == Vector2(16, 6) and engineer.size == quests.size and engineer.position.y == quests.position.y and engineer.end.x < quests.position.x and not ui.has_node("../TopBar/Statistics"), "слева только книга и задания")
 	check(ui.grid.columns == 6 and ui.slots.size() == 18 and ui.grid.get_child_count() == 18, "6 × 3")
 	var bounds: Rect2 = ui.panel.get_global_rect()
 	check(ui.panel.get_parent() is CenterContainer and ui.panel.get_child(0) is VBoxContainer and ui.panel.get_child(0).get_theme_constant("separation") == 0, "общая рамка и секции без зазора")
@@ -106,6 +105,15 @@ func check_layout() -> void:
 		var slot: Control = ui.slots[i]
 		var offset: Vector2 = Vector2(i % 6, floori(i / 6.0)) * (side + gap)
 		check(slot.is_visible_in_tree() and panel.encloses(slot.get_global_rect()) and slot.get_global_rect().size == Vector2.ONE * side and slot.icon.size == Vector2.ONE * (24 if compact else 32) and at(i) == at(0) + offset and slot.slot_index == i, "место %d" % i)
+		var assembler_pocket: bool = ui.exchange == gm.station_window and gm.station_window.machine != null and gm.station_window.machine.item_name == "Assembler"
+		var centered_amount: bool = ui.exchange == null or assembler_pocket
+		var alignment := HORIZONTAL_ALIGNMENT_CENTER if centered_amount else HORIZONTAL_ALIGNMENT_RIGHT
+		check(slot.amount_label.horizontal_alignment == alignment, "выравнивание количества " + str(slot.amount_label.horizontal_alignment) + " / " + str(alignment))
+
+func check_amounts(settings: LabelSettings, filter: int, context: String) -> void:
+	check(ui.slots.all(func(slot: Control) -> bool:
+		return slot.amount_label.label_settings == settings and slot.amount_label.texture_filter == filter and slot.amount_label.material == null
+	), context)
 
 func run() -> void:
 	await frames()
@@ -146,9 +154,19 @@ func run() -> void:
 	gesture(target, target)
 	key(KEY_ESCAPE)
 	check(ui.slots[7].amount == 92 and inv.get_amount("Iron Gear") == 92 and not gm.buildings.get_building(arm), "разборка 90 + 2")
+	var original_amount: LabelSettings = ui.slots[0].amount_label.label_settings
+	var original_filter: int = ui.slots[0].amount_label.texture_filter
 	key(KEY_TAB)
 	await frames()
 	check_layout()
+	var tab_amount: LabelSettings = ui.slots[0].amount_label.label_settings
+	var palette := load("res://UI/Theme/ui_style.gd")
+	var font := UiText.face(&"Quantity")
+	for label: Label in [ui.heading, ui.status, ui.slots[7].amount_label]:
+		var role := &"Heading" if label == ui.heading else (&"Label" if label == ui.status else &"Quantity")
+		check(label.label_settings.font == UiText.face(role) and label.label_settings.font_size == UiText.pixels(role) and label.texture_filter == UiText.FILTER, "Tab, стиль " + role)
+	check(tab_amount == original_amount and tab_amount.font_color == original_amount.font_color and ui.heading.label_settings.font_color == palette.WHITE and ui.status.label_settings.font_color == palette.LIGHT, "цвета отдельного инвентаря")
+	check_amounts(tab_amount, UiText.FILTER, "один локальный ресурс на 18 ячеек")
 	var base := at(0)
 	var original: Array = ui.slots.duplicate()
 	check(ui.heading.text == "Инвентарь", "локализованный заголовок")
@@ -312,10 +330,21 @@ func run() -> void:
 	ui.set_expanded(true)
 	bus.station_opened.emit(furnace)
 	await frames()
+	check_amounts(original_amount, original_filter, "Tab → печь, исходные подписи")
 	key(KEY_ESCAPE)
 	await frames()
 	check_layout()
 	check(ui.expanded and ui.slots == original and inv.get_slots() == snapshot and not ui.exchange, "Esc возвращает отдельный инвентарь")
+	var assembler = gm.buildings.create_building("Assembler", furnace_cell)
+	gm.buildings.add_child(assembler)
+	bus.station_opened.emit(assembler)
+	await frames()
+	var amount: Label = ui.slots[0].amount_label
+	check(ui.exchange == gm.station_window and amount.material == UiText.digit_snap and amount.label_settings != tab_amount and amount.label_settings.font == font and amount.label_settings.font_size == 14 and tab_amount.font_size == 16, "сборщик 14 px без изменения Tab")
+	key(KEY_ESCAPE)
+	await frames()
+	check_amounts(tab_amount, UiText.FILTER, "сборщик → Tab после восстановления сетки")
+	assembler.queue_free()
 	ui.set_expanded(false)
 	gm.station_window.close()
 	await frames()
@@ -342,17 +371,20 @@ func run() -> void:
 	key(KEY_TAB)
 	await frames()
 	check(ui.status.text == "18/18" and ui.is_full() and ui.merge_button.visible and inv.split_slot(17) < 0, "полная сетка, можно объединить")
+	check(ui.status.label_settings.font_color == palette.ORANGE, "18/18 оранжевым")
 	check(not inv.can_exchange({}, {"Wood": 1}) and inv.can_exchange({"Stone": 1}, {"Wood": 1}), "вместимость разделённых стаков")
 	crate = gm.buildings.get_building(arm)
 	crate.add("Wood", 5)
 	bus.storage_opened.emit(crate)
 	await frames()
+	check_amounts(original_amount, original_filter, "Tab → ящик, исходные подписи")
 	pos = gm.storage_panel.slots_grid.get_child(0).get_global_rect().get_center()
 	gesture(pos, pos, MOUSE_BUTTON_LEFT, true)
 	check(inv.get_amount("Wood") == 0 and crate.get_items().get("Wood") == 5, "полный инвентарь сохраняет груз в ящике")
 	key(KEY_ESCAPE)
 	await frames()
 	check(ui.expanded and ui.visible and not ui.exchange and ui.slots == original, "возврат в ранее открытый инвентарь")
+	check_amounts(tab_amount, UiText.FILTER, "ящик → Tab, тот же ресурс")
 	button = ui.merge_button.get_global_rect().get_center()
 	gesture(button, button)
 	await frames()

@@ -14,6 +14,7 @@ var is_selected: bool = false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	amount_label.texture_filter = UiText.FILTER
 	amount_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_update_style()
 
@@ -22,14 +23,19 @@ func set_accepted(value: bool) -> void:
 		accepted = value
 		_update_style()
 
-func set_compact(compact: bool) -> void:
+func set_layout(compact: bool, _centered: bool) -> void:
 	var radius := 12 if compact else 16
 	icon.offset_left = -radius
 	icon.offset_right = radius
-	icon.offset_top = -radius - 4
-	icon.offset_bottom = radius - 4
-	amount_label.offset_right = -2 if compact else -5
-	amount_label.offset_bottom = -1 if compact else -3
+	icon.offset_top = -radius
+	icon.offset_bottom = radius
+	amount_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	amount_label.offset_left = 2
+	amount_label.offset_top = 2
+	amount_label.offset_right = -3 if compact else -4
+	amount_label.offset_bottom = -2 if compact else -3
+	amount_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	amount_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 
 func get_item_name() -> String:
 	return item_name
@@ -42,6 +48,10 @@ func set_slot(new_item: String, new_amount: int, animate: bool = true) -> void:
 	icon.texture = Database.get_item_icon(item_name) if item_name != "" else null
 	icon.visible = item_name != ""
 	amount_label.text = str(amount) if item_name != "" else ""
+	amount_label.offset_left = 2
+	amount_label.offset_top = 2
+	amount_label.offset_right = -3 if custom_minimum_size.x <= 38 else -4
+	amount_label.offset_bottom = -2 if custom_minimum_size.x <= 38 else -3
 	if animate and changed and item_name != "" and is_inside_tree():
 		if new_stack:
 			UiJuice.press(icon)

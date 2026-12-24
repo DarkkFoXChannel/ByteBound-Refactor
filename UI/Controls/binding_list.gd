@@ -73,7 +73,7 @@ func _add_section(title: String) -> void:
 		var spacer: Control = Control.new()
 		spacer.custom_minimum_size = Vector2(0, 8)
 		_rows.add_child(spacer)
-	var label: Label = UI.label(_rows, _t(SECTIONS.get(title, title), title), 15, UI.MINT)
+	var label: Label = UI.label(_rows, _t(SECTIONS.get(title, title), title), &"Category", UI.MINT)
 	label.custom_minimum_size = Vector2(0, 22)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 
@@ -81,7 +81,7 @@ func _add_row(binding: Dictionary) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_rows.add_child(row)
-	var name_label: Label = UI.label(row, _row_label(binding), 14)
+	var name_label: Label = UI.label(row, _row_label(binding), &"Label")
 	name_label.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -101,13 +101,12 @@ func _row_label(binding: Dictionary) -> String:
 
 func _make_button(text: String, width: float, action: Callable) -> Button:
 	var button: Button = Button.new()
+	UiText.apply(button, &"Button")
 	button.text = text
 	button.custom_minimum_size = Vector2(width, ROW_HEIGHT)
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_stylebox_override("focus", UI.box(Color.TRANSPARENT, UI.MINT))
-	button.add_theme_font_override("font", load("res://Core/Fonts/Monocraft.ttf"))
-	button.add_theme_font_size_override("font_size", 12)
 	button.add_theme_color_override("font_color", UiStyle.WHITE)
 	button.add_theme_color_override("font_hover_color", UiStyle.WHITE)
 	button.add_theme_stylebox_override("normal", _button_style(UiStyle.NAVY_2))

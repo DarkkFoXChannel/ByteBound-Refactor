@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://ji4sucfrab18"]
 
 [ext_resource type="Script" uid="uid://c6cpydfvwxldu" path="res://UI/Inventory/Item/inventory_item.gd" id="1_qb41i"]
-[ext_resource type="LabelSettings" uid="uid://v10207as806i" path="res://UI/Theme/text.tres" id="2_text"]
+[ext_resource type="LabelSettings" path="res://UI/Theme/quantity.tres" id="2_text"]
 
 [node name="InventorySlot" type="PanelContainer" unique_id=1775824450]
 custom_minimum_size = Vector2(36, 38)
@@ -36,8 +36,6 @@ offset_left = 2.0
 offset_top = -19.0
 offset_right = -5.0
 offset_bottom = -3.0
-grow_horizontal = 0
-grow_vertical = 0
 mouse_filter = 2
 label_settings = ExtResource("2_text")
 horizontal_alignment = 2

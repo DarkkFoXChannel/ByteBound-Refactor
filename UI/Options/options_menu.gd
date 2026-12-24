@@ -30,15 +30,11 @@ func _ready() -> void:
 	var frame: StyleBoxFlat = UI.box(Color("19243d"), UI.EDGE, 5)
 	frame.set_content_margin_all(24)
 	add_theme_stylebox_override("panel", frame)
-	for label: Label in [$Rows/Title, $Rows/DisplayRow/Name, $Rows/ResolutionRow/Name, display_value, resolution_value, hint_label]:
-		label.add_theme_font_override("font", UI.FONT)
-		label.add_theme_font_size_override("font_size", 16)
-	$Rows/Title.add_theme_font_size_override("font_size", 24)
+	UiText.apply($Rows/Title, &"WindowTitle")
 	$Rows/Title.text = _t("Графика", "Graphics")
 	$Rows/DisplayRow/Name.text = _t("Режим экрана", "Display")
 	$Rows/ResolutionRow/Name.text = _t("Разрешение", "Resolution")
 	hint_label.modulate = UI.MUTED
-	hint_label.add_theme_font_size_override("font_size", 14)
 	back_button.text = _t("Назад", "Back")
 	UI.style_button(back_button)
 	for button: Button in [display_prev, display_next, resolution_prev, resolution_next]:

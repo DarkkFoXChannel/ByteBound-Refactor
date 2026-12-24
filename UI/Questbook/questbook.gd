@@ -263,10 +263,12 @@ func _build_header(rect: Rect2) -> void:
 	auto_button.tooltip_text = "Автоматически получать награды по мере открытия заданий"
 	auto_button.pressed.connect(_toggle_auto_claim)
 	if is_instance_valid(GameManager.tutorial) and GameManager.tutorial.has_rewards_ready():
-		var claim_button: Button = _header_button("Забрать доступные", Vector2(rect.size.x - 286, 5), 126)
+		var caption := "Забрать доступные"
+		var width := UiText.width(&"SmallButton", caption) + 16
+		var claim_button := _header_button(caption, Vector2(auto_button.position.x - width - 6, 5), width)
 		claim_button.tooltip_text = "Получить награды всех открытых заданий по очереди"
 		claim_button.pressed.connect(_claim_all_available)
-	_label(_window, "Esc", Vector2(rect.size.x - 42, 15), UiStyle.STEEL, 11)
+	_label(_window, "Esc", Vector2(rect.size.x - 42, 15), UiStyle.STEEL, &"Caption")
 	UiStyle.make_divider(_window, Rect2(2, HEADER_HEIGHT, rect.size.x - 4, 1))
 
 func _header_button(text: String, at: Vector2, width: float) -> Button:
@@ -275,8 +277,7 @@ func _header_button(text: String, at: Vector2, width: float) -> Button:
 	button.position = at
 	button.size = Vector2(width, 26)
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_override("font", load("res://Core/Fonts/Monocraft.ttf"))
-	button.add_theme_font_size_override("font_size", 10)
+	UiText.apply(button, &"SmallButton")
 	button.add_theme_color_override("font_color", UiStyle.LIGHT)
 	button.add_theme_stylebox_override("normal", UiStyle.panel_style(UiStyle.NAVY_3, UiStyle.DIVIDER))
 	button.add_theme_stylebox_override("hover", UiStyle.panel_style(UiStyle.NAVY_2, UiStyle.ORANGE))
@@ -322,7 +323,7 @@ func _add_group_header(box: VBoxContainer, title: String) -> void:
 	holder.custom_minimum_size = Vector2(box.custom_minimum_size.x, GROUP_HEIGHT)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(holder)
-	_label(holder, title, Vector2(10, 9), UiStyle.STEEL, 11)
+	_label(holder, title, Vector2(10, 9), UiStyle.STEEL, &"CompactHeading")
 
 func _add_chapter_row(box: VBoxContainer, chapter: Dictionary) -> void:
 	var chapter_id: String = String(chapter.get("Id", ""))
@@ -339,20 +340,20 @@ func _add_chapter_row(box: VBoxContainer, chapter: Dictionary) -> void:
 	var bar: ColorRect = _fill(row, Rect2(0, 1, 3, CHAPTER_HEIGHT - 2), UiStyle.ORANGE if selected else Color(1, 1, 1, 0))
 	var icon: TextureRect = UiIcons.make_icon(row, "lock" if chapter_locked else String(chapter.get("Icon", "questbook")), Vector2(12, 6), UiStyle.WHITE if selected else UiStyle.STEEL)
 	var visible_title: String = "???" if chapter_locked else QuestbookData.translated(chapter, "Title")
-	var label: Label = _label(row, visible_title, Vector2(36, 7), UiStyle.WHITE if selected else UiStyle.LIGHT, 13)
+	var label: Label = _label(row, visible_title, Vector2(36, 7), UiStyle.WHITE if selected else UiStyle.LIGHT, &"ListItem")
 	var chapter_quests: Array = chapter.get("Quests", [])
 	var counter: Label = null
 	if chapter_state == "unknown":
-		_label(row, "?", Vector2(row.custom_minimum_size.x - 30, 6), UiStyle.ORANGE, 15)
+		_label(row, "?", Vector2(row.custom_minimum_size.x - 30, 6), UiStyle.ORANGE, &"Heading")
 	elif chapter_locked:
-		_label(row, "скоро", Vector2(row.custom_minimum_size.x - 52, 9), UiStyle.STEEL, 10)
+		_label(row, "скоро", Vector2(row.custom_minimum_size.x - 52, 9), UiStyle.STEEL, &"Caption")
 	elif chapter_quests.is_empty():
-		_label(row, "?", Vector2(row.custom_minimum_size.x - 30, 6), UiStyle.ORANGE, 15)
+		_label(row, "?", Vector2(row.custom_minimum_size.x - 30, 6), UiStyle.ORANGE, &"Heading")
 	else:
 		var progress: Dictionary = _chapter_progress(chapter)
 		var done: int = int(progress.Done)
 		var total: int = int(progress.Total)
-		counter = _label(row, "%d / %d" % [done, total], Vector2(row.custom_minimum_size.x - 54, 9), UiStyle.GREEN if done >= total else UiStyle.STEEL, 10)
+		counter = _label(row, "%d / %d" % [done, total], Vector2(row.custom_minimum_size.x - 54, 9), UiStyle.GREEN if done >= total else UiStyle.STEEL, &"Caption")
 		counter.size = Vector2(44, 16)
 		counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -436,10 +437,10 @@ func _build_content() -> void:
 	var chapter_state: String = _chapter_state(selected_chapter_id)
 
 	UiIcons.make_icon(_content, "lock" if chapter_state == "locked" else String(chapter.get("Icon", "questbook")), Vector2(CONTENT_PAD, 12), UiStyle.WHITE)
-	_label(_content, QuestbookData.translated(chapter, "Title"), Vector2(CONTENT_PAD + 26, 8), UiStyle.WHITE, 18)
+	_label(_content, QuestbookData.translated(chapter, "Title"), Vector2(CONTENT_PAD + 26, 8), UiStyle.WHITE, &"Heading")
 	var map_top: float = 46.0
 	if chapter_state == "current" and String(chapter.get("Summary", "")) != "":
-		var summary: Label = _label(_content, QuestbookData.translated(chapter, "Summary"), Vector2(CONTENT_PAD + 26, 32), UiStyle.LIGHT, 11)
+		var summary: Label = _label(_content, QuestbookData.translated(chapter, "Summary"), Vector2(CONTENT_PAD + 26, 32), UiStyle.LIGHT, &"Caption")
 		summary.size = Vector2(_content.size.x - CONTENT_PAD * 3.0, 18)
 		map_top = 62.0
 	UiStyle.make_divider(_content, Rect2(CONTENT_PAD, map_top, _content.size.x - CONTENT_PAD * 2.0, 1))
@@ -453,7 +454,7 @@ func _build_content() -> void:
 		_build_map(mystery_quests, _content.size.x - CONTENT_PAD * 2.0, true)
 		return
 	if quests.is_empty():
-		var empty: Label = _label(_content, "Задания этой эпохи появятся позже.", Vector2(0, _content.size.y * 0.5 - 12), UiStyle.STEEL, 13)
+		var empty: Label = _label(_content, "Задания этой эпохи появятся позже.", Vector2(0, _content.size.y * 0.5 - 12), UiStyle.STEEL, &"Label")
 		empty.size = Vector2(_content.size.x, 24)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return
@@ -533,7 +534,7 @@ func _add_unknown_node(at: Vector2) -> Rect2:
 	_map.add_child(node)
 	var tile: Panel = UiStyle.make_panel(node, Rect2((NODE_WIDTH - TILE_SIZE) * 0.5, 0, TILE_SIZE, TILE_SIZE), UiStyle.NAVY_1, UiStyle.NAVY_2)
 	UiStyle.make_frame(tile, Rect2(Vector2.ZERO, Vector2.ONE * TILE_SIZE), UiStyle.DIVIDER, 1)
-	var question: Label = _label(tile, "?", Vector2.ZERO, UiStyle.STEEL, 26)
+	var question: Label = _label(tile, "?", Vector2.ZERO, UiStyle.STEEL, &"QuestMark")
 	question.size = Vector2(TILE_SIZE, TILE_SIZE)
 	question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	question.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -573,7 +574,7 @@ func _add_quest_node(at: Vector2, quest: Dictionary) -> Rect2:
 	var icon_alpha: float = 0.35 if locked else (0.7 if done else 1.0)
 	var item: String = "" if locked else _quest_item(quest)
 	if locked:
-		var question: Label = _label(tile, "?", Vector2.ZERO, UiStyle.STEEL, 26)
+		var question: Label = _label(tile, "?", Vector2.ZERO, UiStyle.STEEL, &"QuestMark")
 		question.size = Vector2(TILE_SIZE, TILE_SIZE)
 		question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		question.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -602,7 +603,7 @@ func _add_quest_node(at: Vector2, quest: Dictionary) -> Rect2:
 		badge_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		badge_bg.add_theme_stylebox_override("panel", UiStyle.panel_style(UiStyle.ORANGE))
 		tile.add_child(badge_bg)
-		var badge: Label = _label(badge_bg, "!", Vector2.ZERO, UiStyle.NAVY_0, 13)
+		var badge: Label = _label(badge_bg, "!", Vector2.ZERO, UiStyle.NAVY_0, &"Label")
 		badge.size = Vector2(15, 15)
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -613,7 +614,7 @@ func _add_quest_node(at: Vector2, quest: Dictionary) -> Rect2:
 		done_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		done_bg.add_theme_stylebox_override("panel", UiStyle.panel_style(UiStyle.GREEN))
 		tile.add_child(done_bg)
-		var check: Label = _label(done_bg, "✓", Vector2.ZERO, UiStyle.NAVY_0, 12)
+		var check: Label = _label(done_bg, "✓", Vector2.ZERO, UiStyle.NAVY_0, &"Label")
 		check.size = Vector2(15, 15)
 		check.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		check.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -658,13 +659,14 @@ func _build_detail(quest: Dictionary) -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_theme_constant_override("separation", 4)
 	box.add_child(header)
-	var title: Label = _vbox_label(header, QuestbookData.translated(quest, "Title"), UiStyle.WHITE, 15)
+	var title: Label = _vbox_label(header, QuestbookData.translated(quest, "Title"), UiStyle.WHITE, &"Heading")
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size.x = 0.0
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var close_button: Label = _label(header, "x", Vector2.ZERO, UiStyle.STEEL, 17)
-	close_button.custom_minimum_size.x = 20.0
-	close_button.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var close_button := UiIcons.make_icon(header, "close", Vector2.ZERO, UiStyle.STEEL)
+	close_button.custom_minimum_size = Vector2(20, 19)
+	close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	close_button.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	close_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close_button.gui_input.connect(_on_detail_close_input)
@@ -681,30 +683,30 @@ func _build_detail(quest: Dictionary) -> void:
 		STATE_LOCKED:
 			state_text = "Закрыто"
 			state_color = UiStyle.STEEL
-	var state_label: Label = _vbox_label(box, state_text, state_color, 11)
+	var state_label: Label = _vbox_label(box, state_text, state_color, &"Caption")
 	state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if bool(quest.get("Optional", false)):
-		var optional_label: Label = _vbox_label(box, "Побочное задание · не требуется для завершения главы", UiStyle.STEEL, 11)
+		var optional_label: Label = _vbox_label(box, "Побочное задание · не требуется для завершения главы", UiStyle.STEEL, &"Caption")
 		optional_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if bool(quest.get("Key", false)):
-		_vbox_label(box, "Ключевая цель", UiStyle.ORANGE, 11)
+		_vbox_label(box, "Ключевая цель", UiStyle.ORANGE, &"CompactHeading")
 	box.add_child(_box_divider())
 
 	var description: String = QuestbookData.translated(quest, "Description")
 	if description != "":
-		var description_label: Label = _vbox_label(box, description, UiStyle.LIGHT, 12)
+		var description_label: Label = _vbox_label(box, description, UiStyle.LIGHT, &"Label")
 		description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
-	_vbox_label(box, "Условия", UiStyle.STEEL, 11)
+	_vbox_label(box, "Условия", UiStyle.STEEL, &"CompactHeading")
 	var requirements: Array[Dictionary] = _quest_requirements(quest)
 	if requirements.is_empty():
-		_vbox_label(box, "Особых условий нет", UiStyle.STEEL, 12)
+		_vbox_label(box, "Особых условий нет", UiStyle.STEEL, &"Label")
 	for requirement in requirements:
 		_add_requirement_row(box, requirement)
 
 	var rewards: Array = quest.get("Rewards", [])
 	if not rewards.is_empty():
-		_vbox_label(box, "Награда", UiStyle.STEEL, 11)
+		_vbox_label(box, "Награда", UiStyle.STEEL, &"CompactHeading")
 	for reward in rewards:
 		_add_reward_row(box, reward)
 
@@ -741,11 +743,11 @@ func _add_requirement_row(box: VBoxContainer, requirement: Dictionary) -> void:
 		var icon: TextureRect = UiStyle.make_icon(row, item, Rect2(Vector2.ZERO, Vector2(20, 20)))
 		icon.custom_minimum_size = Vector2(20, 20)
 	var met: bool = bool(requirement.get("Met", false))
-	var label: Label = _label(row, String(requirement.get("Label", "")), Vector2.ZERO, UiStyle.WHITE if met else UiStyle.LIGHT, 12)
+	var label: Label = _label(row, String(requirement.get("Label", "")), Vector2.ZERO, UiStyle.WHITE if met else UiStyle.LIGHT, &"Label")
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.custom_minimum_size.x = 0.0
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var progress: Label = _label(row, "%d / %d" % [int(requirement.get("Current", 0)), int(requirement.get("Amount", 1))], Vector2.ZERO, UiStyle.GREEN if met else UiStyle.STEEL, 12)
+	var progress: Label = _label(row, "%d / %d" % [int(requirement.get("Current", 0)), int(requirement.get("Amount", 1))], Vector2.ZERO, UiStyle.GREEN if met else UiStyle.STEEL, &"Label")
 	progress.custom_minimum_size.x = 48.0
 	progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -759,17 +761,16 @@ func _add_reward_row(box: VBoxContainer, reward: Dictionary) -> void:
 		var icon: TextureRect = UiStyle.make_icon(row, item, Rect2(Vector2.ZERO, Vector2(20, 20)))
 		icon.custom_minimum_size = Vector2(20, 20)
 	var amount: int = int(reward.get("Amount", 1))
-	var label: Label = _label(row, item if item != "" else "Награда", Vector2.ZERO, UiStyle.WHITE, 12)
+	var label: Label = _label(row, item if item != "" else "Награда", Vector2.ZERO, UiStyle.WHITE, &"Label")
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(row, "x%d" % amount, Vector2.ZERO, UiStyle.ORANGE, 12)
+	_label(row, "x%d" % amount, Vector2.ZERO, UiStyle.ORANGE, &"Label")
 
 func _add_claim_button(box: VBoxContainer, state: int) -> void:
 	var button: Button = Button.new()
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(0, 32)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_override("font", load("res://Core/Fonts/Monocraft.ttf"))
-	button.add_theme_font_size_override("font_size", 12)
+	UiText.apply(button, &"Button")
 	if state == STATE_READY:
 		button.text = "Получить награду"
 		button.add_theme_color_override("font_color", UiStyle.NAVY_0)
@@ -809,8 +810,8 @@ func _box_divider() -> ColorRect:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return line
 
-func _vbox_label(parent: Control, text: String, color: Color, font_size: int) -> Label:
-	var label: Label = _label(parent, text, Vector2.ZERO, color, font_size)
+func _vbox_label(parent: Control, text: String, color: Color, role: StringName) -> Label:
+	var label: Label = _label(parent, text, Vector2.ZERO, color, role)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.custom_minimum_size.x = 0.0
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -852,13 +853,12 @@ func _fill(parent: Control, rect: Rect2, color: Color) -> ColorRect:
 	parent.add_child(fill)
 	return fill
 
-func _label(parent: Control, text: String, at: Vector2, color: Color, font_size: int) -> Label:
+func _label(parent: Control, text: String, at: Vector2, color: Color, role: StringName) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	label.position = at
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", load("res://Core/Fonts/Monocraft.ttf"))
-	label.add_theme_font_size_override("font_size", font_size)
+	UiText.apply(label, role)
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label

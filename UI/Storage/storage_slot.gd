@@ -30,9 +30,7 @@ func _init() -> void:
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(icon)
-	amount_label = UiStyle.make_label(self, "", Vector2(2, SIZE.y - 17))
-	amount_label.size = Vector2(SIZE.x - 5.0, 16)
-	amount_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	amount_label = UiStyle.make_count(self, "")
 	fill = Control.new()
 	fill.size = SIZE
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE

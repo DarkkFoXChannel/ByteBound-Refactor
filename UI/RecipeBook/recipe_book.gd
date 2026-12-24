@@ -9,7 +9,6 @@ const Station = preload("res://UI/StationWindow/station_window.gd")
 const BLUE := Chart.BLUE
 const PERIODS := [30, 60, 300]
 const TYPES := ["Material", "Component", "Building"]
-const FONT := preload("res://Core/Fonts/Monocraft.ttf")
 var is_open := false
 var energy := false
 var item := ""
@@ -32,7 +31,6 @@ var last_item := ""
 var last_path := []
 var last_reverse := false
 var direction_buttons: Array[Button]
-var arrow: Texture2D
 var clock: Texture2D
 var fluids := {}
 var machine_list: ScrollContainer
@@ -68,7 +66,6 @@ func _title(key: String) -> String:
 
 func _ready() -> void:
 	hide()
-	arrow = UiStyle.make_pixel_texture(Station.ARROW, UiStyle.LIGHT, 2)
 	clock = UiStyle.make_pixel_texture(Station.CLOCK, UiStyle.LIGHT, 2)
 	fluids.Steam = UiStyle.make_pixel_texture(Station.STEAM, UiStyle.LIGHT, 2)
 	fluids.Water = UiStyle.make_pixel_texture(PackedStringArray(["...X...", "..XXX..", "..XXX..", ".XXXXX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX.."]), BLUE, 2)
@@ -150,7 +147,7 @@ func close(resume := true) -> void:
 func _input(event: InputEvent) -> void:
 	if is_open and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var bar := get_node("../TopBar")
-		if bar.energy_at(event.position) or bar.get_node("Statistics").get_global_rect().has_point(event.position):
+		if bar.energy_at(event.position):
 			get_viewport().set_input_as_handled()
 			_open_tab(true)
 			return
@@ -227,12 +224,11 @@ func _scroll(parent: Control, height := 0) -> VBoxContainer:
 	parent.add_child(scroll)
 	return _box(scroll, true, 3)
 
-func _label(parent: Control, caption: String, tint := UiStyle.WHITE, px := 14, stretch := false) -> Label:
+func _label(parent: Control, caption: String, tint := UiStyle.WHITE, role: StringName = &"Label", stretch := false) -> Label:
 	var label := Label.new()
+	UiText.apply(label, role)
 	label.text = caption
 	label.mouse_filter = MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", FONT)
-	label.add_theme_font_size_override("font_size", px)
 	label.add_theme_color_override("font_color", tint)
 	if stretch:
 		label.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -244,10 +240,9 @@ func _button(parent: Control, caption: String, action: Callable, active := false
 	var b := Button.new()
 	b.focus_mode = FOCUS_NONE
 	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	UiText.apply(b, &"Button")
 	b.text = caption
 	b.custom_minimum_size = Vector2(width, 31)
-	b.add_theme_font_override("font", FONT)
-	b.add_theme_font_size_override("font_size", 14)
 	b.add_theme_stylebox_override("normal", UiStyle.soft_style(UiStyle.NAVY_3 if active else UiStyle.NAVY_2, 3, UiStyle.ORANGE if active else UiStyle.NAVY_2, 1))
 	for state in ["hover", "pressed"]:
 		b.add_theme_stylebox_override(state, UiStyle.soft_style(UiStyle.NAVY_3, 3, UiStyle.LIGHT, 1))
@@ -267,6 +262,11 @@ func _texture(parent: Control, texture: Texture2D, extent: int) -> void:
 	icon.texture_filter = TEXTURE_FILTER_NEAREST
 	icon.mouse_filter = MOUSE_FILTER_IGNORE
 	parent.add_child(icon)
+
+func _recipe_arrow(parent: Control, extent := 16) -> void:
+	var arrow := UiIcons.make_icon(parent, "recipe_arrow", Vector2.ZERO, UiStyle.LIGHT, extent)
+	arrow.custom_minimum_size = arrow.size
+	arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 
 func _inner(b: Button) -> HBoxContainer:
 	var inner := _box(b)
@@ -294,14 +294,14 @@ func _build() -> void:
 	tab_buttons.clear()
 	tab_buttons.append(_button(top, _t("Предметы", "Items"), tab_selected.emit.bind(false), not energy, 155))
 	tab_buttons.append(_button(top, _t("Энергосеть", "Power grid"), tab_selected.emit.bind(true), energy, 155))
-	var heading := _label(top, _t("Книга инженера", "Engineer's book"), UiStyle.LIGHT, 16, true)
+	var heading := _label(top, _t("Книга инженера", "Engineer's book"), UiStyle.LIGHT, &"Heading", true)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	periods.clear()
 	for p: int in PERIODS:
 		var caption := _t("30 с", "30 s") if p == 30 else str(roundi(p / 60.0)) + _t(" мин", " min")
 		periods[p] = _button(top, caption, _period.bind(p), period == p, 73)
 	var dismiss := _button(top, "", close, false, 32)
-	_texture(_inner(dismiss), UiStyle.make_pixel_texture(Station.CROSS, UiStyle.LIGHT, 2), 14)
+	UiIcons.set_close_icon(dismiss)
 	var columns := _box(body, false, 14)
 	columns.size_flags_vertical = SIZE_EXPAND_FILL
 	list_panel = _box(columns, true)
@@ -310,11 +310,10 @@ func _build() -> void:
 	search_field = UiStyle.make_search_field(list_panel, Rect2(), _t("Поиск", "Search"))
 	search_field.custom_minimum_size.y = 32
 	search_field.clear_button_enabled = true
-	search_field.add_theme_font_size_override("font_size", 14)
 	search_field.add_theme_constant_override("minimum_character_width", 2)
 	for state in ["normal", "focus"]:
 		search_field.get_theme_stylebox(state).content_margin_left = 31
-	UiStyle.make_magnifier(search_field, Vector2(7, 7), UiStyle.LIGHT)
+	UiIcons.make_icon(search_field, "search", Vector2(7, 7), UiStyle.LIGHT)
 	search_field.text_changed.connect(func(_q: String) -> void:
 		list_scroll.scroll_vertical = 0
 		_catalog())
@@ -462,8 +461,8 @@ func _catalog() -> void:
 		var line := _inner(b)
 		if key != "":
 			_icon(line, key, 28)
-		_label(line, _title(key), UiStyle.WHITE, 13, true)
-		rows[key] = _label(line, "", UiStyle.LIGHT, 13)
+		_label(line, _title(key), UiStyle.WHITE, &"ListItem", true)
+		rows[key] = _label(line, "", UiStyle.LIGHT, &"Metric" if energy else &"Label")
 		_row_value(key)
 	if rows.is_empty():
 		_label(catalog, _t("Нет совпадений", "No matches"), UiStyle.LIGHT)
@@ -507,18 +506,18 @@ func _card() -> void:
 		_button(navigation, _t("< Назад", "< Back"), history_back.emit, false, 80)
 		for i in range(maxi(0, history.size() - 2), history.size()):
 			var caption := _title(history[i][0])
-			var width := FONT.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			var width := UiText.width(&"Caption", caption)
 			var link := _button(navigation, "", _back_to.bind(i), false, mini(116, ceili(width) + 12))
 			link.tooltip_text = caption
 			if width <= 104:
-				_label(_inner(link), caption, UiStyle.LIGHT, 12)
+				_label(_inner(link), caption, UiStyle.LIGHT, &"Caption")
 			else:
 				_icon(_inner(link), history[i][0], 24)
 			_label(navigation, ">", UiStyle.STEEL)
 	if item != "":
 		_icon(navigation, item, 30)
-	_label(navigation, _title(item), UiStyle.WHITE, 16, true)
-	stock = _label(navigation, "", UiStyle.LIGHT, 12)
+	_label(navigation, _title(item), UiStyle.WHITE, &"Heading", true)
+	stock = _label(navigation, "", UiStyle.LIGHT, &"Caption")
 	stock.visible = history.is_empty()
 	_stats()
 	_recipe_page()
@@ -537,7 +536,7 @@ func _stats() -> void:
 	_clear(metrics)
 	if building:
 		var total: int = built.get(item, 0)
-		_label(metrics, _t("Построено на карте: %d шт.", "Built on map: %d") % total, UiStyle.WHITE, 14, true)
+		_label(metrics, _t("Построено на карте: %d шт.", "Built on map: %d") % total, UiStyle.WHITE, &"Label", true)
 		if working.has(item):
 			var active: int = working[item]
 			_label(metrics, _t("Активно: %d", "Active: %d") % active, UiStyle.GREEN if active else UiStyle.LIGHT)
@@ -552,9 +551,9 @@ func _stats() -> void:
 	for i in 3:
 		var col := _box(metrics, true, 1)
 		var tint: Color = [BLUE, UiStyle.ORANGE, UiStyle.LIGHT][i]
-		_label(col, captions[i], tint, 13)
+		_label(col, captions[i], tint, &"MetricName")
 		var value := _box(col) if overview and i == 0 else col
-		var number := _label(value, "", tint, 17)
+		var number := _label(value, "", tint, &"Metric")
 		if overview:
 			grid_numbers.append(number)
 		if i == 2:
@@ -563,7 +562,7 @@ func _stats() -> void:
 			number.text = _num(pair[i]) + _unit()
 		if overview and i == 0:
 			col.custom_minimum_size.x = 266
-			_label(value, _t("(макс. %s)", "(max. %s)") % (_num(installed_watts) + _unit()), UiStyle.LIGHT, 13)
+			_label(value, _t("(макс. %s)", "(max. %s)") % (_num(installed_watts) + _unit()), UiStyle.LIGHT, &"Caption")
 	var sources := {}
 	if energy:
 		if item.is_empty():
@@ -629,18 +628,18 @@ func _machine_order(a: Dictionary, b: Dictionary) -> bool:
 func _machine_rows(sources: Dictionary) -> void:
 	_clear(machines)
 	if energy and not sources.is_empty() and report.seconds > 0:
-		_label(machines, _t("Среднее за %d с", "Average over %d s") % report.seconds, UiStyle.LIGHT, 12)
+		_label(machines, _t("Среднее за %d с", "Average over %d s") % report.seconds, UiStyle.LIGHT, &"Caption")
 	var ordered := sources.values()
 	ordered.sort_custom(_machine_order)
 	for row: Dictionary in ordered:
 		var line := _box(machines, false, 9)
 		_icon(line, row.name, 24)
-		_label(line, _title(row.name), UiStyle.WHITE, 13, true)
+		_label(line, _title(row.name), UiStyle.WHITE, &"ListItem", true)
 		if row.has("cell"):
-			_label(line, str(row.cell), UiStyle.LIGHT, 13)
+			_label(line, str(row.cell), UiStyle.LIGHT, &"Label")
 		for i in 2:
 			var tint := UiStyle.LIGHT if row.rate[i] == 0 else BLUE if i == 0 else UiStyle.ORANGE
-			var number := _label(line, _num(row.rate[i]) + _unit(), tint, 13)
+			var number := _label(line, _num(row.rate[i]) + _unit(), tint, &"Metric" if energy else &"MinuteRate")
 			number.custom_minimum_size.x = 102
 			number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if sources.is_empty():
@@ -664,7 +663,7 @@ func _link(line: Control, key: String, amount := 0) -> Button:
 	b.tooltip_text = _title(key)
 	b.set_meta("item", key)
 	if amount:
-		_label(content, "×" + str(amount), UiStyle.WHITE, 13)
+		_label(content, "×" + str(amount), UiStyle.WHITE, &"Label")
 	return b
 
 func _construction(cost: Dictionary) -> void:
@@ -679,18 +678,18 @@ func _construction(cost: Dictionary) -> void:
 	var picture := _box(frame, true)
 	_icon(picture, item, 88)
 	var footprint := Database.get_building_size(item)
-	var size_label := _label(picture, "%d × %d" % [footprint.x, footprint.y], UiStyle.LIGHT, 13)
+	var size_label := _label(picture, "%d × %d" % [footprint.x, footprint.y], UiStyle.LIGHT, &"Label")
 	size_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var parts := _box(layout, true, 3)
 	var captions := _box(parts)
-	_label(captions, _t("Строительство", "Construction"), UiStyle.WHITE, 14, true)
-	_label(captions, _t("Инвентарь / Цена", "Inventory / Cost"), UiStyle.LIGHT, 12)
+	_label(captions, _t("Строительство", "Construction"), UiStyle.WHITE, &"Category", true)
+	_label(captions, _t("Инвентарь / Цена", "Inventory / Cost"), UiStyle.LIGHT, &"Caption")
 	for key: String in cost:
 		var button := _button(parts, "", item_selected.emit.bind(key))
 		var content := _inner(button)
 		_icon(content, key)
-		_label(content, _title(key), UiStyle.WHITE, 13, true)
-		cost_counts[_label(content, "", UiStyle.LIGHT, 14)] = key
+		_label(content, _title(key), UiStyle.WHITE, &"ListItem", true)
+		cost_counts[_label(content, "", UiStyle.LIGHT, &"Label")] = key
 	_refresh_stock()
 
 func _direction(value: bool) -> void:
@@ -715,7 +714,7 @@ func _recipe_page() -> void:
 			_construction(cost)
 		var methods := _get_station_recipes(item)
 		if not methods.is_empty():
-			_label(cost_panel, _t("Рецепты", "Recipes"), UiStyle.LIGHT)
+			_label(cost_panel, _t("Рецепты", "Recipes"), UiStyle.LIGHT, &"Category")
 			for recipe: String in methods:
 				_recipe_row(recipe)
 		else:
@@ -727,10 +726,10 @@ func _recipe_page() -> void:
 		direction_buttons.append(button)
 		var inner := _inner(button)
 		if not side:
-			_texture(inner, arrow, 16)
+			_recipe_arrow(inner)
 		_icon(inner, item, 28)
 		if side:
-			_texture(inner, arrow, 16)
+			_recipe_arrow(inner)
 	if not reverse:
 		_sources()
 	for recipe: String in (_get_recipes_using(item) if reverse else _get_recipes_making(item)):
@@ -770,17 +769,17 @@ func _source_row(key: String, source: String) -> void:
 		tile.atlas = load(Deposits.ATLAS)
 		tile.region = Rect2(Vector2(deposit.SingleAtlas[0]) * 16, Vector2(16, 16))
 		_texture(line, tile, 32)
-		_label(line, _t("Залежь", "Deposit"), UiStyle.LIGHT, 13)
+		_label(line, _t("Залежь", "Deposit"), UiStyle.LIGHT, &"Label")
 	elif key == "Wood":
-		_label(line, _t("Дерево", "Tree"), UiStyle.LIGHT, 13)
+		_label(line, _t("Дерево", "Tree"), UiStyle.LIGHT, &"Label")
 	else:
-		_label(line, _t("Берег", "Shore"), UiStyle.LIGHT, 13)
+		_label(line, _t("Берег", "Shore"), UiStyle.LIGHT, &"Label")
 	if Database.is_item_open(source):
 		_link(line, source)
-		_label(line, _title(source), UiStyle.LIGHT, 13)
-	_texture(line, arrow, 16)
+		_label(line, _title(source), UiStyle.LIGHT, &"ListItem")
+	_recipe_arrow(line)
 	_link(line, key)
-	_label(line, _title(key), UiStyle.WHITE, 13, true)
+	_label(line, _title(key), UiStyle.WHITE, &"ListItem", true)
 
 func _recipe_row(recipe: String) -> void:
 	var row := _box(recipes, false, 5)
@@ -788,7 +787,7 @@ func _recipe_row(recipe: String) -> void:
 	var data: Dictionary = Database.craftings[recipe]
 	var station := CraftingLogic.get_station_name(data.Station)
 	_link(row, station)
-	var title := _label(row, _title(station), UiStyle.LIGHT, 13, true)
+	var title := _label(row, _title(station), UiStyle.LIGHT, &"ListItem", true)
 	title.custom_minimum_size.x = 76
 	for key: String in data.Ingredients:
 		_link(row, key, data.Ingredients[key])
@@ -800,11 +799,11 @@ func _recipe_row(recipe: String) -> void:
 	timing.size_flags_horizontal = SIZE_FILL
 	timing.custom_minimum_size.x = 64
 	timing.alignment = BoxContainer.ALIGNMENT_CENTER
-	_texture(timing, arrow, 15)
+	_recipe_arrow(timing, 15)
 	var time := _box(timing, false, 3)
 	time.alignment = BoxContainer.ALIGNMENT_CENTER
 	_texture(time, clock, 12)
-	_label(time, _num(seconds) + _t(" с", " s"), UiStyle.LIGHT, 12)
+	_label(time, _num(seconds) + _t(" с", " s"), UiStyle.LIGHT, &"CycleTime")
 	var result := Database.get_recipe_result(recipe)
 	if result != "":
 		_link(row, result, Database.get_recipe_amount(recipe))

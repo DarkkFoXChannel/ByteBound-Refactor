@@ -1,14 +1,11 @@
 extends Control
 
 # Общая вывеска мира. У ресурсов один сегмент соответствует одному удару.
-const FONT: Font = preload("res://Core/Fonts/Monocraft.ttf")
-const FONT_SIZE: int = 18
 const OUTLINE: Color = Color("101321")
 const FACE: Color = Color("202436")
 const INSET: Color = Color("141724")
 const SEGMENT_GAP: int = 2
 const BAR_WIDTH := 120
-const DETAIL_SIZE := 16
 const FLASH_TIME: float = 0.13
 
 var title: String = ""
@@ -41,11 +38,11 @@ func update_tag(key: String, data: Dictionary) -> void:
 	full = data.get("Full", false)
 	detail = data.get("Body", "")
 	progress = data.get("Progress", -1)
-	var name_width: float = FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var name_width: float = UiText.width(&"Heading", title)
 	var width := name_width + 44.0 + (26.0 if full else 0.0)
 	var height := 34.0
 	if detail != "":
-		width = maxf(width, FONT.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_SIZE).x + 20)
+		width = maxf(width, UiText.width(&"Label", detail) + 20)
 		height += 20
 	if maximum > 0 or progress >= 0:
 		width = maxf(width, BAR_WIDTH + 16)
@@ -72,17 +69,17 @@ func _draw() -> void:
 	draw_rect(Rect2(4, 2, w - 8, h - 6), FACE)
 	draw_rect(Rect2(2, 4, w - 4, h - 10), FACE)
 	draw_rect(Rect2(6, 2, w - 12, 2), Color("454b63"))
-	var title_width := FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var title_width := UiText.width(&"Heading", title)
 	var x := floorf(mid - (title_width + 28 + (26 if full else 0)) * 0.5)
 	draw_texture_rect(icon, Rect2(x, 5, 24, 24), false)
-	draw_string(FONT, Vector2(x + 28, 23), title, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color("fff7de"))
+	UiText.draw(self, &"Heading", Vector2(x + 28, 23), title, Color("fff7de"), HORIZONTAL_ALIGNMENT_LEFT, -1)
 	if full:
 		draw_texture_rect(Database.get_item_icon("Backpack"), Rect2(w - 30, 5, 22, 22), false)
 		draw_rect(Rect2(w - 20, 14, 14, 14), OUTLINE)
 		draw_rect(Rect2(w - 19, 15, 12, 12), Color("dc4454"))
 		draw_rect(Rect2(w - 17, 20, 8, 2), Color.WHITE)
 	if detail != "":
-		draw_string(FONT, Vector2(0, 44), detail, HORIZONTAL_ALIGNMENT_CENTER, w, DETAIL_SIZE, Color("c3d6ee"))
+		UiText.draw(self, &"Label", Vector2(0, 44), detail, Color("c3d6ee"), HORIZONTAL_ALIGNMENT_CENTER, w)
 	if maximum <= 0 and progress < 0:
 		return
 	var start := mid - BAR_WIDTH * 0.5

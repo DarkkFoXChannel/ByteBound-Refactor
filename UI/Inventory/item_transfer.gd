@@ -11,7 +11,7 @@ const INVENTORY: String = "Inventory"
 const STORAGE: String = "Storage"
 const WORLD: String = "World"
 const DRAG_THRESHOLD: float = 6.0
-const LABEL_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
+const LABEL_SETTINGS: LabelSettings = preload("res://UI/Theme/quantity.tres")
 const FITS_COLOR: Color = Color(0.22, 0.72, 0.26)
 const NO_SPACE_COLOR: Color = Color(0.85, 0.22, 0.2)
 # Тёмная обводка рамки: на траве и на зелёных окнах цвет иначе теряется
@@ -41,6 +41,7 @@ func _ready() -> void:
 	held_icon.visible = false
 	add_child(held_icon)
 	held_label = Label.new()
+	held_label.texture_filter = UiText.FILTER
 	held_label.label_settings = LABEL_SETTINGS
 	held_label.position = Vector2(20, 12)
 	held_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -362,6 +363,7 @@ func _take(source: String, item: String, amount: int, slot_index: int = -1) -> v
 
 func _pop(text: String, color: Color) -> void:
 	var label: Label = Label.new()
+	label.texture_filter = UiText.FILTER
 	label.text = text
 	label.label_settings = LABEL_SETTINGS
 	label.modulate = color

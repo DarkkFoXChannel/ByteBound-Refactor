@@ -42,7 +42,7 @@ func _build() -> void:
 	column.size = Vector2(WIDTH - 36, HEIGHT - 24)
 	column.add_theme_constant_override("separation", 8)
 	_window.add_child(column)
-	var title: Label = UI.label(column, _t("Управление", "Controls"), 22)
+	var title: Label = UI.label(column, _t("Управление", "Controls"), &"WindowTitle")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var divider: ColorRect = UiStyle.make_divider(column, Rect2(0, 0, column.size.x, 2))
 	divider.custom_minimum_size = Vector2(0, 2)

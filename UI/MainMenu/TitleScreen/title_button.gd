@@ -3,8 +3,6 @@ extends BaseButton
 
 const IDLE: Texture2D = preload("Art/idle.png")
 const ACTIVE: Texture2D = preload("Art/active.png")
-const FONT_SIZE: int = 23
-static var _font: FontFile
 
 @export var text: String:
 	set(value):
@@ -17,17 +15,19 @@ var animated: bool = true
 	set(value):
 		icon = value
 		queue_redraw()
+@export var symbol := ""
 
+var _symbol: TextureRect
+var _shadow: TextureRect
 var _lift: float = 0.0
 var _motion: Tween
 
-static func _static_init() -> void:
-	# Сглаживание, как у текста в макете, только для заглавной сцены.
-	_font = preload("res://Core/Fonts/Monocraft.ttf").duplicate() as FontFile
-	_font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-	_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
-
 func _ready() -> void:
+	texture_filter = TEXTURE_FILTER_NEAREST
+	# Сглаживание только на знаке и его тени. Рамка и Rubik рисуются самой кнопкой.
+	if not symbol.is_empty():
+		_shadow = UiIcons.make_icon(self, symbol, Vector2.ZERO, Color("0a1125"), 33)
+		_symbol = UiIcons.make_icon(self, symbol, Vector2.ZERO, Color.WHITE, 33)
 	if Engine.is_editor_hint():
 		return
 	accessibility_name = text
@@ -68,16 +68,24 @@ func _draw() -> void:
 	# Поля текстуры содержат боковые стрелки и нижнюю тень.
 	var frame := Rect2(-26, lift, size.x + 52, size.y + 3)
 	draw_texture_rect(ACTIVE if active else IDLE, frame, false)
-	if icon:
+	if icon or _symbol:
 		var center := Vector2(size.x * (0.18 if size.x < 300 else 0.11), size.y * 0.48 + lift)
 		var bounds := Rect2(center - Vector2(16.5, 16.5), Vector2(33, 33))
-		draw_texture_rect(icon, Rect2(bounds.position + Vector2(0, 2), bounds.size), false, Color("0a1125"))
-		draw_texture_rect(icon, bounds, false, Color("50ffd2") if active else Color("becfeb"))
-	var baseline: float = (size.y + _font.get_ascent(FONT_SIZE) - _font.get_descent(FONT_SIZE)) * 0.5 - 2
+		var tint := Color("50ffd2") if active else Color("becfeb")
+		if _symbol:
+			_shadow.position = bounds.position + Vector2(0, 2)
+			_symbol.position = bounds.position
+			_symbol.modulate = tint
+		else:
+			draw_texture_rect(icon, Rect2(bounds.position + Vector2(0, 2), bounds.size), false, Color("0a1125"))
+			draw_texture_rect(icon, bounds, false, tint)
+	var font := UiText.face(&"MenuAction")
+	var px := UiText.pixels(&"MenuAction")
+	var baseline: float = (size.y + font.get_ascent(px) - font.get_descent(px)) * 0.5
 	var pos := Vector2(0, baseline + lift)
 	if subtitle != "":
 		pos.y -= 9
-		draw_string(_font, pos + Vector2(0, 20), subtitle, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("c2d7ec"))
+		UiText.draw(self, &"Label", pos + Vector2(0, 20), subtitle, Color("c2d7ec"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	var shade := Color("091c2f") if active else Color("0e1435")
-	draw_string(_font, pos + Vector2(0, 2), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, FONT_SIZE, shade)
-	draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, FONT_SIZE, Color("f8fbff"))
+	UiText.draw(self, &"MenuAction", pos + Vector2(0, 2), text, shade, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	UiText.draw(self, &"MenuAction", pos, text, Color("f8fbff"), HORIZONTAL_ALIGNMENT_CENTER, size.x)

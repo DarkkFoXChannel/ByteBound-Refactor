@@ -4,7 +4,6 @@ extends Control
 const LIFETIME: float = 1.2
 const RISE_SPEED: float = 28.0
 const STACK_STEP: float = 22.0
-const LABEL_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 
 var texts: Array[Dictionary] = []
 
@@ -21,7 +20,7 @@ func _on_floating_text_requested(text: String, world_pos: Vector2, color: Color)
 
 	var label: Label = Label.new()
 	label.text = text
-	label.label_settings = LABEL_SETTINGS
+	UiText.apply(label, &"WorldText")
 	label.modulate = color
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.visible = false

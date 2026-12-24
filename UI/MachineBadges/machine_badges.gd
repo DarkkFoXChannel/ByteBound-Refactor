@@ -9,9 +9,6 @@ extends Node2D
 const RING_OUTER: float = 9.5
 const RING_INNER: float = 7.5
 const ICON_SIZE: float = 12.0
-# Monocraft ровный на 7 (как 21 в окнах): пиксель шрифта совпадает с пикселем мира
-const COUNT_FONT_SIZE: int = 7
-const FONT: Font = preload("res://Core/Fonts/Monocraft.ttf")
 const STATE_COLORS: Dictionary = {
 	"working": Color("5ee05e"), "low_power": Color("f2c224"), "no_power": Color("ff4a4a"),
 	"waiting": Color("5d6c93"), "idle": Color("5d6c93"), "full": Color("ff9a3c"), "paused": Color("8a96b8"),
@@ -37,6 +34,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _ready() -> void:
+	texture_filter = TEXTURE_FILTER_NEAREST
 	z_index = 100
 	_build_base()
 	icons = Node2D.new()
@@ -123,8 +121,7 @@ func _draw() -> void:
 		if count > 0:
 			var text: String = "x%d" % count
 			var at: Vector2 = center + Vector2(RING_OUTER - 2.0, RING_OUTER + 2.0)
-			draw_string_outline(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_FONT_SIZE, 2, Color.BLACK)
-			draw_string(FONT, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_FONT_SIZE, color if state == "full" else COUNT_COLOR)
+			UiText.draw(self, &"BadgeCount", at, text, color if state == "full" else COUNT_COLOR)
 
 func _draw_icons() -> void:
 	for entry in entries:

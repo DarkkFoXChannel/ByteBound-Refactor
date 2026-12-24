@@ -15,6 +15,6 @@
 
 ## Благодарности и лицензии
 
-Шрифт **Monocraft** — [IdreesInc/Monocraft](https://github.com/IdreesInc/Monocraft), лицензия SIL Open Font License 1.1. Информация о лицензии находится в `Core/Fonts/Monocraft-OFL.txt`.
+Шрифт **Rubik** — [googlefonts/rubik](https://github.com/googlefonts/rubik), лицензия SIL Open Font License 1.1. Текст лицензии находится в `Core/Fonts/Rubik/OFL.txt`.
 
 Часть игровых графических ресурсов взята из **Automation Asset Pack by Mwaayk**: [страница автора](https://mwaayk.itch.io). Ассет-пак используется в проекте; исходные файлы набора не предназначены для отдельного распространения. Условия использования и распространения определяются лицензией автора.

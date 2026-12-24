@@ -3,7 +3,6 @@ extends RefCounted
 # Общие детали окон построек. Склад и верстак дисков получают внешнюю рамку от инвентаря.
 const FACE := Color("181e2e")
 const SECTION := Color("1e263b")
-const CROSS := ["X.....X", ".X...X.", "..X.X..", "...X...", "..X.X..", ".X...X.", "X.....X"]
 
 static func column(parent: MarginContainer, width: int) -> VBoxContainer:
 	var panel := PanelContainer.new()
@@ -31,7 +30,7 @@ static func button(parent: Control, dimensions: Vector2, action: Callable) -> Bu
 	return btn
 
 static func caption(parent: Control, text: String) -> Label:
-	var label := UiStyle.make_label(parent, text, Vector2.ZERO)
+	var label := UiStyle.make_label(parent, text, Vector2.ZERO, UiStyle.WHITE, &"Action")
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -50,15 +49,13 @@ static func header(parent: Control, item: String, close: Callable) -> HBoxContai
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	row.add_child(icon)
-	var title := UiStyle.make_label(row, "", Vector2.ZERO)
+	var title := UiStyle.make_label(row, "", Vector2.ZERO, UiStyle.WHITE, &"Heading")
 	title.name = "Title"
-	title.label_settings.font_size = 14
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var dismiss := button(row, Vector2(24, 24), close)
 	dismiss.name = "Close"
-	dismiss.icon = UiStyle.make_pixel_texture(CROSS, UiStyle.LIGHT, 2)
-	dismiss.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiIcons.set_close_icon(dismiss)
 	set_title(row, item)
 	return row
 

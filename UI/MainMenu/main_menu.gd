@@ -165,7 +165,7 @@ func _load_list(page: int = 0) -> void:
 	if count > 1:
 		footer.add_spacer(false)
 		UI.button(footer, "Prev", "", _load_list.bind(_page - 1), "chevron-left").disabled = _page == 0
-		UI.label(footer, "%d / %d" % [_page + 1, count], 16)
+		UI.label(footer, "%d / %d" % [_page + 1, count], &"Label")
 		UI.button(footer, "Next", "", _load_list.bind(_page + 1), "chevron-right").disabled = _page + 1 >= count
 	if not cards.get_child_count():
 		back.grab_focus()
@@ -187,8 +187,8 @@ func _world_card(parent: Control, world: Dictionary, index: int) -> void:
 	info.mouse_filter = MOUSE_FILTER_IGNORE
 	info.size_flags_vertical = SIZE_SHRINK_CENTER
 	info.size_flags_horizontal = SIZE_EXPAND_FILL
-	UI.label(info, world.title, 20).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	UI.label(info, _time_text(world), 15, UI.MUTED if world.valid else UI.WARNING)
+	UI.label(info, world.title, &"WorldName").text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UI.label(info, _time_text(world), &"Caption", UI.MUTED if world.valid else UI.WARNING)
 	if world.valid:
 		var arrow := TextureRect.new()
 		arrow.texture = preload("res://UI/MainMenu/TitleScreen/Art/chevron-right.svg")
@@ -204,19 +204,19 @@ func _world_card(parent: Control, world: Dictionary, index: int) -> void:
 
 func _details(world: Dictionary) -> void:
 	var content: VBoxContainer = _panel(_t("Мой мир", "My world"), _load_list.bind(_page), 540)
-	UI.label(content, world.title, 22).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UI.label(content, world.title, &"WindowTitle").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if world.valid:
 		UI.preview(content, previews.for_seed(world.seed_value), 320)
-		UI.label(content, _t("Сид мира  ", "World seed  ") + str(world.seed_value), 18, UI.MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UI.label(content, _time_text(world), 16, UI.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UI.label(content, _t("Сид мира  ", "World seed  ") + str(world.seed_value), &"MenuText", UI.MINT).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UI.label(content, _time_text(world), &"Label", UI.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var footer: HBoxContainer = UI.row(content)
 	UI.button(footer, "Back", _t("Назад", "Back"), _back, "arrow-left").grab_focus()
 	UI.button(footer, "Delete", _t("Удалить", "Delete"), _confirm_delete.bind(world), "trash", Color("492a3d"), UI.WARNING)
 
 func _confirm_delete(world: Dictionary) -> void:
 	var content: VBoxContainer = _panel(_t("Удалить мир?", "Delete world?"), _details.bind(world), 528)
-	UI.label(content, world.title, 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UI.label(content, _t("Восстановить мир не получится.", "This cannot be undone."), 16, UI.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UI.label(content, world.title, &"WorldName").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UI.label(content, _t("Восстановить мир не получится.", "This cannot be undone."), &"Label", UI.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UI.confirm_actions(content, _back, _delete.bind(world), _t("Удалить", "Delete"), "trash")
 
 func _delete(world: Dictionary) -> void:

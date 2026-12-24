@@ -1,7 +1,6 @@
 extends Control
 
 # Две колонки на интервал. Неполную историю прижимаем к правому краю.
-const FONT := preload("res://Core/Fonts/Monocraft.ttf")
 const BLUE := Color("71c7ff")
 const COLUMNS := 60
 var points: Array[Vector2] = []
@@ -11,6 +10,7 @@ var seconds := 0
 var cursor := -1
 
 func _ready() -> void:
+	texture_filter = UiText.FILTER
 	mouse_exited.connect(func() -> void:
 		cursor = -1
 		queue_redraw())
@@ -66,11 +66,11 @@ func _draw() -> void:
 	for i in divisions + 1:
 		var age := roundi(period * (divisions - i) / float(divisions))
 		var caption := ("−%d" % age if age else "0") + _seconds()
-		var extent := FONT.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var extent := UiText.width(&"Caption", caption)
 		_text(caption, 8 + (width - extent) * i / divisions, size.y - 4)
 
 func _seconds() -> String:
 	return GameManager.settings.menu_text(" с", " s")
 
 func _text(caption: String, x: float, y: float, tint := UiStyle.LIGHT) -> void:
-	draw_string(FONT, Vector2(roundf(x), y), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, tint)
+	UiText.draw(self, &"Caption", Vector2(roundf(x), y), caption, tint)

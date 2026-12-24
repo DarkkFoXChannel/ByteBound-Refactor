@@ -34,7 +34,6 @@ window/stretch/aspect="expand"
 
 [gui]
 
-theme/default_font_multichannel_signed_distance_field=true
 theme/custom="res://UI/Theme/ui_theme.tres"
 
 [input]

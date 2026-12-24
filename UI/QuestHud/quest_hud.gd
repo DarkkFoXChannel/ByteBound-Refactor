@@ -6,7 +6,7 @@ extends Control
 
 signal questbook_requested
 
-const BUTTON_POSITION: Vector2 = UiStyle.HUD_CORNER
+const BUTTON_POSITION: Vector2 = UiStyle.HUD_CORNER + Vector2.RIGHT * UiStyle.HUD_BUTTON_STEP
 const BUTTON_SIZE: float = UiStyle.HUD_BUTTON_SIZE
 const PANEL_WIDTH: float = 320.0
 const PANEL_GAP: float = 4.0
@@ -81,7 +81,7 @@ func _build_button() -> void:
 	_button_hover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_button.add_child(_button_hover)
 
-	_button_icon = UiIcons.make_icon(_button, "questbook", Vector2((BUTTON_SIZE - UiIcons.SIZE) / 2.0, (BUTTON_SIZE - UiIcons.SIZE) / 2.0))
+	_button_icon = UiIcons.make_icon(_button, "book_quests", Vector2(4, 4), UiStyle.WHITE, 20)
 	_button.mouse_entered.connect(_on_button_entered)
 	_button.mouse_exited.connect(_on_button_exited)
 	_button.gui_input.connect(_on_button_input)
@@ -115,7 +115,7 @@ func _build_toast() -> void:
 	# Уведомление о выполненном задании — рядом с кнопкой, поверх мира,
 	# само уходит через несколько секунд
 	_toast = PanelContainer.new()
-	_toast.position = Vector2(BUTTON_POSITION.x + 2 * UiStyle.HUD_BUTTON_STEP + BUTTON_SIZE + TOAST_GAP, BUTTON_POSITION.y)
+	_toast.position = BUTTON_POSITION + Vector2.RIGHT * (BUTTON_SIZE + TOAST_GAP)
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.add_theme_stylebox_override("panel", UiStyle.floating_style())
 	_toast.visible = false
@@ -133,9 +133,9 @@ func _build_toast() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	margin.add_child(row)
-	_toast_mark = _label("", 12, UiStyle.GREEN)
+	_toast_mark = _label("", &"Label", UiStyle.GREEN)
 	row.add_child(_toast_mark)
-	_toast_title = _label("", 12, UiStyle.WHITE)
+	_toast_title = _label("", &"Category", UiStyle.WHITE)
 	row.add_child(_toast_title)
 
 func _on_quest_ready(quest: Dictionary) -> void:
@@ -248,7 +248,7 @@ func _rebuild() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 
-	_rows.add_child(_label("Задания", 13, UiStyle.WHITE))
+	_rows.add_child(_label("Задания", &"Heading", UiStyle.WHITE))
 	_rows.add_child(_divider())
 
 	var goals: Array[Dictionary] = []
@@ -257,7 +257,7 @@ func _rebuild() -> void:
 	for goal in goals:
 		_add_goal(goal)
 	if goals.is_empty() and not _rewards_available:
-		_rows.add_child(_label("Все задания завершены", 12, UiStyle.STEEL))
+		_rows.add_child(_label("Все задания завершены", &"Label", UiStyle.STEEL))
 	if _rewards_available:
 		_rows.add_child(_divider())
 		_add_rewards()
@@ -274,11 +274,11 @@ func _add_goal(goal: Dictionary) -> void:
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(dot)
-	var title: Label = _label(QuestbookData.translated(goal, "Title"), 13, UiStyle.WHITE)
+	var title: Label = _label(QuestbookData.translated(goal, "Title"), &"Heading", UiStyle.WHITE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title)
 	if is_ready:
-		row.add_child(_label("награда", 11, UiStyle.ORANGE))
+		row.add_child(_label("награда", &"Caption", UiStyle.ORANGE))
 	_rows.add_child(row)
 	for requirement in GameManager.tutorial.get_goal_requirements(goal):
 		_add_requirement(requirement)
@@ -305,16 +305,16 @@ func _add_requirement(requirement: Dictionary) -> void:
 	row.add_child(icon)
 
 	var met: bool = bool(requirement.get("Met", false))
-	var name_label: Label = _label(String(requirement.get("Label", "")), 12, Color(UiStyle.GREEN, 0.8) if met else UiStyle.LIGHT)
+	var name_label: Label = _label(String(requirement.get("Label", "")), &"Label", Color(UiStyle.GREEN, 0.8) if met else UiStyle.LIGHT)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
 
-	var check: Label = _label("✓" if met else "", 12, UiStyle.GREEN)
+	var check: Label = _label("✓" if met else "", &"Label", UiStyle.GREEN)
 	check.custom_minimum_size = Vector2(10, 0)
 	check.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(check)
 
-	var progress: Label = _label("%d / %d" % [int(requirement.get("Current", 0)), int(requirement.get("Amount", 0))], 12, UiStyle.GREEN if met else UiStyle.WHITE)
+	var progress: Label = _label("%d / %d" % [int(requirement.get("Current", 0)), int(requirement.get("Amount", 0))], &"Label", UiStyle.GREEN if met else UiStyle.WHITE)
 	progress.custom_minimum_size = Vector2(66, 0)
 	progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(progress)
@@ -330,16 +330,16 @@ func _add_rewards() -> void:
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(dot)
-	var label: Label = _label("Есть неполученные награды", 11, UiStyle.ORANGE)
+	var label: Label = _label("Есть неполученные награды", &"Caption", UiStyle.ORANGE)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 	_rows.add_child(row)
 
-func _label(text: String, font_size: int, color: Color) -> Label:
+func _label(text: String, role: StringName, color: Color) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", font_size)
+	UiText.apply(label, role)
 	label.add_theme_color_override("font_color", color)
 	return label
 

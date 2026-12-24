@@ -60,7 +60,6 @@ const ITEM_NAMES_RU := {
 
 static func item_title(item: String) -> String:
 	return GameManager.settings.menu_text(ITEM_NAMES_RU.get(item, item), item)
-const MAGNIFIER: PackedStringArray = ["..XXX....", ".X...X...", "X.....X..", "X.....X..", "X.....X..", ".X...X...", "..XXX.X..", ".......X.", "........X"]
 
 static func panel_style(bg: Color = NAVY_1, border: Color = Color.BLACK) -> StyleBoxFlat:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
@@ -159,7 +158,7 @@ static func resize_panel(panel: Panel, new_size: Vector2) -> void:
 	var bevel: Control = panel.get_child(0)
 	bevel.size = new_size - bevel.position * 2.0
 
-# Заголовок окна — крупнее заголовков внутри окна (21 — шрифт Monocraft на нём ровный)
+# Заголовок окна крупнее заголовков разделов.
 static func make_window_title(parent: Control, text: String, position: Vector2) -> Label:
 	var label: Label = make_label(parent, text, position)
 	label.label_settings = load("res://UI/Theme/window_title.tres")
@@ -225,20 +224,19 @@ static func make_frame(parent: Control, rect: Rect2, color: Color = ORANGE, widt
 	parent.add_child(panel)
 	return panel
 
-static func make_label(parent: Control, text: String, position: Vector2, color: Color = WHITE, is_title: bool = false) -> Label:
+static func make_label(parent: Control, text: String, position: Vector2, color: Color = WHITE, role: StringName = &"Label") -> Label:
 	var label: Label = Label.new()
-	var settings: LabelSettings = load("res://UI/Theme/title.tres" if is_title else "res://UI/Theme/text.tres").duplicate()
-	settings.font_color = color
-	label.label_settings = settings
+	UiText.apply(label, role)
+	UiText.set_label(label, UiText.settings(role, color))
 	label.text = text
 	label.position = position
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
 	return label
 
-# Обозначение клавиши внутри кнопки. При снятой привязке остаётся сама кнопка.
+# Обозначение клавиши на нижней границе слота. При снятой привязке остаётся сама кнопка.
 static func make_keycap(parent: Control, action: String) -> Label:
-	var key := make_label(parent, "", Vector2.ZERO)
+	var key := make_label(parent, "", Vector2.ZERO, WHITE, &"Keycap")
 	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var style := panel_style(NAVY_0, STEEL)
@@ -257,24 +255,19 @@ static func update_keycap(key: Label, action: String) -> void:
 	var binding: String = GameManager.settings.get_binding_text(action)
 	key.text = NAMES.get(binding, binding.replace("Kp ", "K"))
 	key.visible = GameManager.settings.get_binding_key(action) != 0
-	key.size = Vector2(maxf(18, key.get_minimum_size().x + 8), 18)
+	key.size = Vector2(maxf(14, key.get_minimum_size().x + 6), 14)
 
 # Поле поиска: тёмное, в фокусе рамка светлее, шрифт окон
 static func make_search_field(parent: Control, rect: Rect2, placeholder: String) -> LineEdit:
 	var field: LineEdit = LineEdit.new()
+	UiText.apply(field, &"LineEdit")
 	field.position = rect.position
 	field.size = rect.size
 	field.placeholder_text = placeholder
 	field.add_theme_stylebox_override("normal", panel_style(NAVY_0, NAVY_3))
 	field.add_theme_stylebox_override("focus", panel_style(NAVY_0, STEEL))
-	field.add_theme_font_override("font", load("res://Core/Fonts/Monocraft.ttf"))
-	field.add_theme_font_size_override("font_size", 12)
 	parent.add_child(field)
 	return field
-
-# Лупа для полей поиска: пиксельный рисунок 9×9, увеличенный вдвое
-static func make_magnifier(parent: Control, position: Vector2, color: Color = STEEL) -> TextureRect:
-	return make_pixel_icon(parent, MAGNIFIER, position, color)
 
 # Значок из пиксельного рисунка строками («X» — пиксель цвета color), увеличенный в pixel раз
 static func make_pixel_icon(parent: Control, pattern: PackedStringArray, position: Vector2, color: Color, pixel: int = 2) -> TextureRect:
@@ -311,6 +304,18 @@ static func make_icon(parent: Control, item: String, rect: Rect2, faded: bool = 
 		icon.modulate = Color(0.55, 0.55, 0.6, 0.8)
 	parent.add_child(icon)
 	return icon
+
+# Правый нижний угол остаётся на месте и в узком лотке, и в ячейке 48×48.
+static func make_count(slot: Control, text: String, color := WHITE, role: StringName = &"Quantity") -> Label:
+	if UiText.width(role, text) > slot.size.x - 4:
+		role = &"CompactQuantity"
+	var label := make_label(slot, text, Vector2.ZERO, color, role)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.offset_right = -3
+	label.offset_bottom = -1
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	return label
 
 # Число в ячейке: большие — короче (12k, 2M), чтобы влезали в угол
 static func format_count(amount: int) -> String:

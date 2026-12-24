@@ -2,28 +2,28 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://biojrgutckfx4"
-path="res://.godot/imported/Monocraft.ttf-4a1e0e7928fd4f62b7c645a7c36fa66a.fontdata"
+uid="uid://m4g3iy2t248y"
+path="res://.godot/imported/Rubik.ttf-24a7417ab5978f0f3de12d1711318619.fontdata"
 
 [deps]
 
-source_file="res://Core/Fonts/Monocraft.ttf"
-dest_files=["res://.godot/imported/Monocraft.ttf-4a1e0e7928fd4f62b7c645a7c36fa66a.fontdata"]
+source_file="res://Core/Fonts/Rubik/Rubik.ttf"
+dest_files=["res://.godot/imported/Rubik.ttf-24a7417ab5978f0f3de12d1711318619.fontdata"]
 
 [params]
 
 Rendering=null
-antialiasing=0
+antialiasing=1
 generate_mipmaps=false
 disable_embedded_bitmaps=true
 multichannel_signed_distance_field=false
 msdf_pixel_range=8
 msdf_size=48
-allow_system_fallback=true
+allow_system_fallback=false
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=0
-subpixel_positioning=0
+hinting=3
+subpixel_positioning=4
 keep_rounding_remainders=true
 oversampling=0.0
 Fallbacks=null

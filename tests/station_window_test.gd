@@ -59,7 +59,23 @@ func check_formula_item(icon: TextureRect) -> void:
 	var amount: Label = icon.get_node("Count")
 	var count := amount.get_global_rect()
 	check(box.size == Vector2(32, 32) and icon.texture != null and icon.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "чёткая иконка 32 × 32")
-	check(amount.label_settings.font_size >= 12 and fits(amount) and box.encloses(count) and count.end == box.end, "количество %s в нижнем правом углу %s" % [amount.text, count])
+	if station.recipe_card_view:
+		var rate: Label = icon.get_node("PerMinute")
+		var lower := rate.get_global_rect()
+		check(box.position.y == icon.get_parent().global_position.y + (2 if icon.name == "Output" else 0), "иконки на 2 px выше")
+		check(amount.label_settings.font_size == UiText.pixels(&"AssemblerQuantity") and fits(amount) and count.get_center().x == box.get_center().x and count.position.y == box.end.y, "белое количество %s по центру под иконкой" % amount.text)
+		check(fits(rate) and lower.get_center().x == box.get_center().x and lower.position.y == count.end.y + 1 and not count.intersects(lower) and rate.mouse_filter == Control.MOUSE_FILTER_IGNORE, "минутное количество %s под %s, без наложения" % [rate.text, amount.text])
+		check(amount.label_settings.font == UiText.face(&"Quantity") and rate.label_settings.font == amount.label_settings.font, "оба количества Medium")
+		check_white(amount)
+	else:
+		var width := amount.label_settings.font.get_string_size(amount.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		check(amount.label_settings.font_size == (UiText.pixels(&"CompactQuantity") if width > 32 else UiText.pixels(&"Quantity")) and fits(amount) and box.encloses(count) and count.end == box.end, "количество %s в нижнем правом углу %s" % [amount.text, count])
+		check(not icon.has_node("PerMinute"), "нет минутной строки у " + station.machine.item_name)
+
+func check_white(label: Label) -> void:
+	var style := label.label_settings
+	check(style.font_size == 14 and label.material == UiText.digit_snap, "количество в сборщике 14 px с привязкой к пикселям")
+	check(style.font_color == Color.WHITE and style.outline_color == Color.BLACK and style.outline_size == 2 and label.modulate == Color.WHITE and label.get_parent().modulate == Color.WHITE, "неизменное белое количество с чёрной обводкой " + label.text)
 
 func work_geometry() -> Array:
 	return [gm.player_inventory_ui.panel.get_global_rect(), station.work.get_global_rect(),
@@ -82,15 +98,23 @@ func check_layout() -> void:
 	var axis := column.get_center().x
 	var window: Control = station.window
 	var work: PanelContainer = window.find_child("Work", true, false)
+	var drill := station.machine is Drill
 	var progress: Control = work.find_child("Progress", true, false)
 	var progress_rect := progress.get_global_rect()
-	check(frame.size.x == column.size.x + (201 if station.list_scroll else 14) and progress_rect.size == Vector2(60, 18) and progress_rect.get_center().x == axis, "%s — рабочая стрелка %.1f, отклонение %.1f" % [station.machine.item_name, progress_rect.get_center().x, progress_rect.get_center().x - axis])
+	check(frame.size.x == column.size.x + (235 if station.list_scroll else 14) and progress_rect.size == Vector2(60, 18) and progress_rect.get_center().x == axis, "%s — рабочая стрелка %.1f, отклонение %.1f" % [station.machine.item_name, progress_rect.get_center().x, progress_rect.get_center().x - axis])
+	var recipe_cards: bool = station.recipe_card_view != null
+	var side := 48 if recipe_cards or drill else 38
 	var last_input := 0.0
+	var last_y := -INF
 	for cell: Dictionary in station.transfer_cells:
 		var slot: Rect2 = cell.Control.get_global_rect()
 		check(work.get_global_rect().encloses(slot) and not progress_rect.intersects(slot), "стрелка не перекрывает " + cell.Item)
 		if cell.Kind == "in":
+			if last_input > 0 and slot.position.y != last_y:
+				check(recipe_cards and slot.position.y == last_y + 52 and last_input == progress_rect.position.x - 6, "следующая строка входов")
+				last_input = 0.0
 			check(slot.position.x >= last_input + 4, "между входами есть зазор")
+			last_y = slot.position.y
 			last_input = slot.end.x
 		elif cell.Kind == "out":
 			check(slot.position.x == progress_rect.end.x + 6, "выход сразу за стрелкой")
@@ -103,8 +127,8 @@ func check_layout() -> void:
 			last_input = gauge.end.x
 		check(last_input == progress_rect.position.x - 6, "последний вход у стрелки")
 	var skin: StyleBoxFlat = work.get_theme_stylebox("panel")
-	check(skin.bg_color == Color("24304a") and work.size.x == (420 if station.methods_scroll else 276) and work.get_global_rect().get_center().x == axis and work.get_global_rect().get_center().x == pocket.get_center().x and work.get_global_rect().end.y + 4 == pocket.position.y, "отдельная рабочая панель сразу над сеткой")
-	check(pocket.size == Vector2(248, 134) and frame.encloses(pocket) and not gm.player_inventory_ui.header.is_visible_in_tree(), "карман без заголовка в общей рамке")
+	check(skin.bg_color == Color("24304a") and work.size.x == (420 if station.methods_scroll else 318 if drill else 276) and work.get_global_rect().get_center().x == axis and work.get_global_rect().get_center().x == pocket.get_center().x and work.get_global_rect().end.y + 4 == pocket.position.y, "отдельная рабочая панель сразу над сеткой")
+	check(pocket.size == (Vector2(318, 168) if recipe_cards or drill else Vector2(248, 134)) and frame.encloses(pocket) and not gm.player_inventory_ui.header.is_visible_in_tree(), "карман без заголовка в общей рамке")
 	if station.list_scroll:
 		var left: Rect2 = window.find_child("Products", true, false).get_global_rect()
 		check(left.end.y == pocket.end.y and left.end.x < work.get_global_rect().position.x, "каталог во всю высоту слева")
@@ -117,8 +141,8 @@ func check_layout() -> void:
 		var meter: Rect2 = station.power_bar.get_global_rect()
 		var lamp: Rect2 = station.power_bolt.get_parent().get_global_rect()
 		check(station.power_bar.get_theme_stylebox("fill").bg_color == palette.YELLOW, "жёлтая шкала расхода")
-		check(lamp.size == Vector2(38, 38) and lamp.end.x == progress_rect.position.x - 6 and lamp.end.y == work.get_global_rect().end.y - 4, "молния на оси топлива")
-		check(meter.size == Vector2(8, 38) and station.power_bar.fill_mode == ProgressBar.FILL_BOTTOM_TO_TOP and meter.position == lamp.position + Vector2(40, 0), "вертикальная шкала 8×38, зазор 2 px")
+		check(lamp.size == Vector2.ONE * side and lamp.end.x == progress_rect.position.x - (16 if drill else 6) and lamp.end.y == work.get_global_rect().end.y - 4, "молния на оси топлива")
+		check(meter.size == Vector2(8, side) and station.power_bar.fill_mode == ProgressBar.FILL_BOTTOM_TO_TOP and meter.position == lamp.position + Vector2(side + 2, 0), "вертикальная шкала по высоте слота, зазор 2 px")
 		check(work.get_global_rect().encloses(lamp.merge(meter)) and not station.get_drop_rect().intersects(lamp.merge(meter)), "молния и шкала вне зоны переноса")
 		for node: Control in work.find_child("PowerSupply", true, false).find_children("*", "Control", true, false):
 			check(node.mouse_filter == Control.MOUSE_FILTER_IGNORE and node.focus_mode == Control.FOCUS_NONE, "индикатор не принимает ввод " + node.name)
@@ -138,20 +162,36 @@ func check_layout() -> void:
 	check(not window.find_child("ProductTitle", true, false) and viewport.position.y == panel.position.y + 5 and viewport.end.y == panel.end.y - 5, "способы без заголовка, отступы сверху и снизу вне прокрутки")
 	var methods: VBoxContainer = station.methods_scroll.find_child("Methods", true, false)
 	check(panel.size.x == 420 and panel.get_center().x == axis and pocket.get_center().x == axis, "панель рецептов и сетка по центру")
-	check(viewport.size.y in [130.0, 175.0] and methods.get_theme_constant("separation") == 5, "список вмещает три или четыре строки с зазором 5 px")
+	var row_height: int = station.recipe_card_view.CARD_HEIGHT if recipe_cards else 40
+	var row_gap := 3 if recipe_cards else 5
+	check(viewport.size.y in ([float(row_height * 2 + row_gap)] if recipe_cards else [130.0, 175.0]) and methods.get_theme_constant("separation") == row_gap, "список вмещает две карточки рецепта или три / четыре обычные строки")
 	for row: Button in methods.get_children():
 		var bounds := row.get_global_rect()
 		if row.get_index() > 0:
-			check(bounds.position.y - method(row.get_index() - 1).get_global_rect().end.y == 5, "между способами 5 px")
-		check(bounds.position.x == panel.position.x + 10 and bounds.end.x == panel.end.x - 10 and bounds.size == Vector2(400, 40), "оба края плашки внутри панели")
+			check(bounds.position.y - method(row.get_index() - 1).get_global_rect().end.y == row_gap, "между карточками верное расстояние")
+		check(bounds.position.x == panel.position.x + 10 and bounds.end.x == panel.end.x - 10 and bounds.size == Vector2(400, row_height), "оба края плашки внутри панели")
 		var inputs: HBoxContainer = row.get_node("Inputs")
 		check(inputs.mouse_filter == Control.MOUSE_FILTER_IGNORE and bounds.encloses(inputs.get_global_rect()), "входы без подложки")
 		var arrow: Rect2 = row.get_node("Arrow").get_global_rect()
 		var output: Rect2 = row.get_node("Output").get_global_rect()
 		var time: Rect2 = row.get_node("Time").get_global_rect()
-		check(arrow.get_center().x == axis and arrow.get_center().y == time.get_center().y and output.position.x == arrow.end.x + 8, "стрелка %.1f, отклонение %.1f, выход рядом" % [arrow.get_center().x, arrow.get_center().x - axis])
+		check(arrow.get_center().x == axis and arrow.get_center().y == bounds.position.y + 20 and time.get_center().y == arrow.get_center().y and output.position.x == arrow.end.x + 8, "стрелка %.1f, отклонение %.1f, выход рядом" % [arrow.get_center().x, arrow.get_center().x - axis])
 		check_formula_item(row.get_node("Output"))
 		check(time.position.x > output.end.x and time.end.x == bounds.end.x - 8 and fits(row.get_node("Time")), "время целиком справа")
+		if recipe_cards:
+			var clock: Rect2 = row.get_node("TimeClock").get_global_rect()
+			var minute_clock: Rect2 = row.get_node("MinuteClock").get_global_rect()
+			var minute: Label = row.get_node("Minute")
+			var minute_center: float = bounds.position.y + (station.recipe_card_view.RATE_TOP + station.recipe_card_view.CARD_HEIGHT - 1) * 0.5
+			check(clock.get_center().y == arrow.get_center().y and minute_clock.get_center().y == minute_center, "часы на оси стрелки и в центре нижней полосы")
+			for number: Label in [row.get_node("Time"), minute] + row.find_children("PerMinute", "Label", true, false):
+				var center := clock.get_center().y if number.name == "Time" else minute_clock.get_center().y
+				var role := &"AssemblerTime" if number.name == "Time" else &"AssemblerRate"
+				check(number.material == UiText.digit_snap and number.label_settings.font_size == 14 and number.label_settings.font == UiText.face(role) and number.get_theme_stylebox("normal").get_margin(SIDE_TOP) == 1, "привязка цифр к пикселям " + role)
+				check(absf(number.get_global_rect().get_center().y - center) <= 0.5 and bounds.encloses(number.get_global_rect()), "центр числа у часов " + number.text)
+			check(clock.position.x == minute_clock.position.x and clock.position.x == method().get_node("TimeClock").global_position.x and time.position.x - clock.end.x == 5 and minute.get_global_rect().position.x - minute_clock.end.x == 5, "общая ось часов и зазор 5 px")
+			check(row.get_node("Time").horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and minute.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT, "оба времени по левому краю")
+			check(minute.text == "60" and fits(minute) and minute.get_global_rect().end.x == time.end.x and minute.get_global_rect().position.y == row.get_node("Output/PerMinute").get_global_rect().position.y, "60 на уровне минутных значений")
 		var edge := bounds.position.x
 		for component: Control in inputs.get_children():
 			var box := component.get_global_rect()
@@ -160,12 +200,15 @@ func check_layout() -> void:
 			if component is TextureRect:
 				check_formula_item(component)
 			else:
-				check(component.text == "+" and component.label_settings.font_size == 12 and fits(component), "плюс помещается")
+				check(component.text == "+" and component.label_settings.font_size == 16 and fits(component), "плюс помещается")
 		check(edge == arrow.position.x - 8, "ингредиенты справа у стрелки")
 	for group in [methods, station.list_scroll.get_child(0)] if station.list_scroll else [methods]:
 		for button: Button in group.get_children():
 			for state in ["normal", "hover", "pressed"]:
 				var style: StyleBoxFlat = button.get_theme_stylebox(state)
+				if recipe_cards and group == methods:
+					check(style.border_width_top == 1 and style.border_width_bottom == 1 and style.border_width_right == 1 and style.border_width_left in [1, 3], "единая рамка карточки " + state)
+					continue
 				if style.border_width_top or style.border_width_right or style.border_width_bottom or (style.border_width_left and style.border_color != Color("ff9a3c")):
 					check(false, "лишняя обводка " + state)
 
@@ -191,6 +234,116 @@ func take_output(item: String) -> void:
 
 func method(index: int = 0) -> Button:
 	return station.methods_scroll.find_child("Methods", true, false).get_child(index)
+
+func check_circuit(index: int, seconds: String, expected: Array) -> void:
+	var row := method(index)
+	var inputs := row.get_node("Inputs")
+	var rates := [inputs.get_child(0).get_node("PerMinute").text,
+		inputs.get_child(2).get_node("PerMinute").text, row.get_node("Output/PerMinute").text]
+	check(row.get_node("Time").text == seconds and rates == expected, "электросхема, цикл %s, за минуту %s" % [row.get_node("Time").text, rates])
+	check(station.methods_scroll.get_global_rect().encloses(row.get_global_rect()), "карточка видна целиком")
+
+func check_assembler(assembler: Node) -> void:
+	var slots: Array = gm.player_inventory_ui.slots
+	var prior: LabelSettings = slots[0].amount_label.label_settings
+	var prior_filter: int = slots[0].amount_label.texture_filter
+	var theme := UiText.THEME
+	var font := theme.default_font as FontVariation
+	var bold := theme.get_font("font", "Button") as FontVariation
+	var base := font.base_font as FontFile
+	check(base.get_font_name().begins_with("Rubik") and not base.allow_system_fallback and base.antialiasing == TextServer.FONT_ANTIALIASING_GRAY, "Rubik со сглаживанием")
+	check(bold.base_font == base and font.variation_embolden == 0 and bold.variation_embolden == 0, "два настоящих начертания")
+	var ts := TextServerManager.get_primary_interface()
+	for face: FontVariation in [font, bold]:
+		var axes := ts.font_get_variation_coordinates(face.get_rids()[0])
+		check(axes.get(2003265652) == (500 if face == font else 600), "применённый вес Rubik " + str(axes))
+		for symbol: String in "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789×…—→−✓✱«»·":
+			check(face.has_char(symbol.unicode_at(0)), "знак интерфейса " + symbol)
+	check(UiText.width(&"CycleTime", "0123456789") != UiText.width(&"MinuteRate", "0123456789"), "разные метрики времени и скорости")
+	check(theme.default_font_size == 16, "размер основного текста")
+	for role: String in ["normal_font", "bold_font", "italics_font", "bold_italics_font", "mono_font"]:
+		check(theme.get_font(role, "RichTextLabel") == (bold if role.begins_with("bold") else font), "единая гарнитура RichTextLabel " + role)
+	await open(assembler)
+	await gesture(product_tile("Circuit"))
+	check_layout()
+	var field: LineEdit = station.search_field
+	check(field.get_theme_font("font") == font and field.get_theme_font_size("font_size") == 16 and field.texture_filter == UiText.FILTER, "поиск Medium 16 px")
+	for label: Label in station.window.find_children("*", "Label", true, false):
+		if gm.player_inventory_ui.header.is_ancestor_of(label):
+			check(not label.is_visible_in_tree(), "шапка отдельного инвентаря скрыта")
+			continue
+		var style := label.label_settings as UiText
+		check(style.font == (bold if style.role in [&"Heading", &"Category", &"AssemblerTime"] else font), "начертание " + label.text)
+		check(style.font_size == UiText.pixels(style.role) and label.texture_filter == UiText.FILTER, "общая роль " + style.role)
+		if label.text in ["Железная шестерня", "Iron Gear"]:
+			check(fits(label), "название шестерни целиком")
+	check(slots.size() == 18 and slots.all(func(slot: Control) -> bool: return slot.amount_label.label_settings.font == font and slot.amount_label.label_settings.font_size == 14), "весь карман сборщика Medium 14")
+	check_circuit(0, "1", ["180", "60", "60"])
+	check_circuit(1, "4", ["45", "15", "45"])
+	var original: Dictionary = inv.inventory_list.duplicate()
+	await gesture(method(1).get_node("Output/PerMinute"), MOUSE_BUTTON_LEFT, true)
+	check(assembler.auto_recipe == "Board Circuit" and assembler.input.is_empty() and original == inv.inventory_list, "Shift+ЛКМ по минутной строке только назначает рецепт")
+	var board := method(1).get_node("Inputs").get_child(0)
+	var count: Label = board.get_node("Count")
+	var rate: Label = board.get_node("PerMinute")
+	var green := rate.label_settings.font_color
+	await hover(board.get_global_rect().get_center())
+	check_white(count)
+	check(green.g > green.r, "не хватает плат, за минуту зелёным")
+	bus.add_item_to_inventory.emit("Blank Board", 3)
+	await frames(3)
+	check_white(count)
+	check(station.deposit("Blank Board", 2) == 2, "две платы во входе и одна в кармане")
+	await frames(3)
+	var cell: Control = station.transfer_cells[0].Control
+	await hover(cell.get_global_rect().get_center())
+	check_white(cell.find_children("*", "Label", true, false)[0])
+	station.remove("Blank Board", 1)
+	check_white(count)
+	check(rate.label_settings.font_color == green and rate.text == "45", "после удаления со входа сохраняется зелёная производительность")
+	check(station.withdraw("Blank Board") == 1, "остаток платы возвращается в карман")
+	bus.remove_item_from_inventory.emit("Blank Board", 2)
+	assembler.install_upgrade("Motor")
+	assembler.paused = true
+	station.refresh()
+	await frames(4)
+	check_layout()
+	check_circuit(0, "0.67", ["270", "90", "90"])
+	check_circuit(1, "2.67", ["67.5", "22.5", "67.5"])
+	assembler.paused = false
+	assembler.remove_upgrade("Motor")
+	station.refresh()
+	await frames(3)
+	await gesture(method(1).get_node("MinuteClock"), MOUSE_BUTTON_RIGHT)
+	check(assembler.auto_recipe == "" and original == inv.inventory_list, "ПКМ по часам снимает фильтр без переноса")
+	var saved: Dictionary = db.craftings["Motor"]
+	db.craftings["Motor"] = saved.duplicate()
+	db.craftings["Motor"].Time = 123.45
+	station.open(assembler)
+	await frames(4)
+	await gesture(product_tile("Circuit"))
+	var column: Rect2 = method().get_node("Time").get_global_rect()
+	check(column.size.x == ceili(UiText.width(&"CycleTime", "123.45")), "ширина учитывает время у другого продукта")
+	await gesture(product_tile("Motor"))
+	check_layout()
+	check(method().get_node("Time").text == "123.45" and method().get_node("Time").get_global_rect() == column and method().get_node("TimeClock").global_position.x > method().get_node("Output").get_global_rect().end.x, "трёхзначное дробное время без сдвига и наложений")
+	assembler.install_upgrade("Motor")
+	station.refresh()
+	await frames(4)
+	var widest := 0.0
+	for value: String in ["60", "0.67", "2.67", "82.3"]:
+		widest = maxf(widest, UiText.width(&"MinuteRate" if value == "60" else &"CycleTime", value))
+	check(method().get_node("Time").text == "82.3" and method().get_node("Time").size.x == ceili(widest), "ширина пересчитана после установки мотора")
+	assembler.remove_upgrade("Motor")
+	db.craftings["Motor"] = saved
+	var advanced = b.create_building("Advanced Assembler", assembler.cell)
+	b.add_child(advanced)
+	advanced.station = assembler.station # Даже при совпадении списка способов вид определяется постройкой.
+	await open(advanced)
+	check(station.search_field.get_theme_font("font") == prior.font and method().get_node("Time").text == gm.settings.menu_text("1с", "1s"), "другой сборщик с той же station сохранил шрифт и секунды")
+	check(slots.all(func(slot: Control) -> bool: return slot.amount_label.label_settings == prior and slot.amount_label.texture_filter == prior_filter), "шрифт и фильтрация кармана восстановлены при переключении")
+	station.close()
+	advanced.queue_free()
 
 func check_input_grid() -> Array:
 	var recipes: Array = station.get_methods("Motor")
@@ -363,14 +516,36 @@ func run() -> void:
 	await open(drill)
 	await create_timer(0.15).timeout
 	var drill_rect: Rect2 = station.window.get_global_rect()
-	check(station.get_drop_rect().size.x == 276, "бур без рецептов сохранил ширину 276 px")
+	var drill_work_rect: Rect2 = station.work.get_global_rect()
+	var drill_progress: Control = station.work.find_child("Progress", true, false)
+	var drill_output_rect: Rect2 = station.transfer_cells[0].Control.get_global_rect()
+	var drill_ore: TextureRect = station.work.find_child("Ore", true, false)
+	var drill_ore_cell: Control = station.work.find_child("OreCell", true, false)
+	var drill_column: VBoxContainer = station.work.find_child("DrillColumn", true, false)
+	var drill_power_slot: Control = station.power_bolt.get_parent_control()
+	var drill_power_slot_rect: Rect2 = drill_power_slot.get_global_rect()
+	var drill_power_bar_rect: Rect2 = station.power_bar.get_global_rect()
+	var drill_pocket_rect: Rect2 = gm.player_inventory_ui.get_drop_rect()
+	var drill_frame_rect: Rect2 = gm.player_inventory_ui.panel.get_global_rect()
+	var drill_first_slot: Rect2 = gm.player_inventory_ui.slots[0].get_global_rect()
+	var drill_last_slot: Rect2 = gm.player_inventory_ui.slots[17].get_global_rect()
+	var drill_grid_rect := Rect2(drill_first_slot.position, drill_last_slot.end - drill_first_slot.position)
+	print("DRILL_RECT2 window=", drill_rect, " work=", drill_work_rect, " column=", drill_column.get_global_rect(), " ore_cell=", drill_ore_cell.get_global_rect(), " ore=", drill_ore.get_global_rect(), " power_slot=", drill_power_slot_rect, " bolt=", station.power_bolt.get_global_rect(), " bar=", drill_power_bar_rect, " progress=", drill_progress.get_global_rect(), " output=", drill_output_rect, " pocket=", drill_pocket_rect, " grid=", drill_grid_rect, " frame=", drill_frame_rect)
+	check(station.DRILL_WIDTH == 6 * 48 + 5 * 4 and drill_work_rect.size.x >= station.DRILL_WIDTH, "минимальная ширина рассчитана под 6×3 ячейки 48 px и зазоры 4 px")
+	check(drill_column.get_global_rect().size.x == 58 and drill_column.size_flags_horizontal == Control.SIZE_SHRINK_END, "колонка бура занимает только ячейку и место для шкалы у стрелки")
+	check(is_equal_approx(drill_ore.get_global_rect().get_center().x, station.power_bolt.get_global_rect().get_center().x), "центры руды и молнии совпадают по X")
+	check(drill_progress.get_global_rect().get_center().x == drill_work_rect.get_center().x and drill_progress.get_global_rect().position.x - drill_ore_cell.get_global_rect().end.x == 16, "стрелка по центру рабочей панели, входная ячейка близко к стрелке")
+	check(drill_ore_cell.get_global_rect().position.y == drill_output_rect.position.y and drill_progress.get_global_rect().get_center().y == drill_ore_cell.get_global_rect().get_center().y and drill_progress.get_global_rect().get_center().y == drill_output_rect.get_center().y, "руда, стрелка и выход стоят в верхнем ряду, стрелка на одной высоте с их центрами")
+	check(drill_output_rect.size == Vector2(48, 48) and drill_output_rect.position.x == drill_progress.get_global_rect().end.x + station.FLOW_GAP, "выход 48×48 справа от стрелки с рабочим зазором")
+	check(drill_power_slot_rect.position.y == drill_ore_cell.get_global_rect().end.y + station.SLOT_GAP and drill_power_bar_rect.position.x == drill_power_slot_rect.end.x + 2 and drill_power_bar_rect.size.y == 48, "ячейка питания под рудой, шкала справа с зазором 2 px")
+	check(drill_grid_rect.size.x >= 6 * 48 + 5 * 4 and drill_rect.size.x >= drill_grid_rect.size.x + 2 * 5 and drill_rect.encloses(drill_grid_rect), "окно сохраняет по 5 px поля вокруг полной 6×3 сетки")
+	check(gm.player_inventory_ui.slots.all(func(slot: Control) -> bool: return slot.size == Vector2(48, 48)) and drill_frame_rect.encloses(drill_grid_rect), "все 18 ячеек 48×48 и крайние слоты помещаются внутри рамки")
 	check(drill.get_output_belt() != null and not button_texts().has("+") and not button_texts().has("-"), "у бура есть лента, без слотов улучшения")
 	check(drill_rect.merge(gm.player_inventory_ui.get_drop_rect()).get_center().distance_to(station.size / 2.0) <= 1.0, "окно с инвентарём по центру: %s" % drill_rect)
 	var belt_icon: Texture2D = db.get_item_icon("Conveyor Belt")
 	var icons = load("res://UI/Theme/ui_icons.gd")
 	check(not has_texture(belt_icon) and not has_texture(icons.get_texture("mining")), "никаких значков кирки и ленты")
 	check(station.list_scroll == null and station.methods_scroll == null and station.transfer_cells.size() == 1 and has_cell("out", "Coal", false), "у бура только один выходной буфер")
-	check(station.window.find_child("Ore", true, false).get_global_rect().end.x + 6 == station.work.find_child("Progress", true, false).get_global_rect().position.x, "руда рядом со стрелкой")
 	check(station.window.find_child("Ore", true, false).texture == db.get_item_icon("Coal"), "на входе руда из залежи")
 	var original_network = drill.network
 	drill.network = load("res://Entities/Buildings/power_network.gd").new()
@@ -432,9 +607,9 @@ func run() -> void:
 	await frames(15)
 	var rect: Rect2 = station.window.get_global_rect()
 	var ui = gm.player_inventory_ui
-	check(rect.grow(2) == ui.panel.get_global_rect() and rect.size == Vector2(617, 408) and rect.encloses(ui.get_drop_rect()), "станок и инвентарь внутри общей рамки: %s" % rect)
+	check(rect.grow(2) == ui.panel.get_global_rect() and rect.size == Vector2(651, 425) and rect.encloses(ui.get_drop_rect()), "станок и инвентарь внутри общей рамки: %s" % rect)
 	check(station.get_drop_rect().size.x == 420 and method().get_node("Inputs").get_child(0).get_global_rect().end.x == method().get_node("Arrow").get_global_rect().position.x - 8, "единственный вход печи у стрелки")
-	check(station.methods_scroll.size.y == 130, "для двух способов печи зарезервированы три полные строки")
+	check(station.methods_scroll.size.y == 147, "список печи вмещает две карточки")
 	var furnace_geometry := work_geometry()
 	var empty_fuel := fuel_geometry()
 	check(product_tile(station.viewed_product).size.y == 26, "строка каталога 26 px")
@@ -457,7 +632,7 @@ func run() -> void:
 		var expected := 2 if product == "Copper Ingot" else 4
 		check(count == expected and top == method().get_global_rect().position.y and top == station.methods_scroll.get_global_rect().position.y and pair == ui.panel.get_global_rect() and work == station.window.find_child("Work", true, false).get_global_rect() and pocket == ui.get_drop_rect(), "%d способов с y=%d, окно %s, линия %s, инвентарь %s" % [count, top, pair, work, pocket])
 		if count == 4:
-			check(station.methods_scroll.size.y == 175 and station.methods_scroll.get_global_rect().encloses(method(3).get_global_rect()), "четвёртая строка видна целиком")
+			check(station.methods_scroll.size.y == 147 and station.methods_scroll.get_global_rect().encloses(method(1).get_global_rect()) and not station.methods_scroll.get_global_rect().intersects(method(2).get_global_rect()), "две карточки видны, остальные прокручиваются")
 	for n in 3:
 		db.craftings.erase("Test Glass %d" % n)
 	station._rebuild()
@@ -549,7 +724,7 @@ func run() -> void:
 	furnace.output["Tin Ingot"] = 2
 	station._rebuild()
 	await frames(3)
-	check(station.get_drop_rect().size.x == 420 and ui.panel.get_global_rect().size.x == 621, "два разных выхода сохраняют ширину печи")
+	check(station.get_drop_rect().size.x == 420 and ui.panel.get_global_rect().size.x == 655, "два разных выхода сохраняют ширину печи")
 	check_layout()
 	check(has_cell("out", "Copper Ingot", true) and has_cell("out", "Tin Ingot", true), "в выходе ячейки меди и чужого олова")
 	check(transfer._get_window() == station, "окно машины — окно для переноса мышью")
@@ -649,8 +824,10 @@ func run() -> void:
 	print("== Сборщик, рецепты и переход к ингредиентам")
 	bus.add_item_to_inventory.emit("Iron Gear", 1) # открывает мотор
 	var assembler = put("Assembler", Vector2i(38, 30))
+	await check_assembler(assembler)
 	await open(assembler)
-	check(work_geometry() == furnace_geometry and station.work.size.y == 88 and station.power_bolt.get_parent().get_global_rect() == coal, "окно, рабочая панель, молния, стрелка и карман совпадают с печью")
+	var geometry := work_geometry()
+	check(geometry[0].size == Vector2(655, 483) and geometry[1].size == Vector2(420, 108) and geometry[2].get_center().x == furnace_geometry[2].get_center().x and station.power_bolt.get_parent().get_global_rect().end.x == coal.end.x, "у сборщика увеличены рабочие места, горизонтальные оси печи сохранены")
 	await check_search(assembler)
 	await gesture(product_tile("Motor"))
 	check(station.viewed_product == "Motor" and assembler.auto_recipe == "", "продукт показывает способ без назначения фильтра")
@@ -730,18 +907,18 @@ func run() -> void:
 	await frames(3)
 	await gesture(product_tile("Motor"))
 	var rows: ScrollContainer = station.methods_scroll
-	check(rows.size.y == station.METHOD_HEIGHT * 4 + station.LIST_GAP * 3 and rows.get_v_scroll_bar().max_value > rows.size.y, "после четырёх вариантов доступна прокрутка")
-	check(ui.panel.size == Vector2(621, 457) and not rows.get_global_rect().intersects(method(4).get_global_rect()), "при двух прокрутках пятый способ за границей четырёх строк")
+	check(rows.size.y == 147 and rows.get_v_scroll_bar().max_value > rows.size.y, "после двух карточек доступна прокрутка")
+	check(ui.panel.size == Vector2(655, 483) and rows.get_global_rect().encloses(method(1).get_global_rect()) and not rows.get_global_rect().intersects(method(2).get_global_rect()), "две карточки видны целиком, третья за границей")
 	assembler.input.clear()
 	var grid_before := check_input_grid()
 	check(grid_before == single_digit_grid, "двузначные множители не сдвинули столбцы")
 	rows.scroll_vertical = 12
 	await frames(2)
 	var first_visible := method().get_global_rect().intersection(rows.get_global_rect())
-	check(first_visible.position.y == rows.get_global_rect().position.y and first_visible.size.y == 28, "частичная прокрутка обрезает плашку до верхнего поля")
-	rows.scroll_vertical = 45
+	check(first_visible.position.y == rows.get_global_rect().position.y and first_visible.size.y == 60, "частичная прокрутка обрезает плашку до верхнего поля")
+	rows.scroll_vertical = 150
 	await frames(2)
-	check(rows.get_global_rect().encloses(method(4).get_global_rect()) and check_input_grid() == grid_before, "после одного шага прокрутки пятый способ виден целиком")
+	check(rows.get_global_rect().encloses(method(2).get_global_rect()) and check_input_grid() == grid_before, "после одного шага прокрутки третий способ виден целиком")
 	rows.scroll_vertical = 9999
 	await frames(3)
 	check(rows.scroll_vertical > 0 and check_input_grid() == grid_before, "прокрутка не сдвинула столбцы формулы")
@@ -755,14 +932,17 @@ func run() -> void:
 	check(bounds.end.x + 3 <= station.methods_scroll.get_v_scroll_bar().get_global_rect().position.x, "ползунок не закрывает край формулы даже при покачивании")
 	for piece: Control in last.find_children("*", "Control", true, false):
 		check(bounds.encloses(piece.get_global_rect()), "четыре ингредиента в одной строке — " + piece.get_class())
-	check(station.work.get_global_rect() == initial_line and ui.get_drop_rect() == initial_grid and ui.panel.size.x == initial_line.size.x + 201 and initial_line.end.y + 4 == ui.get_drop_rect().position.y, "четыре входа и выход не расширяют модуль")
-	var previous_right := initial_line.position.x
+	var line: Rect2 = station.work.get_global_rect()
+	var grid_after: Rect2 = ui.get_drop_rect()
+	check(line.size == initial_line.size + Vector2(0, 52) and grid_after.size == initial_grid.size and grid_after.position == initial_grid.position + Vector2(0, 26) and ui.panel.size.x == initial_line.size.x + 235 and line.end.y + 4 == grid_after.position.y, "второй ряд увеличивает высоту на один шаг")
+	var index := 0
 	for cell in station.transfer_cells:
 		if cell.Kind == "in":
-			var bounds_in: Rect2 = cell.Control.get_global_rect()
-			check(bounds_in.position.x - previous_right >= 4 and bounds_in.position.y == initial_line.position.y + 4, "четыре входа в ряд с зазорами")
-			previous_right = bounds_in.end.x
-		check(cell.Control.size == Vector2(38, 38) and station.get_drop_rect().encloses(cell.Control.get_global_rect()), "ячейка буфера 38 × 38")
+			var origin := line.position + Vector2(74, 4)
+			check(cell.Control.global_position == origin + Vector2(index % 2, index >> 1) * 52, "четыре входа 2×2 с зазорами по 4 px")
+			index += 1
+		check(cell.Control.size == Vector2(48, 48) and station.get_drop_rect().encloses(cell.Control.get_global_rect()), "ячейка буфера 48 × 48")
+	check(index == 4, "четыре входа")
 	station.list_scroll.scroll_vertical = 9999
 	await frames(3)
 	var products_y: int = station.list_scroll.scroll_vertical
@@ -789,7 +969,7 @@ func run() -> void:
 	var wide_frame: Rect2 = ui.panel.get_global_rect()
 	var wide_line: Rect2 = station.work.get_global_rect()
 	var wide_pocket: Rect2 = ui.get_drop_rect()
-	check(station.transfer_cells.size() == 5 and wide_line.size == Vector2(420, 88) and wide_frame.size.x == 621 and wide_frame.size.y <= 457, "диск 4К, четыре буфера в один ряд")
+	check(station.transfer_cells.size() == 5 and wide_line.size == Vector2(420, 160) and wide_frame.size == Vector2(655, 535), "диск 4К, четыре буфера 2×2")
 	# Номинал улучшенного сборщика с двумя моторами. Проверяем самый длинный текст в этой же сетке.
 	var old_watts: float = assembler.power_use
 	var old_grid = assembler.network

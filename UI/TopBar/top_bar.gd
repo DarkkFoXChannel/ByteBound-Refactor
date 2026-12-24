@@ -23,7 +23,6 @@ const HOVER: Color = Color(1, 1, 1, 0.08)
 const EDGE_MARGIN: float = 40.0
 const BADGE_SIZE: float = 26.0
 const OUTLINE: Color = Color("131327")
-const TEXT_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 
 # Единая панель; разделы — её дети
 var panel: Panel = null
@@ -63,36 +62,24 @@ func _ready() -> void:
 	summary.add_theme_constant_override("separation", 0)
 	panel.add_child(summary)
 	summary.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var bell_section: Dictionary = _make_section("bell", "alerts", UiStyle.RED)
+	var bell_section: Dictionary = _make_section("bell", "bell", UiStyle.RED)
 	bell = bell_section["Section"]
 	bell_icon = bell_section["Icon"]
 	bell_count = bell_section["Label"]
 	bell.gui_input.connect(_on_bell_input)
-	var book := _shortcut("EngineerBook", 1, false)
-	UiStyle.make_pixel_icon(book, PackedStringArray([
-		"XXX...XXX", "X..X.X..X", "X..XXX..X", "X...X...X",
-		"X...X...X", "X...X...X", "XXXX.XXXX", "....X...."
-	]), Vector2(5, 6), Color("62d4d0"))
-	var stats := _shortcut("Statistics", 2, true)
-	stats.draw.connect(func() -> void:
-		for i in 3:
-			stats.draw_rect(Rect2(6 + i * 6, 16 - i * 4, 4, 6 + i * 4), UiStyle.GREEN)
-	)
+	var book := Button.new()
+	book.name = "EngineerBook"
+	book.focus_mode = Control.FOCUS_NONE
+	book.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	book.size = Vector2.ONE * HEIGHT
+	book.position = UiStyle.HUD_CORNER
+	book.add_theme_stylebox_override("normal", UiStyle.floating_style())
+	book.add_theme_stylebox_override("hover", UiStyle.floating_style(UiStyle.NAVY_3, 0.96, UiStyle.STEEL))
+	book.add_theme_stylebox_override("pressed", UiStyle.floating_style(UiStyle.NAVY_2, 1, UiStyle.ORANGE))
+	book.pressed.connect(func() -> void: EventBus.statistics_requested.emit(false))
+	add_child(book)
+	UiIcons.make_icon(book, "book", Vector2(4, 4), Color("62d4d0"), 20)
 	_layout()
-
-func _shortcut(id: String, index: int, energy: bool) -> Button:
-	var stats := Button.new()
-	stats.name = id
-	stats.focus_mode = Control.FOCUS_NONE
-	stats.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	stats.size = Vector2.ONE * HEIGHT
-	stats.position = UiStyle.HUD_CORNER + Vector2.RIGHT * index * UiStyle.HUD_BUTTON_STEP
-	stats.add_theme_stylebox_override("normal", UiStyle.floating_style())
-	stats.add_theme_stylebox_override("hover", UiStyle.floating_style(UiStyle.NAVY_3, 0.96, UiStyle.STEEL))
-	stats.add_theme_stylebox_override("pressed", UiStyle.floating_style(UiStyle.NAVY_2, 1, UiStyle.ORANGE))
-	stats.pressed.connect(func() -> void: EventBus.statistics_requested.emit(energy))
-	add_child(stats)
-	return stats
 
 func _process(delta: float) -> void:
 	refresh_timer += delta
@@ -179,7 +166,7 @@ func _get_energy_spec(power: PowerNetwork) -> Dictionary:
 		color = WARN
 		lines.append(settings.menu_text("Питание от батарей", "Running on batteries"))
 	var load_ratio := clampf(power.demand / maxf(power.supply, 0.01), 0.0, 1.0)
-	return {Id = "energy", Icon = "energy", Text = "%d/%d W" % [roundi(power.demand), roundi(power.supply)], Color = color, Bar = load_ratio, Tip = "\n".join(lines)}
+	return {Id = "energy", Icon = "book_grid", Text = "%d/%d W" % [roundi(power.demand), roundi(power.supply)], Color = color, Bar = load_ratio, Tip = "\n".join(lines)}
 
 func _get_process_spec(data_network: DataNetwork, cpus: int) -> Dictionary:
 	var lines: PackedStringArray = ["Processes", "%d of %d busy" % [data_network.processes_used, data_network.processes_total], "CPU: %d" % cpus, "A printer or scanner uses one while it works"]
@@ -253,8 +240,9 @@ func _make_section(id: String, icon: String, text_color: Color = UiStyle.WHITE) 
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.visible = false
 	section.add_child(bar)
-	var icon_rect: TextureRect = UiIcons.make_icon(section, icon, Vector2(PAD, (HEIGHT - ICON_SIZE) / 2.0))
-	var label: Label = UiStyle.make_label(section, "", Vector2(PAD + ICON_SIZE + ICON_GAP, (HEIGHT - 18.0) / 2.0), text_color)
+	var side := 20.0 if id in ["energy", "bell"] else ICON_SIZE
+	var icon_rect := UiIcons.make_icon(section, icon, Vector2(PAD + (ICON_SIZE - side) / 2.0, (HEIGHT - side) / 2.0), UiStyle.WHITE, side)
+	var label: Label = UiStyle.make_label(section, "", Vector2(PAD + ICON_SIZE + ICON_GAP, (HEIGHT - 18.0) / 2.0), text_color, &"Metric" if id in ["energy", "bell"] else &"Label")
 	var entry: Dictionary = {Section = section, Icon = icon_rect, Label = label, Bar = bar, Hover = hover, Divider = divider, Tip = ""}
 	section.mouse_entered.connect(_on_section_hovered.bind(id, true))
 	section.mouse_exited.connect(_on_section_hovered.bind(id, false))
@@ -346,7 +334,7 @@ func _show_tip(id: String) -> void:
 	var lines: PackedStringArray = text.split("\n")
 	var width: float = 0.0
 	for line in lines:
-		width = maxf(width, TEXT_SETTINGS.font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SETTINGS.font_size).x)
+		width = maxf(width, UiText.width(&"Label", line))
 	var rect: Rect2 = Rect2(0, TOP + HEIGHT + 4.0, width + 20.0, lines.size() * 18.0 + 10.0)
 	rect.position.x = clampf(panel.global_position.x + section.position.x + section.size.x / 2.0 - rect.size.x / 2.0, 4.0, size.x - rect.size.x - 4.0)
 	tip = UiStyle.make_panel(self, rect)
@@ -488,8 +476,7 @@ func _draw_marker(building: Building, is_tracked: bool) -> void:
 	if GameManager.player:
 		var distance: int = roundi(GameManager.player.global_position.distance_to(building.global_position) / 16.0)
 		var origin: Vector2 = pos + Vector2(-40.0, BADGE_SIZE / 2.0 + 14.0)
-		draw_string_outline(TEXT_SETTINGS.font, origin, str(distance), HORIZONTAL_ALIGNMENT_CENTER, 80.0, TEXT_SETTINGS.font_size, 4, OUTLINE)
-		draw_string(TEXT_SETTINGS.font, origin, str(distance), HORIZONTAL_ALIGNMENT_CENTER, 80.0, TEXT_SETTINGS.font_size, Color.WHITE)
+		UiText.draw(self, &"WorldText", origin, str(distance), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 80.0)
 
 # Уголки вокруг постройки с тёмной обводкой
 func _draw_corners(rect: Rect2, color: Color) -> void:

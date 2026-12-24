@@ -51,7 +51,7 @@ func _ready() -> void:
 func _build_search() -> void:
 	search_row = HBoxContainer.new()
 	search_row.add_theme_constant_override("separation", 6)
-	var magnifier: TextureRect = UiStyle.make_magnifier(search_row, Vector2.ZERO, UiStyle.LIGHT)
+	var magnifier := UiIcons.make_icon(search_row, "search", Vector2.ZERO, UiStyle.LIGHT)
 	magnifier.custom_minimum_size = magnifier.size
 	magnifier.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	search_field = UiStyle.make_search_field(search_row, Rect2(0, 0, 0, 26), "Search")

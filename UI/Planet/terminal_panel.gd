@@ -61,7 +61,7 @@ func _button(rect: Rect2, caption: String, action: Callable, color := UiStyle.WH
 	button.add_theme_stylebox_override("hover", UiStyle.soft_style(UiStyle.DIVIDER, 3, UiStyle.WHITE, 1))
 	button.add_theme_stylebox_override("disabled", UiStyle.soft_style(Frame.SECTION, 3))
 	window.add_child(button)
-	var label := UiStyle.make_label(button, caption, Vector2.ZERO, UiStyle.STEEL if disabled else color)
+	var label := UiStyle.make_label(button, caption, Vector2.ZERO, UiStyle.STEEL if disabled else color, &"Action")
 	label.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

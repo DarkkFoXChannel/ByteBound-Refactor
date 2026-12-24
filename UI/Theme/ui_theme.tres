@@ -1,9 +1,97 @@
 [gd_resource type="Theme" format=3 uid="uid://bllmu58lkacb3"]
 
-[ext_resource type="FontFile" uid="uid://biojrgutckfx4" path="res://Core/Fonts/Monocraft.ttf" id="1_font"]
+[ext_resource type="FontFile" uid="uid://m4g3iy2t248y" path="res://Core/Fonts/Rubik/Rubik.ttf" id="1_font"]
+
+[sub_resource type="FontVariation" id="Medium"]
+base_font = ExtResource("1_font")
+variation_opentype = {2003265652: 500}
+
+[sub_resource type="FontVariation" id="SemiBold"]
+base_font = ExtResource("1_font")
+variation_opentype = {2003265652: 600}
+
+[sub_resource type="StyleBoxEmpty" id="CenteredDigits"]
+content_margin_top = 1.0
 
 [resource]
-default_font = ExtResource("1_font")
-default_font_size = 12
+default_font = SubResource("Medium")
+default_font_size = 16
+Button/fonts/font = SubResource("SemiBold")
 TitleLineEdit/base_type = &"LineEdit"
 TitleLineEdit/font_sizes/font_size = 18
+RichTextLabel/fonts/normal_font = SubResource("Medium")
+RichTextLabel/fonts/bold_font = SubResource("SemiBold")
+RichTextLabel/fonts/italics_font = SubResource("Medium")
+RichTextLabel/fonts/bold_italics_font = SubResource("SemiBold")
+RichTextLabel/fonts/mono_font = SubResource("Medium")
+RichTextLabel/constants/outline_size = 2
+RichTextLabel/colors/font_outline_color = Color(0, 0, 0, 1)
+MenuCommand/base_type = &"Button"
+MenuCommand/fonts/font = SubResource("SemiBold")
+MenuCommand/font_sizes/font_size = 18
+MenuAction/base_type = &"Label"
+MenuAction/fonts/font = SubResource("SemiBold")
+MenuAction/font_sizes/font_size = 24
+MenuText/base_type = &"Label"
+MenuText/font_sizes/font_size = 18
+WorldName/base_type = &"Label"
+WorldName/font_sizes/font_size = 20
+WindowTitle/base_type = &"Label"
+WindowTitle/fonts/font = SubResource("SemiBold")
+WindowTitle/font_sizes/font_size = 22
+Heading/base_type = &"Label"
+Heading/fonts/font = SubResource("SemiBold")
+Heading/font_sizes/font_size = 18
+Category/base_type = &"Label"
+Category/fonts/font = SubResource("SemiBold")
+CompactHeading/base_type = &"Label"
+CompactHeading/fonts/font = SubResource("SemiBold")
+CompactHeading/font_sizes/font_size = 14
+Action/base_type = &"Label"
+Action/fonts/font = SubResource("SemiBold")
+SmallButton/base_type = &"Button"
+SmallButton/fonts/font = SubResource("SemiBold")
+SmallButton/font_sizes/font_size = 14
+ListItem/base_type = &"Label"
+ListItem/font_sizes/font_size = 15
+Caption/base_type = &"Label"
+Caption/font_sizes/font_size = 14
+Keycap/base_type = &"Label"
+Keycap/fonts/font = SubResource("SemiBold")
+Keycap/font_sizes/font_size = 11
+Quantity/base_type = &"Label"
+Quantity/constants/outline_size = 2
+Quantity/colors/font_outline_color = Color(0, 0, 0, 1)
+CompactQuantity/base_type = &"Label"
+CompactQuantity/font_sizes/font_size = 12
+CompactQuantity/constants/outline_size = 2
+CompactQuantity/colors/font_outline_color = Color(0, 0, 0, 1)
+CycleTime/base_type = &"Label"
+CycleTime/styles/normal = SubResource("CenteredDigits")
+CycleTime/fonts/font = SubResource("SemiBold")
+MinuteRate/base_type = &"Label"
+MinuteRate/styles/normal = SubResource("CenteredDigits")
+AssemblerQuantity/base_type = &"Label"
+AssemblerQuantity/font_sizes/font_size = 14
+AssemblerQuantity/constants/outline_size = 2
+AssemblerQuantity/colors/font_outline_color = Color(0, 0, 0, 1)
+AssemblerTime/base_type = &"Label"
+AssemblerTime/font_sizes/font_size = 14
+AssemblerTime/fonts/font = SubResource("SemiBold")
+AssemblerTime/styles/normal = SubResource("CenteredDigits")
+AssemblerRate/base_type = &"Label"
+AssemblerRate/font_sizes/font_size = 14
+AssemblerRate/styles/normal = SubResource("CenteredDigits")
+Metric/base_type = &"Label"
+Metric/fonts/font = SubResource("SemiBold")
+MetricName/base_type = &"Label"
+WorldText/base_type = &"Label"
+WorldText/constants/outline_size = 3
+WorldText/colors/font_outline_color = Color(0, 0, 0, 1)
+BadgeCount/base_type = &"Label"
+BadgeCount/font_sizes/font_size = 9
+BadgeCount/constants/outline_size = 2
+BadgeCount/colors/font_outline_color = Color(0, 0, 0, 1)
+QuestMark/base_type = &"Label"
+QuestMark/fonts/font = SubResource("SemiBold")
+QuestMark/font_sizes/font_size = 24

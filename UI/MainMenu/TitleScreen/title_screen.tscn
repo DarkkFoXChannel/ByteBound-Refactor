@@ -6,7 +6,6 @@
 [ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/bytebound.png" id="4_logo"]
 [ext_resource type="Script" path="res://UI/MainMenu/TitleScreen/title_button.gd" id="5_button"]
 [ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/play.svg" id="6_play"]
-[ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/settings.svg" id="7_settings"]
 [ext_resource type="Texture2D" path="res://UI/MainMenu/TitleScreen/Art/log-out.svg" id="8_quit"]
 [ext_resource type="Script" path="res://UI/MainMenu/main_menu.gd" id="9_menu"]
 
@@ -123,7 +122,7 @@ focus_mode = 2
 mouse_default_cursor_shape = 2
 script = ExtResource("5_button")
 text = "Настройки"
-icon = ExtResource("7_settings")
+symbol = "settings"
 
 [node name="Quit" type="BaseButton" parent="Actions"]
 custom_minimum_size = Vector2(344, 74)

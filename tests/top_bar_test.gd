@@ -143,7 +143,7 @@ func run() -> void:
 	xs.append(bar.bell.position.x)
 	check(in_panel and xs[0] == 0.0 and xs[1] < xs[2] and xs[2] < xs[3], "одна панель: разделы в ряд слева направо, колокольчик последним")
 	check(is_equal_approx(bar.bell.position.x + bar.bell.size.x, bar.panel.size.x) and absf(bar.panel.position.x + bar.panel.size.x / 2.0 - bar.size.x / 2.0) < 1.0, "панель по разделам, по центру сверху")
-	check(bar.sections["energy"]["Icon"].texture.get_size() == Vector2(9, 9) and bar.bell_icon.texture.get_size() == Vector2(9, 9), "значки — белые рисунки, а не иконки предметов")
+	check(bar.sections["energy"]["Icon"].texture == load("res://UI/Theme/Phosphor/lightning-bold.svg") and bar.bell_icon.texture == load("res://UI/Theme/Phosphor/bell-bold.svg"), "молния и колокольчик Phosphor")
 
 	print("== Тревоги")
 	var printer = put("Printer", Vector2i(28, 30))

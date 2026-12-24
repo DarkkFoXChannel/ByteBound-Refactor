@@ -103,6 +103,11 @@ func test_live_power() -> void:
 	b.networks[0].update(0.1)
 	stats._period(300)
 	var production = stats.metrics.get_child(0).get_child(1)
+	for col: Control in stats.metrics.get_children():
+		check(col.get_child(0).get_theme_font("font") == UiText.THEME.default_font, "подпись энергосети Medium")
+	for value: Label in stats.grid_numbers:
+		check(value.get_theme_font("font") == UiText.THEME.get_font("font", "Button"), "текущее значение SemiBold")
+	check(production.get_child(1).get_theme_font("font") == UiText.THEME.default_font, "номинал в скобках Medium")
 	check(production.get_child(0).text == "40 W" and production.get_child(1).text == "(max. 80 W)" and stats.report.grid == Vector2.ZERO, "половина нагрузки до первого отсчёта истории")
 	load_machine.paused = true
 	extra.paused = true
@@ -167,12 +172,14 @@ func run() -> void:
 	gm.storage_panel.open(crate)
 	await frames()
 	check(gm.storage_panel.is_open() and inv.slots[17].is_visible_in_tree(), "склад и инвентарь")
-	click(bar.get_node("Statistics").get_global_rect().get_center())
+	bar._refresh()
+	await frames()
+	click(bar.sections.energy.Section.get_global_rect().get_center())
 	await frames()
 	check(stats.visible and stats.energy and not gm.storage_panel.is_open(), "склад → сети")
 	click(bar.get_node("EngineerBook").get_global_rect().get_center())
 	check(stats.visible and not stats.energy, "сети → предметы")
-	click(bar.get_node("Statistics").get_global_rect().get_center())
+	click(bar.sections.energy.Section.get_global_rect().get_center())
 	check(stats.visible and stats.energy, "предметы → сети")
 	key(KEY_TAB)
 	await frames()

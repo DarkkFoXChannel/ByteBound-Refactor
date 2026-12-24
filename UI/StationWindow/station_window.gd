@@ -6,8 +6,9 @@ signal recipe_chosen(recipe: String)
 
 const WindowDim = preload("res://UI/WindowDim/window_dim.gd")
 const PowerMeter = preload("res://UI/StationWindow/power_meter.gd")
-const CATALOG_WIDTH := 182
-const DRILL_WIDTH := 276
+const RecipeCardView = preload("res://UI/StationWindow/recipe_card_view.gd")
+const CATALOG_WIDTH := 216
+const EMPTY_PRODUCTION_WIDTH := 276
 const GUTTER := 10
 const RECIPE_PAD := 5
 const SCROLL_EDGE := 1
@@ -27,15 +28,15 @@ const METHOD_MIN_ROWS := 3
 const METHOD_VISIBLE := 4
 const SLOT := 38.0
 const SLOT_GAP := 4
+const DRILL_GRID_COLUMNS := 6
+const DRILL_GRID_SLOT_SIZE := 48
+const DRILL_WIDTH := DRILL_GRID_COLUMNS * DRILL_GRID_SLOT_SIZE + (DRILL_GRID_COLUMNS - 1) * SLOT_GAP
 const ROW_RADIUS := 3
 const REFRESH_TIME := 0.25
 const POWER: String = "#power"
 const OTHER_PANELS: Array[String] = ["storage_panel", "beacon_panel", "network_panel", "robot_arm_panel", "disk_workbench_panel", "network_io_panel"]
-# Значки рисуются вдвое крупнее, как буквы шрифта
-const ARROW: PackedStringArray = ["....X..", ".....X.", "XXXXXXX", ".....X.", "....X.."]
 # Общая пиктограмма времени для Книги инженера.
 const CLOCK: PackedStringArray = ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."]
-const CROSS: PackedStringArray = ["X.....X", ".X...X.", "..X.X..", "...X...", "..X.X..", ".X...X.", "X.....X"]
 const STEAM: PackedStringArray = ["..X..X..X", ".X..X..X.", ".X..X..X.", "..X..X..X", "..X..X..X", ".X..X..X.", ".........", "XXXXXXXXX"]
 const FLAME: PackedStringArray = ["....X....", "...XX....", "...XXX...", "..XXXX.X.", "..XXXXXX.", ".XXXXXXX.", ".XXX.XXX.", ".XX...XX.", "..XXXXX.."]
 
@@ -49,6 +50,7 @@ var shown_state: Array = []
 var shown_buffers: Array = []
 var ingredient_counts: Dictionary[String, Dictionary] = {}
 var window: MarginContainer
+var recipe_card_view: RecipeCardView
 var bars: Array[Control] = []
 var list_scroll: ScrollContainer
 var methods_scroll: ScrollContainer
@@ -92,10 +94,8 @@ func _ready() -> void:
 	storage = self
 	EventBus.station_opened.connect(open)
 	EventBus.stage_opened.connect(func(_stage: String) -> void: shown_state.clear())
-	for entry: Array in [["arrow", ARROW], ["cross", CROSS], ["flame", FLAME], ["steam", STEAM]]:
+	for entry: Array in [["flame", FLAME], ["steam", STEAM]]:
 		icons[entry[0]] = UiStyle.make_pixel_texture(entry[1], Color.WHITE)
-	icons["fold"] = UiStyle.make_pixel_texture(["X....", "XXX..", "XXXXX", "XXX..", "X...."], Color.WHITE)
-	icons["unfold"] = UiStyle.make_pixel_texture([".....", "XXXXX", ".XXX.", "..X..", "....."], Color.WHITE)
 	icons["empty_fuel"] = load("res://UI/StationWindow/fuel_flame_silhouette.png")
 	var shader: Shader = Shader.new()
 	# Приглушённая монохромная подсказка сохраняет детали платы, мотора и диска.
@@ -385,6 +385,7 @@ func _rebuild() -> void:
 		catalog = products
 		_fill_list()
 	if window and (machine == null or catalog != products or language != locale):
+		recipe_card_view = null
 		window.hide()
 		window.queue_free()
 		window = null
@@ -431,7 +432,17 @@ func _clear(parent: Control) -> void:
 		parent.remove_child(child)
 		child.queue_free()
 
+func _uses_recipe_cards() -> bool:
+	if machine == null or machine.is_manual():
+		return false
+	for recipe in get_recipes():
+		if get_product(recipe) != POWER:
+			return true
+	return false
+
 func _build_window() -> void:
+	if _uses_recipe_cards():
+		recipe_card_view = RecipeCardView.new()
 	window = MarginContainer.new()
 	window.mouse_filter = MOUSE_FILTER_STOP
 	for side in ["left", "right", "top", "bottom"]:
@@ -443,13 +454,13 @@ func _build_window() -> void:
 		_build_product_list(columns)
 	var production := _vbox(columns, 4)
 	production.name = "Production"
-	production.custom_minimum_size.x = DRILL_WIDTH if catalog.is_empty() else PRODUCTION_WIDTH
+	production.custom_minimum_size.x = DRILL_WIDTH if machine is Drill else EMPTY_PRODUCTION_WIDTH if catalog.is_empty() else PRODUCTION_WIDTH
 	methods_host = _vbox(production, 0)
 	methods_host.visible = not catalog.is_empty()
 	work_host = _vbox(production, 0)
 	var host := _section(production, UiStyle.SOFT_SECTION, 0)
 	host.name = "Pocket"
-	GameManager.player_inventory_ui.dock_window(self, window, host)
+	GameManager.player_inventory_ui.dock_window(self, window, host, true)
 	if list_scroll:
 		_fill_list()
 		_restore_scroll(list_scroll, list_offset, product_rows.get(viewed_product) if animate_open else null)
@@ -458,9 +469,8 @@ func _build_header(column: VBoxContainer) -> void:
 	var row := _hbox(column, 3 if machine is Drill else 7)
 	row.name = "Header"
 	_texture(row, Database.get_item_icon(machine.item_name), 22)
-	var title := _label(row, UiStyle.item_title(machine.item_name), UiStyle.WHITE)
+	var title := _label(row, UiStyle.item_title(machine.item_name), UiStyle.WHITE, &"Heading")
 	title.name = "Title"
-	title.label_settings.font_size = 14 if catalog.size() > 1 else 12
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	var dismiss := _button(row, false)
@@ -468,7 +478,7 @@ func _build_header(column: VBoxContainer) -> void:
 	dismiss.custom_minimum_size = Vector2(24, 24)
 	dismiss.size_flags_vertical = SIZE_SHRINK_CENTER
 	dismiss.pressed.connect(close)
-	_center_icon(dismiss, icons["cross"], Vector2(14, 14), UiStyle.LIGHT)
+	UiIcons.set_close_icon(dismiss)
 
 func _status_title() -> String:
 	const RU := {"Idle": "Простой", "Working": "Работает", "No power": "Нет питания",
@@ -520,7 +530,7 @@ func _build_product_list(columns: HBoxContainer) -> void:
 		var style := search_field.get_theme_stylebox(state)
 		style.content_margin_left = 24
 		style.content_margin_right = 4
-	UiStyle.make_pixel_icon(search_field, UiStyle.MAGNIFIER, Vector2(4, 4), UiStyle.LIGHT, 2)
+	UiIcons.make_icon(search_field, "search", Vector2(4, 4), UiStyle.LIGHT)
 	search_field.text_changed.connect(_search)
 	list_scroll = _scroll(column, 0)
 	list_scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -577,13 +587,9 @@ func _fill_list() -> void:
 			var toggle := _button(list, false)
 			toggle.custom_minimum_size.y = 22
 			toggle.pressed.connect(_toggle_group.bind(group))
-			var heading := _label(toggle, group, UiStyle.WHITE)
+			var heading := _label(toggle, group, UiStyle.WHITE, &"Category")
 			_in_row(heading, 20, CATALOG_WIDTH - 40)
-			var marker := _center_icon(toggle, icons["fold" if folded else "unfold"], Vector2(10, 10), UiStyle.LIGHT)
-			marker.anchor_left = 0
-			marker.anchor_right = 0
-			marker.offset_left = 5
-			marker.offset_right = 15
+			UiIcons.make_icon(toggle, "collapsed" if folded else "expanded", Vector2(2, 3), UiStyle.LIGHT, 16)
 			if folded:
 				continue
 		for product: String in groups[group]:
@@ -593,9 +599,7 @@ func _fill_list() -> void:
 			tile.tooltip_text = _product_title(product)
 			tile.pressed.connect(product_selected.emit.bind(product))
 			_in_row(_texture(tile, _get_product_icon(product), 20), 7, 20)
-			var title := _label(tile, _short_name(product), UiStyle.WHITE)
-			title.label_settings.font_size = 11
-			title.label_settings.outline_size = 1
+			var title := _label(tile, _short_name(product), UiStyle.WHITE, &"ListItem")
 			title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			title.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 			title.offset_left = 31
@@ -624,8 +628,10 @@ func _restore_scroll(scroll: ScrollContainer, offset: int, show_row: Control) ->
 	else:
 		scroll.scroll_vertical = offset
 
-# Общая высота для всех продуктов станка — три строки или четыре, если есть четвёртый способ.
+# Одинаковое число видимых способов для всех продуктов станка.
 func _visible_rows() -> int:
+	if recipe_card_view:
+		return 2
 	var counts: Dictionary[String, int] = {}
 	var rows := 0
 	for recipe in get_recipes():
@@ -636,6 +642,8 @@ func _visible_rows() -> int:
 
 func _build_methods(column: VBoxContainer) -> void:
 	var recipes := get_methods(viewed_product)
+	if recipe_card_view:
+		recipe_card_view.measure_times(get_recipes(), _seconds)
 	var variants := _section(column, UiStyle.SOFT_SECTION, SCROLL_EDGE)
 	variants.name = "Recipes"
 	# Поля за пределами прокрутки остаются видны и у промежуточных строк.
@@ -643,14 +651,17 @@ func _build_methods(column: VBoxContainer) -> void:
 	background.content_margin_top = RECIPE_PAD
 	background.content_margin_bottom = RECIPE_PAD
 	var visible_rows := _visible_rows()
-	methods_scroll = _scroll(variants, visible_rows * (METHOD_HEIGHT + LIST_GAP) - LIST_GAP)
+	var row_height := RecipeCardView.CARD_HEIGHT if recipe_card_view else METHOD_HEIGHT
+	var row_gap := 3 if recipe_card_view else LIST_GAP
+	var height := visible_rows * (row_height + row_gap) - row_gap
+	methods_scroll = _scroll(variants, height)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = SIZE_EXPAND_FILL
 	methods_scroll.add_child(margin)
 	# Ползунок перекрывает контент. Одинаковые поля сохраняют ось при прокрутке.
 	margin.add_theme_constant_override("margin_left", GUTTER - SCROLL_EDGE)
 	margin.add_theme_constant_override("margin_right", GUTTER - SCROLL_EDGE)
-	var methods := _vbox(margin, LIST_GAP)
+	var methods := _vbox(margin, row_gap)
 	methods.name = "Methods"
 	methods.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var current: Button
@@ -662,7 +673,7 @@ func _build_methods(column: VBoxContainer) -> void:
 		var row := _build_method(methods, recipe)
 		if recipe == selected:
 			current = row
-	if recipes.size() > METHOD_VISIBLE:
+	if recipes.size() > visible_rows:
 		_restore_scroll(methods_scroll, method_offset, current if changed or animate_open else null)
 
 func _enough(recipe: String, item: String) -> bool:
@@ -686,6 +697,9 @@ func _build_method(parent: VBoxContainer, recipe: String) -> Button:
 	var ingredients: Dictionary = Database.craftings[recipe].Ingredients
 	var row := _button(parent, recipe == selected)
 	row.custom_minimum_size.y = METHOD_HEIGHT
+	var seconds := _seconds(recipe) if recipe_card_view else 0.0
+	if recipe_card_view:
+		recipe_card_view.frame(row, recipe == selected)
 	row.gui_input.connect(_method_input.bind(recipe))
 	# При ошибке подсвечиваем строку без бокового сдвига общей оси.
 	if error_key == "methods" or error_key == "method:" + recipe:
@@ -697,10 +711,10 @@ func _build_method(parent: VBoxContainer, recipe: String) -> Button:
 	inputs.alignment = BoxContainer.ALIGNMENT_END
 	var item_edge := ARROW_HALF + ARROW_GAP
 	_in_row(inputs, -item_edge - INPUT_WIDTH, INPUT_WIDTH, 0.5)
-	_build_ingredients(inputs, recipe, ingredients)
-	var arrow := _texture(row, icons["arrow"], ARROW_HALF * 2)
+	_build_ingredients(inputs, recipe, ingredients, seconds)
+	var arrow := UiIcons.make_icon(row, "recipe_arrow", Vector2.ZERO)
 	arrow.name = "Arrow"
-	arrow.modulate = UiStyle.WHITE
+	arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_in_row(arrow, -ARROW_HALF, ARROW_HALF * 2, 0.5)
 	var product := get_product(recipe)
 	var result := _texture(row, _get_product_icon(product), FORMULA_ICON)
@@ -708,10 +722,19 @@ func _build_method(parent: VBoxContainer, recipe: String) -> Button:
 	result.tooltip_text = _product_title(product)
 	result.mouse_filter = MOUSE_FILTER_PASS
 	_in_row(result, item_edge, FORMULA_ICON, 0.5)
+	if recipe_card_view:
+		arrow.offset_bottom = METHOD_HEIGHT - RecipeCardView.CARD_HEIGHT
+		inputs.offset_top = RecipeCardView.ICON_TOP
+		inputs.offset_bottom = arrow.offset_bottom - RecipeCardView.ICON_TOP
+		result.offset_top = RecipeCardView.ICON_TOP
+		result.offset_bottom = RecipeCardView.ICON_TOP + FORMULA_ICON - RecipeCardView.CARD_HEIGHT
+		recipe_card_view.add_amounts(result, Database.get_recipe_amount(recipe), seconds)
+		recipe_card_view.add_time(row, seconds, METHOD_HEIGHT)
+		return row
 	result.offset_top = (METHOD_HEIGHT - FORMULA_ICON) * 0.5
 	result.offset_bottom = -result.offset_top
 	_item_count(result, _result_text(recipe))
-	var time := _label(row, _duration(recipe), UiStyle.LIGHT)
+	var time := _label(row, _duration(recipe), UiStyle.LIGHT, &"CycleTime")
 	time.name = "Time"
 	# Например, 13.3с для бронзы с одной спиралью. Правый край всегда на месте.
 	time.grow_horizontal = GROW_DIRECTION_BEGIN
@@ -730,27 +753,36 @@ func _in_row(piece: Control, x: int, width: int, origin := 0.0) -> void:
 	piece.offset_bottom = 0
 
 func _item_count(icon: TextureRect, text: String) -> Label:
-	var count := _label(icon, text, UiStyle.WHITE)
+	var count := _label(icon, text, UiStyle.WHITE, &"Quantity")
 	count.name = "Count"
+	# «40Вт» шире иконки в стандартном кегле.
+	if count.get_minimum_size().x > FORMULA_ICON:
+		count.label_settings = UiText.settings(&"CompactQuantity", count.label_settings.font_color)
 	count.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE)
 	return count
 
-func _build_ingredients(inputs: HBoxContainer, recipe: String, ingredients: Dictionary) -> void:
-	ingredient_counts[recipe] = {}
+func _build_ingredients(inputs: HBoxContainer, recipe: String, ingredients: Dictionary, seconds: float) -> void:
+	if not recipe_card_view:
+		ingredient_counts[recipe] = {}
 	for item: String in ingredients:
 		if inputs.get_child_count() > 0:
 			var plus := _label(inputs, "+", UiStyle.LIGHT)
-			plus.label_settings.outline_size = 0
 			plus.custom_minimum_size.x = PLUS_WIDTH
 			plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var icon := _texture(inputs, Database.get_item_icon(item), FORMULA_ICON)
 		icon.tooltip_text = UiStyle.item_title(item)
 		icon.mouse_filter = MOUSE_FILTER_STOP
 		icon.mouse_default_cursor_shape = CURSOR_HELP
-		icon.mouse_entered.connect(func() -> void: icon.modulate = Color(1.4, 1.4, 1.4))
-		icon.mouse_exited.connect(func() -> void: icon.modulate = Color.WHITE)
 		icon.gui_input.connect(_ingredient_input.bind(item))
-		ingredient_counts[recipe][item] = _item_count(icon, str(int(ingredients[item])))
+		if recipe_card_view:
+			icon.mouse_entered.connect(func() -> void: icon.self_modulate = Color(1.4, 1.4, 1.4))
+			icon.mouse_exited.connect(func() -> void: icon.self_modulate = Color.WHITE)
+			icon.size_flags_vertical = SIZE_SHRINK_BEGIN
+			recipe_card_view.add_amounts(icon, ingredients[item], seconds)
+		else:
+			icon.mouse_entered.connect(func() -> void: icon.modulate = Color(1.4, 1.4, 1.4))
+			icon.mouse_exited.connect(func() -> void: icon.modulate = Color.WHITE)
+			ingredient_counts[recipe][item] = _item_count(icon, str(int(ingredients[item])))
 
 func _ingredient_input(event: InputEvent, item: String) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -783,67 +815,131 @@ func _build_production(column: VBoxContainer) -> void:
 	var flow := _hbox(body, FLOW_GAP)
 	var left := _hbox(flow, SLOT_GAP)
 	left.alignment = BoxContainer.ALIGNMENT_END
-	if furnace or electric:
+	var drill_column: VBoxContainer
+	if machine is Drill:
+		drill_column = _vbox(left, SLOT_GAP)
+		drill_column.name = "DrillColumn"
+		# Keep the ore and its power cell together at the arrow-facing edge.
+		drill_column.size_flags_horizontal = Control.SIZE_SHRINK_END
+		drill_column.alignment = BoxContainer.ALIGNMENT_CENTER
+		var ore_row := _hbox(drill_column, 0)
+		ore_row.name = "OreRow"
+		ore_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		var ore_cell := HBoxContainer.new()
+		ore_cell.name = "OreCell"
+		ore_cell.custom_minimum_size = Vector2(_work_slot_size(), _work_slot_size())
+		ore_cell.alignment = BoxContainer.ALIGNMENT_CENTER
+		ore_row.add_child(ore_cell)
+		var source := _texture(ore_cell, Database.get_item_icon(machine.get_ore()) if machine.get_ore() != "" else null, 32)
+		source.name = "Ore"
+		source.modulate = Color(1.3, 1.3, 1.3)
+		source.mouse_filter = MOUSE_FILTER_STOP
+		source.tooltip_text = UiStyle.item_title(machine.get_ore()) if machine.get_ore() != "" else _status_title()
+		var power_bar_space := Control.new()
+		power_bar_space.custom_minimum_size = Vector2(10, _work_slot_size())
+		ore_row.add_child(power_bar_space)
+	if furnace or (electric and not machine is Drill):
 		_build_supply(body, furnace)
+	elif machine is Drill:
+		_build_supply(drill_column, null)
 	if machine is Generator or machine is Boiler:
 		var recipe := machine.get_current_recipe()
 		var fuel: String = Database.craftings[recipe]["Ingredients"].keys()[0] if recipe != "" else items.front() if not items.is_empty() else ""
 		for item: String in items:
 			if item != fuel and machine.get_stock(item) > 0:
-				_add_cell(left, item, machine.get_stock(item), "in", SLOT)
+				_add_cell(left, item, machine.get_stock(item), "in", _work_slot_size())
 		var holder := Control.new()
 		holder.name = "Fuel"
-		holder.custom_minimum_size = Vector2(64, SLOT)
+		holder.custom_minimum_size = Vector2(74, _work_slot_size())
 		left.add_child(holder)
-		var cell := _add_cell(holder, fuel, machine.get_stock(fuel), "in", SLOT)
+		var cell := _add_cell(holder, fuel, machine.get_stock(fuel), "in", _work_slot_size())
 		_place_fuel(holder, cell, 54, 0.0)
 	elif machine is Drill:
-		var ore: String = machine.get_ore()
-		var source := _texture(left, Database.get_item_icon(ore) if ore != "" else null, 30)
-		source.name = "Ore"
-		source.modulate = Color(1.3, 1.3, 1.3)
-		source.mouse_filter = MOUSE_FILTER_STOP
-		source.tooltip_text = UiStyle.item_title(ore) if ore != "" else _status_title()
+		pass
 	elif items.is_empty():
-		_slot(left, SLOT)
+		_slot(left, _work_slot_size())
+	elif recipe_card_view and items.size() > 3:
+		# Четыре входа по 48 px в одну половину панели не помещаются.
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", SLOT_GAP)
+		grid.add_theme_constant_override("v_separation", SLOT_GAP)
+		left.add_child(grid)
+		for item: String in items:
+			_add_cell(grid, item, machine.get_stock(item), "in", _work_slot_size())
 	else:
 		var inputs := _hbox(left, SLOT_GAP)
 		inputs.size_flags_horizontal = SIZE_SHRINK_END
 		for item: String in items:
-			_add_cell(inputs, item, machine.get_stock(item), "in", SLOT)
-	_indicator(flow, Vector2(PROGRESS_WIDTH, 18), _draw_progress).name = "Progress"
+			_add_cell(inputs, item, machine.get_stock(item), "in", _work_slot_size())
+	var progress_host: Control = flow
+	if machine is Drill:
+		# Ось стрелки совпадает с центром верхнего ряда, где стоят руда и выход.
+		var arrow_row := CenterContainer.new()
+		arrow_row.name = "ProgressRow"
+		arrow_row.custom_minimum_size = Vector2(PROGRESS_WIDTH, _work_slot_size())
+		arrow_row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		arrow_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		flow.add_child(arrow_row)
+		progress_host = arrow_row
+	var progress := _indicator(progress_host, Vector2(PROGRESS_WIDTH, 18), _draw_progress)
+	progress.name = "Progress"
 	# Остатки другого продукта в старом мире не должны расширять колонку.
 	var outputs := _vbox(flow, SLOT_GAP)
-	outputs.size_flags_vertical = SIZE_SHRINK_CENTER
+	outputs.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if machine is Drill else Control.SIZE_SHRINK_CENTER
 	_build_outputs(outputs)
+
+func _work_slot_size() -> float:
+	return 48.0
 
 func _build_supply(body: VBoxContainer, furnace: StoneFurnace) -> void:
 	var footer := Control.new()
 	footer.name = "Fuel" if furnace else "PowerSupply"
-	footer.custom_minimum_size.y = SLOT
+	footer.custom_minimum_size.y = _work_slot_size()
 	footer.mouse_filter = MOUSE_FILTER_IGNORE
 	body.add_child(footer)
 	# Одинаковая ось под ближайшим к стрелке входом. Только топливо участвует в обмене.
 	var edge := -(PROGRESS_WIDTH >> 1) - FLOW_GAP
 	if furnace:
-		var cell := _add_cell(footer, furnace.fuel_item, furnace.fuel_count, "fuel", SLOT)
+		var cell := _add_cell(footer, furnace.fuel_item, furnace.fuel_count, "fuel", _work_slot_size())
 		_place_fuel(footer, cell, edge, 0.5)
 	else:
 		meter = PowerMeter.new()
 		footer.add_child(meter)
-		_in_row(meter, edge - int(SLOT), 48, 0.5)
+		var side := int(_work_slot_size())
+		if machine is Drill:
+			footer.custom_minimum_size.x = side + 10
+			footer.custom_minimum_size.y = side
+			footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			meter.anchor_left = 0.5
+			meter.anchor_right = 0.5
+			meter.anchor_top = 0.0
+			meter.anchor_bottom = 0.0
+			meter.offset_left = -(side * 0.5 + 5)
+			meter.offset_right = side * 0.5 + 5
+			meter.offset_top = 0
+			meter.offset_bottom = side
+		else:
+			_in_row(meter, edge - side, side + 10, 0.5)
 		power_bolt = meter.bolt
 		power_bar = meter.bar
 		gauge_tip = meter.tip
+		if recipe_card_view or machine is Drill:
+			power_bolt.get_parent_control().size = Vector2.ONE * side
+			power_bolt.size = Vector2.ONE * 32
+			power_bolt.position = (Vector2.ONE * side - power_bolt.size) * 0.5
+			power_bar.position.x = side + 2
+			power_bar.size.y = side
 
 func _place_fuel(holder: Control, cell: Panel, edge: int, origin: float) -> void:
-	var gauge := _indicator(holder, Vector2(8, SLOT), _draw_fuel)
+	var side := int(_work_slot_size())
+	var gauge := _indicator(holder, Vector2(8, side), _draw_fuel)
 	gauge.name = "Burn"
 	var flame := _texture(holder, icons["flame"], 14)
 	flame.modulate = UiStyle.FIRE
 	flame.visible = _burn_ratio() > 0.0
-	_in_row(flame, edge - int(SLOT) - 16, 14, origin)
-	_in_row(cell, edge - int(SLOT), int(SLOT), origin)
+	_in_row(flame, edge - side - 16, 14, origin)
+	_in_row(cell, edge - side, side, origin)
 	_in_row(gauge, edge + 2, 8, origin)
 	gauge_tip = PowerMeter.make_tip(gauge)
 
@@ -862,39 +958,37 @@ func _build_outputs(outputs: BoxContainer) -> void:
 	if machine is Drill:
 		result = machine.get_ore()
 	if selected != "" and result == "":
-		var power_slot := _slot(outputs, SLOT)
+		var power_slot := _slot(outputs, _work_slot_size())
 		power_slot.mouse_filter = MOUSE_FILTER_STOP
 		power_slot.tooltip_text = _product_title(POWER)
-		_center_icon(power_slot, _get_product_icon(POWER), Vector2(24, 24), UiStyle.YELLOW if machine.is_working else UiStyle.STEEL)
+		_center_icon(power_slot, _get_product_icon(POWER), Vector2(32, 32), UiStyle.YELLOW if machine.is_working else UiStyle.STEEL)
 	elif result != "":
-		_add_cell(outputs, result, machine.output.get(result, 0), "out", SLOT)
+		_add_cell(outputs, result, machine.output.get(result, 0), "out", _work_slot_size())
 	for item: String in machine.output:
 		if item != result:
-			_add_cell(outputs, item, machine.output[item], "out", SLOT)
+			_add_cell(outputs, item, machine.output[item], "out", _work_slot_size())
 	if outputs.get_child_count() == 0:
-		_slot(outputs, SLOT)
+		_slot(outputs, _work_slot_size())
 
 # В пустой ячейке остаётся силуэт предмета.
 func _add_cell(parent: Control, item: String, count: int, kind: String, side: float) -> Panel:
 	var cell := _slot(parent, side)
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP
 	cell.tooltip_text = UiStyle.item_title(item) if item != "" else GameManager.settings.menu_text("Топливо", "Fuel")
-	var icon_side := 24.0
+	var icon_side := 32.0
+	var hover_target: Control = cell
 	if item != "":
 		var item_icon: TextureRect = _center_icon(cell, Database.get_item_icon(item), Vector2.ONE * icon_side, Color.WHITE)
+		if recipe_card_view:
+			hover_target = item_icon
 		if count <= 0:
 			item_icon.material = silhouette_material
-		else:
-			item_icon.position.y -= 4
 	elif kind == "fuel" or machine is Generator or machine is Boiler:
 		_center_icon(cell, icons["empty_fuel"], Vector2.ONE * icon_side, Color.WHITE).material = silhouette_material
 	if count > 0:
-		var count_label: Label = UiStyle.make_label(cell, UiStyle.format_count(count), Vector2.ZERO)
-		count_label.size = Vector2(side - 4.0, 16.0)
-		count_label.position = Vector2(1.0, side - 16.0)
-		count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	cell.mouse_entered.connect(UiJuice.hover.bind(cell, true))
-	cell.mouse_exited.connect(UiJuice.hover.bind(cell, false))
+		UiStyle.make_count(cell, UiStyle.format_count(count), Color.WHITE, &"AssemblerQuantity")
+	cell.mouse_entered.connect(UiJuice.hover.bind(hover_target, true))
+	cell.mouse_exited.connect(UiJuice.hover.bind(hover_target, false))
 	transfer_cells.append({Control = cell, Item = item, Kind = kind, Available = item != "" and count > 0})
 	_play_effects(cell, "%s:%s" % [kind, item])
 	if flash_items.has(item):
@@ -975,8 +1069,8 @@ func _section(parent: Control, color: Color, padding: float) -> PanelContainer:
 	parent.add_child(box)
 	return box
 
-func _label(parent: Control, text: String, color: Color) -> Label:
-	var label: Label = UiStyle.make_label(parent, text, Vector2.ZERO, color)
+func _label(parent: Control, text: String, color: Color, role: StringName = &"Label") -> Label:
+	var label: Label = UiStyle.make_label(parent, text, Vector2.ZERO, color, role)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return label
 
@@ -1060,7 +1154,7 @@ func get_drop_rect() -> Rect2:
 	var area := work.get_global_rect()
 	# Перетаскивание проверяет прямоугольник панели независимо от mouse_filter.
 	if power_bar:
-		area.size.y -= SLOT + SLOT_GAP
+		area.size.y -= _work_slot_size() + SLOT_GAP
 	return area
 
 # Куда прилетает предмет из кармана: его ячейка (запомнена до перестройки окна)

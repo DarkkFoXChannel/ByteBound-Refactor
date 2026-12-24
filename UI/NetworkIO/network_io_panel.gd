@@ -175,9 +175,7 @@ func _build_header() -> float:
 	if choice != "":
 		UiStyle.make_icon(slot, choice, Rect2(5, 5, 28, 28))
 		if building.get_signal_network():
-			var count := UiStyle.make_label(slot, UiStyle.format_count(get_network_amount(choice)), Vector2(0, 21))
-			count.size.x = 35
-			count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			UiStyle.make_count(slot, UiStyle.format_count(get_network_amount(choice)))
 	elif not is_printer():
 		_any_mark(slot, slot.size)
 	var problem := get_problem()
@@ -199,7 +197,7 @@ func _summary_label(panel: Panel, text: String, y: int, color: Color) -> void:
 
 # Поиск и сетка предметов; больше GRID_ROWS рядов — колесо
 func _build_grid(y: float) -> float:
-	UiStyle.make_magnifier(window, Vector2(PAD, y + 4), UiStyle.LIGHT)
+	UiIcons.make_icon(window, "search", Vector2(PAD, y + 4), UiStyle.LIGHT)
 	search_field = UiStyle.make_search_field(window, Rect2(PAD + 24, y, WIDTH - PAD * 2.0 - 24.0, 26), _t("Поиск", "Search"))
 	search_field.text = search
 	search_field.text_changed.connect(_on_search_changed)
@@ -229,9 +227,7 @@ func _build_grid(y: float) -> float:
 			var amount: int = get_network_amount(item)
 			UiStyle.make_icon(tile, item, Rect2(4, 4, 32, 32), is_printer() and is_online and amount == 0)
 			if amount > 0:
-				var count: Label = UiStyle.make_label(tile, UiStyle.format_count(amount), Vector2(1, 23))
-				count.size = Vector2(TILE - 4.0, 16)
-				count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				UiStyle.make_count(tile, UiStyle.format_count(amount))
 		if item == get_choice():
 			UiStyle.make_frame(grid, Rect2(at - Vector2(2, 2), Vector2(TILE + 4, TILE + 4)))
 		var hover: Panel = UiStyle.make_frame(grid, Rect2(at - Vector2(1, 1), Vector2(TILE + 2, TILE + 2)), UiStyle.LIGHT, 1)
@@ -259,9 +255,7 @@ func _build_tray(y: float) -> float:
 		UiStyle.make_icon(slot, item, Rect2(5, 3, 24, 24))
 		slot.mouse_filter = MOUSE_FILTER_STOP
 		slot.tooltip_text = Frame.item_title(item)
-		var count: Label = UiStyle.make_label(slot, UiStyle.format_count(items[item]), Vector2(1, 18))
-		count.size = Vector2(31, 16)
-		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		UiStyle.make_count(slot, UiStyle.format_count(items[item]))
 		x += 38.0
 	if items.is_empty():
 		UiStyle.make_slot(window, Rect2(PAD, y, 34, 34))

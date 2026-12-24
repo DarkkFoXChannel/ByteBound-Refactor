@@ -4,7 +4,6 @@ class_name PixelButton
 # Подсвечивается при наведении. Используют окна, которые собирают кнопки в коде
 
 const TEXTURE: Texture2D = preload("res://UI/Crafting/UI_Craftmenu_Increase&Decrease_Block.png")
-const LABEL_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 
 static func make(text: String, action: Callable, min_size: Vector2 = Vector2(84, 28)) -> NinePatchRect:
 	var background: NinePatchRect = NinePatchRect.new()
@@ -16,8 +15,9 @@ static func make(text: String, action: Callable, min_size: Vector2 = Vector2(84,
 	background.custom_minimum_size = min_size
 	background.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var label: Label = Label.new()
+	label.texture_filter = UiText.FILTER
 	label.text = text
-	label.label_settings = LABEL_SETTINGS
+	label.label_settings = UiText.settings(&"Action")
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

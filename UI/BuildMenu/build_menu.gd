@@ -7,79 +7,6 @@ const TITLES_RU := {"Mining": "Добыча", "Logistics": "Логистика",
 const FADED := Color(0.63, 0.63, 0.72, 0.83)
 const TIP_WIDTH := 252.0
 const BUILD_COLOR := Color("62d4d0")
-# Слот 24×24 при масштабе 2×. По две клетки поля с каждой стороны.
-const ICON_CANVAS := 24
-const MODE_ICONS := {
-	"build_catalog": [
-		"...........XXX......",
-		".........XXXXXX.....",
-		"........XXXXXXXX....",
-		".......XXXXXXXXXX...",
-		"......XXXXXXXXXXXX..",
-		".....XXX..XXXXXXXXX.",
-		"....XXX....XXXXXXXXX",
-		"....XX.....XXXXXXXXX",
-		"....X.....XXXXXXXXXX",
-		".........XXXXX.XXXX.",
-		"........XXXXX...XX..",
-		".......XXXXX........",
-		"......XXXXX.........",
-		".....XXXXX..........",
-		"....XXXXX...........",
-		"...XXXXX............",
-		"..XXXXX.............",
-		".XXXXX..............",
-		"XXXXX...............",
-		".XXX................"
-	],
-	"inventory": [
-		".......XXXXXX.......",
-		"......XXXXXXXX......",
-		"......XX....XX......",
-		"....XXXXXXXXXXXX....",
-		"...XXXXXXXXXXXXXX...",
-		"..XXX..........XXX..",
-		"..XX............XX..",
-		"..XX..XXXXXXXX..XX..",
-		"..XX..XXXXXXXX..XX..",
-		"..XX............XX..",
-		"XXXX............XXXX",
-		"XXXX..XXXXXXXX..XXXX",
-		"XX.X.XXXXXXXXXX.X.XX",
-		"XX.X.XX......XX.X.XX",
-		"XX.X.XXXXXXXXXX.X.XX",
-		"XX.X.XX......XX.X.XX",
-		"XXXX.XX......XX.XXXX",
-		".XXX.XX......XX.XXX.",
-		"...XXXXXXXXXXXXXX...",
-		"....XXXXXXXXXXXX...."
-	],
-	"dismantle": [
-		"..XX............XX..",
-		".XXXX..........XXXX.",
-		"XXXXXX........XXXXXX",
-		"XXXXXXX......XXXXXXX",
-		".XXXXXXX....XXXXXXX.",
-		"..XXXXXXX..XXXXXXX..",
-		"...XXXXXXXXXXXXXX...",
-		"....XXXXXXXXXXXX....",
-		".....XXXXXXXXXX.....",
-		"......XXXXXXXX......",
-		"......XXXXXXXX......",
-		".....XXXXXXXXXX.....",
-		"....XXXXXXXXXXXX....",
-		"...XXXXXXXXXXXXXX...",
-		"..XXXXXXX..XXXXXXX..",
-		".XXXXXXX....XXXXXXX.",
-		"XXXXXXX......XXXXXXX",
-		"XXXXXX........XXXXXX",
-		".XXXX..........XXXX.",
-		"..XX............XX.."
-	]
-}
-
-var _hotbar_textures: Dictionary[String, Texture2D] = {}
-
 var active := -1
 var _map_visible := false
 var bar: HBoxContainer
@@ -279,8 +206,8 @@ func _rebuild() -> void:
 	bar = HBoxContainer.new()
 	bar.mouse_filter = MOUSE_FILTER_STOP
 	_center(12).add_child(bar)
-	_make_mode("inventory", "Инвентарь", "Inventory")
-	_make_mode("build_catalog", "Постройки", "Buildings")
+	_make_mode("inventory", "backpack", UiStyle.LIGHT, 32, "Инвентарь", "Inventory")
+	_make_mode("build_catalog", "hammer", BUILD_COLOR, 30, "Постройки", "Buildings")
 	_gap()
 	for i in model.SIZE:
 		var tile := _button(bar, 48)
@@ -292,7 +219,7 @@ func _rebuild() -> void:
 		tile.pressed.connect(_pick.bind(i))
 		tile.set_drag_forwarding(_drag.bind(item, i), _can_drop, _drop.bind(i))
 	_gap()
-	_make_mode("dismantle", "Снос", "Dismantle")
+	_make_mode("dismantle", "close", UiStyle.RED, 38, "Снос", "Dismantle")
 	catalog = PanelContainer.new()
 	var frame := UiStyle.floating_style(UiStyle.NAVY_1, 0.98, UiStyle.STEEL)
 	frame.set_content_margin_all(8)
@@ -309,7 +236,7 @@ func _rebuild() -> void:
 		row.add_child(header)
 		var data: Array = Database.build_categories[index]
 		UiIcons.make_icon(header, data[2], Vector2(3, 11), UiStyle.ORANGE)
-		UiStyle.make_label(header, GameManager.settings.menu_text(TITLES_RU[data[0]], data[0]), Vector2(29, 11))
+		UiStyle.make_label(header, GameManager.settings.menu_text(TITLES_RU[data[0]], data[0]), Vector2(29, 11), UiStyle.WHITE, &"Category")
 		var grid := GridContainer.new()
 		grid.columns = 7
 		row.add_child(grid)
@@ -343,20 +270,18 @@ func _key(tile: Button, action: String) -> void:
 	var key := UiStyle.make_keycap(tile, action)
 	key.name = "Key"
 	key.mouse_filter = MOUSE_FILTER_IGNORE
-	key.scale = Vector2.ONE * minf(1.0, 48.0 / key.size.x)
-	key.position = (tile.custom_minimum_size - key.size * key.scale).floor()
+	key.scale = Vector2.ONE * minf(1.0, tile.custom_minimum_size.x / key.size.x)
+	key.position = tile.custom_minimum_size * Vector2(0.5, 1.0) - key.size * key.scale * 0.5
 
-func _make_mode(action: String, ru: String, en: String) -> void:
+func _make_mode(action: String, symbol: String, color: Color, side: float, ru: String, en: String) -> void:
 	var inventory := action == "inventory"
 	var tile := _button(self as Control if inventory else bar as Control, 48)
 	modes[action] = tile
 	if inventory:
 		tile.set_anchors_preset(PRESET_BOTTOM_LEFT)
 		tile.position = Vector2(UiStyle.HUD_CORNER.x, size.y - 60)
-	var color := UiStyle.LIGHT if inventory else (BUILD_COLOR if action == "build_catalog" else UiStyle.RED)
-	if not _hotbar_textures.has(action):
-		_hotbar_textures[action] = _centered_texture(UiStyle.make_pixel_texture(PackedStringArray(MODE_ICONS[action]), color).get_image())
-	_hotbar_icon(tile, _hotbar_textures[action])
+	var icon := UiIcons.make_icon(tile, symbol, (tile.custom_minimum_size - Vector2.ONE * side) * 0.5, color, side)
+	icon.name = "Image"
 	_key(tile, action)
 	tile.pressed.connect(_mode.bind(action))
 	tile.mouse_entered.connect(func() -> void:
@@ -365,23 +290,6 @@ func _make_mode(action: String, ru: String, en: String) -> void:
 		tip = UiStyle.make_panel(self, Rect2(tile.global_position + Vector2(0 if inventory else -40, -36), Vector2(132, 30)))
 		tip.mouse_filter = MOUSE_FILTER_IGNORE
 		UiStyle.make_label(tip, GameManager.settings.menu_text(ru, en), Vector2(8, 6)))
-
-func _centered_texture(art: Image) -> ImageTexture:
-	art.convert(Image.FORMAT_RGBA8)
-	var canvas := Image.create(ICON_CANVAS, ICON_CANVAS, false, Image.FORMAT_RGBA8)
-	canvas.blit_rect(art, Rect2i(Vector2i.ZERO, art.get_size()), Vector2i(Vector2(canvas.get_size() - art.get_size()) * 0.5))
-	return ImageTexture.create_from_image(canvas)
-
-func _hotbar_icon(tile: Button, texture: Texture2D) -> void:
-	var icon := TextureRect.new()
-	icon.name = "Image"
-	icon.texture = texture
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture_filter = TEXTURE_FILTER_NEAREST
-	icon.size = Vector2.ONE * ICON_CANVAS * 2
-	icon.mouse_filter = MOUSE_FILTER_IGNORE
-	tile.add_child(icon)
 
 func _item(tile: Button, item: String, side: int) -> void:
 	tile.set_meta("item", item)
@@ -476,22 +384,26 @@ func _show_tip() -> void:
 	var cost: Dictionary = Database.get_build_cost(hovered)
 	var footprint: Vector2i = Database.get_building_size(hovered)
 	var height: float = 46.0 + cost.size() * 20.0
-	var x := hovered_tile.global_position.x + 20 - TIP_WIDTH / 2
+	var width := maxf(TIP_WIDTH, 56.0 + UiText.width(&"Heading", UiStyle.item_title(hovered)))
+	for ingredient: String in cost:
+		var numbers := "%d/%d" % [_get_amount(ingredient), cost[ingredient]]
+		width = maxf(width, 50.0 + UiText.width(&"ListItem", UiStyle.item_title(ingredient)) + UiText.width(&"Label", numbers))
+	var x := hovered_tile.global_position.x + 20 - width / 2
 	var y_top := hovered_tile.global_position.y - height - 6
 	if is_open():
 		x = catalog.global_position.x + catalog.size.x + 8
 		y_top = minf(hovered_tile.global_position.y, size.y - height - 72)
-	tip = UiStyle.make_panel(self, Rect2(x, y_top, TIP_WIDTH, height))
+	tip = UiStyle.make_panel(self, Rect2(clampf(x, 4, size.x - width - 4), y_top, width, height))
 	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiStyle.make_icon(tip, hovered, Rect2(8, 6, 32, 32))
-	UiStyle.make_label(tip, UiStyle.item_title(hovered), Vector2(46, 4), UiStyle.WHITE, true)
+	UiStyle.make_label(tip, UiStyle.item_title(hovered), Vector2(46, 4), UiStyle.WHITE, &"Heading")
 	UiStyle.make_label(tip, "%dx%d" % [footprint.x, footprint.y], Vector2(46, 24), UiStyle.STEEL)
 	var y: float = 42.0
 	for ingredient in cost:
 		var have: int = _get_amount(ingredient)
 		UiStyle.make_icon(tip, ingredient, Rect2(10, y, 16, 16))
-		UiStyle.make_label(tip, UiStyle.item_title(ingredient), Vector2(30, y), UiStyle.WHITE)
-		var amount: Label = UiStyle.make_label(tip, "%d/%d" % [have, cost[ingredient]], Vector2(152, y), UiStyle.GREEN if have >= cost[ingredient] else UiStyle.RED)
-		amount.size = Vector2(90, 16)
+		UiStyle.make_label(tip, UiStyle.item_title(ingredient), Vector2(30, y), UiStyle.WHITE, &"ListItem")
+		var amount: Label = UiStyle.make_label(tip, "%d/%d" % [have, cost[ingredient]], Vector2(30, y), UiStyle.GREEN if have >= cost[ingredient] else UiStyle.RED)
+		amount.size = Vector2(width - 40, 20)
 		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		y += 20.0

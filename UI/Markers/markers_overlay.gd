@@ -9,7 +9,6 @@ const ICON_SCALE: float = 2.0
 const BADGE_BACKGROUND: Color = Color(0.075, 0.075, 0.15, 0.85)
 const OUTLINE: Color = Color("131327")
 # Шрифт и размер — как у обычного текста интерфейса (UI/Theme/text.tres)
-const TEXT_SETTINGS: LabelSettings = preload("res://UI/Theme/text.tres")
 # Игрок на карте — первый кадр персонажа пака лицом вниз
 const PLAYER_SHEET: Texture2D = preload("res://Tiny Factory/Assets/Character/Character_Idle_Spritesheet.png")
 
@@ -93,6 +92,4 @@ func _draw_arrow(pos: Vector2, direction: Vector2, color: Color) -> void:
 func _draw_text(pos: Vector2, text: String) -> void:
 	var width: float = 80.0
 	var origin: Vector2 = pos - Vector2(width / 2.0, 0)
-	var font: Font = TEXT_SETTINGS.font
-	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, width, TEXT_SETTINGS.font_size, 4, OUTLINE)
-	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, width, TEXT_SETTINGS.font_size, Color.WHITE)
+	UiText.draw(self, &"WorldText", origin, text, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, width)

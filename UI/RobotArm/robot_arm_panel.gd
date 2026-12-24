@@ -60,7 +60,6 @@ func _ready() -> void:
 			amount_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 			amount_edit.select_all_on_focus = true
 			amount_edit.size_flags_horizontal = SIZE_EXPAND_FILL
-			amount_edit.add_theme_font_size_override("font_size", 14)
 		var btn := Frame.button(row, Vector2(44, 30), _change.bind(step))
 		Frame.caption(btn, "%+d" % step)
 	amount_edit.text_submitted.connect(func(_text: String) -> void: amount_edit.release_focus())

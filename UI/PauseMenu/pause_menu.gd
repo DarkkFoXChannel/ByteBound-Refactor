@@ -32,10 +32,8 @@ func _ready() -> void:
 	GameManager.scene_change_failed.connect(_return_failed)
 	panel.add_theme_stylebox_override("panel", UI.box(Color("19243d"), UI.EDGE, 5))
 	var title: Label = panel.get_node("Margin/VBox/Title")
-	title.add_theme_font_override("font", UI.FONT)
-	title.add_theme_font_size_override("font_size", 24)
-	seed_label.add_theme_font_override("font", UI.FONT)
-	seed_label.add_theme_font_size_override("font_size", 16)
+	UiText.apply(title, &"WindowTitle")
+	UiText.apply(seed_label, &"Label")
 	seed_label.modulate = UI.MUTED
 	UI.style_button(continue_button, UI.ACTIVE, UI.MINT)
 	for button: Button in [save_button, options_button, controls_button, main_menu_button]:

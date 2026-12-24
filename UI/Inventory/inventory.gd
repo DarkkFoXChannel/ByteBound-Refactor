@@ -24,7 +24,6 @@ var grid := GridContainer.new()
 var slots: Array[InventorySlot] = []
 var header := HBoxContainer.new()
 var heading: Label
-var status: Label
 var merge_button: Button
 var dismiss: Button
 var _full := false
@@ -71,7 +70,7 @@ func set_expanded(value: bool) -> void:
 	_sync_visibility()
 
 # Окно владеет своим содержимым. При перестройке того же станка перенос не прерываем.
-func dock_window(partner: Control, content: Control, pocket_host: Control = null) -> void:
+func dock_window(partner: Control, content: Control, pocket_host: Control = null, assembler := false) -> void:
 	if exchange != partner:
 		if exchange:
 			exchange.close()
@@ -84,35 +83,40 @@ func dock_window(partner: Control, content: Control, pocket_host: Control = null
 		upper.add_child(content)
 	elif content.get_parent() != upper:
 		content.reparent(upper, false)
-	_place_pocket(pocket_host)
+	_place_pocket(pocket_host, assembler)
 	content.show()
 	_sync_visibility()
 
 # Один и тот же карман переезжает в правую колонку станка и обратно.
-func _place_pocket(host: Control) -> void:
-	var compact := host != null
-	var destination := host if compact else stack
-	if pocket.get_parent() == destination:
-		return
-	pocket.reparent(destination, false)
-	panel.custom_minimum_size.x = 0 if compact else MODULE_WIDTH
-	pocket.size_flags_horizontal = SIZE_SHRINK_CENTER if compact else SIZE_FILL
-	pocket.add_theme_constant_override("margin_left", 0 if compact else PAD)
-	pocket.add_theme_constant_override("margin_right", 0 if compact else PAD)
-	pocket.add_theme_constant_override("margin_bottom", 6 if compact else 10)
+func _place_pocket(host: Control, assembler := false) -> void:
+	var embedded := host != null
+	var destination := host if embedded else stack
+	if pocket.get_parent() != destination:
+		pocket.reparent(destination, false)
+		panel.custom_minimum_size.x = 0 if embedded else MODULE_WIDTH
+		pocket.size_flags_horizontal = SIZE_SHRINK_CENTER if embedded else SIZE_FILL
+		pocket.add_theme_constant_override("margin_left", 0 if embedded else PAD)
+		pocket.add_theme_constant_override("margin_right", 0 if embedded else PAD)
+		pocket.add_theme_constant_override("margin_bottom", 6 if embedded else 10)
+	# Tab и склад используют один и тот же контейнер, но разные подписи.
+	_layout_grid(embedded and not assembler, assembler)
+
+func _layout_grid(compact: bool, assembler: bool) -> void:
+	var counts := UiText.settings(&"AssemblerQuantity") if assembler or not compact else preload("res://UI/Theme/quantity.tres")
 	grid.add_theme_constant_override("h_separation", STATION_GAP if compact else GAP)
 	grid.add_theme_constant_override("v_separation", STATION_GAP if compact else GAP)
 	for slot in slots:
 		slot.custom_minimum_size = Vector2.ONE * (STATION_CELL if compact else CELL)
-		slot.set_compact(compact)
+		UiText.set_label(slot.amount_label, counts)
+		slot.set_layout(compact, exchange == null or assembler)
 
 func undock_window(partner: Control) -> void:
 	if partner != exchange:
 		return
 	if GameManager.item_transfer:
 		GameManager.item_transfer.cancel()
-	_place_pocket(null)
 	exchange = null
+	_place_pocket(null)
 	_sync_visibility()
 
 func _on_build_mode_changed(item: String) -> void:
@@ -156,13 +160,11 @@ func _process(_delta: float) -> void:
 		slot.set_hovered(slot == hovered)
 		slot.set_accepted(station and slot.item_name != "" and exchange.get_free_space(slot.item_name) > 0)
 
-func _button(parent: Control, pattern: PackedStringArray, callback: Callable) -> Button:
+func _button(parent: Control, callback: Callable) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(26, 26)
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.icon = UiStyle.make_pixel_texture(pattern, UiStyle.LIGHT, 2)
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.add_theme_stylebox_override("normal", UiStyle.soft_style(UiStyle.NAVY_2, 3))
 	button.add_theme_stylebox_override("hover", UiStyle.soft_style(UiStyle.DIVIDER, 3, UiStyle.STEEL, 1))
 	button.add_theme_stylebox_override("pressed", UiStyle.soft_style(UiStyle.NAVY_0, 3, UiStyle.ORANGE, 1))
@@ -203,25 +205,24 @@ func _build() -> void:
 	mark.texture = UiStyle.make_pixel_texture(["XXX.XXX", "XXX.XXX", "XXX.XXX", ".......", "XXX.XXX", "XXX.XXX", "XXX.XXX"], UiStyle.ORANGE, 2)
 	mark.size_flags_vertical = SIZE_SHRINK_CENTER
 	header.add_child(mark)
-	heading = UiStyle.make_label(header, "", Vector2.ZERO)
+	heading = UiStyle.make_label(header, "", Vector2.ZERO, UiStyle.WHITE, &"Heading")
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	status = UiStyle.make_label(header, "", Vector2.ZERO, UiStyle.LIGHT)
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	status.size_flags_horizontal = SIZE_EXPAND_FILL
-	merge_button = _button(header, ["..X...X..", ".XX...XX.", "XXX...XXX", ".........", "XXXXXXXXX", ".........", "XXXXXXXXX"], _merge)
-	dismiss = _button(header, ["X.....X", ".X...X.", "..X.X..", "...X...", "..X.X..", ".X...X.", "X.....X"], set_expanded.bind(false))
+	heading.size_flags_horizontal = SIZE_EXPAND_FILL
+	merge_button = _button(header, _merge)
+	merge_button.icon = UiStyle.make_pixel_texture(["..X...X..", ".XX...XX.", "XXX...XXX", ".........", "XXXXXXXXX", ".........", "XXXXXXXXX"], UiStyle.LIGHT, 2)
+	merge_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dismiss = _button(header, set_expanded.bind(false))
+	UiIcons.set_close_icon(dismiss)
 	_labels()
 	grid.columns = Model.COLUMNS
-	grid.add_theme_constant_override("h_separation", GAP)
-	grid.add_theme_constant_override("v_separation", GAP)
 	body.add_child(grid)
 	for index in Model.SLOT_COUNT:
 		var slot := SLOT_SCENE.instantiate() as InventorySlot
 		slot.name = "Slot%d" % index
 		slot.slot_index = index
-		slot.custom_minimum_size = Vector2.ONE * CELL
 		grid.add_child(slot)
 		slots.append(slot)
+	_layout_grid(false, false)
 
 func _labels() -> void:
 	_language = GameManager.settings.menu_language
@@ -272,5 +273,3 @@ func _refresh_slots(animate: bool = true) -> void:
 		if inventory.space_in_slot(i, item) > 0:
 			partial[item] = true
 	_full = occupied == slots.size()
-	status.label_settings.font_color = UiStyle.ORANGE if _full else UiStyle.LIGHT
-	status.text = "%d/%d" % [occupied, slots.size()]

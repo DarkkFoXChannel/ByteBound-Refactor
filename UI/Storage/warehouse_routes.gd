@@ -22,8 +22,8 @@ func setup(target: Warehouse) -> void:
 	warehouse = target
 	custom_minimum_size = Vector2(324, 202)
 	UiStyle.make_divider(self, Rect2(0, 0, custom_minimum_size.x, 1))
-	UiStyle.make_label(self, _t("1. Выход", "1. Outlet"), Vector2(0, 8), UiStyle.LIGHT)
-	UiStyle.make_label(self, _t("2. Груз", "2. Cargo"), Vector2(PALETTE_X, 8), UiStyle.LIGHT)
+	UiStyle.make_label(self, _t("1. Выход", "1. Outlet"), Vector2(0, 8), UiStyle.LIGHT, &"Category")
+	UiStyle.make_label(self, _t("2. Груз", "2. Cargo"), Vector2(PALETTE_X, 8), UiStyle.LIGHT, &"Category")
 	UiStyle.make_icon(self, warehouse.item_name, Rect2(34, 58, 80, 80))
 	UiStyle.make_divider(self, Rect2(42, 138, 64, 5))
 	fill = UiStyle.make_divider(self, Rect2(42, 138, 0, 5))

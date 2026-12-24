@@ -44,23 +44,27 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
 [node name="DiskName" type="Label" parent="MarginContainer/VBoxContainer/DiskRow/DiskInfo"]
+texture_filter = 1
 unique_name_in_owner = true
 layout_mode = 2
 label_settings = ExtResource("4_text")
 
 [node name="DiskLimits" type="Label" parent="MarginContainer/VBoxContainer/DiskRow/DiskInfo"]
+texture_filter = 1
 unique_name_in_owner = true
 modulate = Color(0.75, 0.75, 0.8, 1)
 layout_mode = 2
 label_settings = ExtResource("4_text")
 
 [node name="Status" type="Label" parent="MarginContainer/VBoxContainer"]
+texture_filter = 1
 unique_name_in_owner = true
 modulate = Color(0.55, 0.95, 1, 1)
 layout_mode = 2
 label_settings = ExtResource("4_text")
 
 [node name="ContentsLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+texture_filter = 1
 unique_name_in_owner = true
 layout_mode = 2
 label_settings = ExtResource("4_text")
@@ -73,6 +77,7 @@ theme_override_constants/v_separation = 4
 columns = 6
 
 [node name="FilterLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+texture_filter = 1
 unique_name_in_owner = true
 layout_mode = 2
 label_settings = ExtResource("4_text")
@@ -85,6 +90,7 @@ theme_override_constants/v_separation = 4
 columns = 6
 
 [node name="ItemsLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+texture_filter = 1
 unique_name_in_owner = true
 modulate = Color(0.75, 0.75, 0.8, 1)
 layout_mode = 2
@@ -104,6 +110,7 @@ theme_override_constants/v_separation = 4
 columns = 6
 
 [node name="EmptyLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+texture_filter = 1
 unique_name_in_owner = true
 modulate = Color(0.75, 0.75, 0.8, 1)
 custom_minimum_size = Vector2(0, 0)
