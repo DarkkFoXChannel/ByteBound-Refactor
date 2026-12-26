@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Берег строится тем же генератором, что и у мира. Объекты и постройки не нужны.
-const SIZE := Vector2i(MapGenerator.WIDTH, MapGenerator.HEIGHT)
+const SIZE := WorldConfig.SIZE_MEDIUM
 const DIRECTIONS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const WATER := Color("145287")
 const SHORE := Color("54d2d7")
@@ -14,8 +14,8 @@ var _maps: Dictionary[int, Texture2D] = {}
 func for_seed(map_seed: int) -> Texture2D:
 	if _maps.has(map_seed):
 		return _maps[map_seed]
-	var terrain := MapGenerator.new()
-	terrain.generate_terrain(map_seed)
+	var terrain := MapGenerator.new(SIZE)
+	terrain.generate_terrain(map_seed, SIZE)
 	var trees := FastNoiseLite.new()
 	trees.seed = map_seed + 1
 	trees.frequency = 0.04

@@ -97,7 +97,7 @@ func _place_terminal() -> void:
 			return
 	# Старые острова могут быть застроены. Оставляем свободный периметр.
 	var origin := MapGenerator.new().center + Vector2i(2, -5)
-	for radius in range(MapGenerator.WIDTH):
+	for radius in range(WorldConfig.SIZE_LARGE.x):
 		for x in range(-radius, radius + 1):
 			for y in range(-radius, radius + 1):
 				if maxi(absi(x), absi(y)) != radius:

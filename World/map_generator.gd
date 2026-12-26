@@ -1,97 +1,97 @@
 class_name MapGenerator
 extends RefCounted
 
-# Остров по шуму. Суша и трава заданы в углах клеток, а плитка клетки выбирается по её четырём
-# углам: у травы и воды пака Tiny Factory есть плитки на все 16 сочетаний (набор 3x3, внутренние
-# углы и две диагонали). Под всем — земля, поверх неё трава с проплешинами, сверху вода
-
-const WIDTH: int = 144
-const HEIGHT: int = 112
-const BORDER: int = 8
-# Море вокруг острова рисуется плитками воды на столько клеток, дальше — цвет фона
-const SEA_MARGIN: int = 40
-const SPAWN_CLEAR_RADIUS: int = 6
-# [число групп, минимум и максимум выходов в группе, отступ первой группы от старта].
-const VEINS: Dictionary = {
-	"Coal Deposit": [3, 4, 7, 8],
-	"Copper Deposit": [3, 4, 8, 10],
-	"Stone Deposit": [3, 3, 6, 7],
-	"Tin Deposit": [2, 3, 6, 14],
-	"Iron Deposit": [3, 4, 8, 12],
-	"Gold Deposit": [2, 3, 5, 26],
-}
-const VEIN_RADIUS: int = 5
-# Плитки Environment_Tileset: начало набора травы и воды; маска углов (1 — левый верхний,
-# 2 — правый верхний, 4 — левый нижний, 8 — правый нижний) -> плитка в наборе
-const GRASS_ORIGIN: Vector2i = Vector2i(0, 0)
-const WATER_ORIGIN: Vector2i = Vector2i(0, 3)
 const CORNER_TILES: Dictionary = {
 	15: Vector2i(1, 1), 8: Vector2i(0, 0), 12: Vector2i(1, 0), 4: Vector2i(2, 0), 10: Vector2i(0, 1), 5: Vector2i(2, 1),
 	2: Vector2i(0, 2), 3: Vector2i(1, 2), 1: Vector2i(2, 2), 7: Vector2i(3, 0), 11: Vector2i(4, 0), 13: Vector2i(3, 1),
 	14: Vector2i(4, 1), 9: Vector2i(3, 2), 6: Vector2i(4, 2),
 }
 const CORNERS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
+const GRASS_ORIGIN: Vector2i = Vector2i(0, 0)
+const WATER_ORIGIN: Vector2i = Vector2i(0, 3)
 const GRASS_DECOR: Array[Vector2i] = [Vector2i(10, 0), Vector2i(11, 0), Vector2i(10, 1), Vector2i(11, 1)]
 const DIRT_DECOR: Array[Vector2i] = [Vector2i(10, 2), Vector2i(11, 2), Vector2i(10, 3)]
 const ENVIRONMENT_SOURCE: int = 0
 const GROUND_SOURCE: int = 1
 
+var width: int = WorldConfig.SIZE_MEDIUM.x
+var height: int = WorldConfig.SIZE_MEDIUM.y
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-# Углы клеток: суша и земля без травы
 var land: Dictionary[Vector2i, bool] = {}
 var dirt: Dictionary[Vector2i, bool] = {}
 var occupied: Dictionary[Vector2i, bool] = {}
-# Залежи: клетка -> название из Database.deposits; их кладёт на свой слой мир (World/Deposits)
+var deposit_occupied: Dictionary[Vector2i, bool] = {}
 var deposits: Dictionary[Vector2i, String] = {}
-var center: Vector2i = Vector2i(floori(WIDTH / 2.0), floori(HEIGHT / 2.0))
+var center: Vector2i = Vector2i(floori(width / 2.0), floori(height / 2.0))
 var decor_chance: float = 0.0
 
-# layers: Ground, Grass, Decor, Water, Objects. Возвращает клетку старта игрока
-func generate(map_seed: int, layers: Dictionary) -> Vector2i:
-	generate_terrain(map_seed)
+func _init(map_size: Vector2i = WorldConfig.SIZE_MEDIUM) -> void:
+	width = map_size.x
+	height = map_size.y
+	center = Vector2i(floori(width / 2.0), floori(height / 2.0))
+
+func generate(map_seed: int, layers: Dictionary, map_size: Vector2i = WorldConfig.SIZE_MEDIUM) -> Vector2i:
+	generate_terrain(map_seed, map_size)
 	decor_chance = 1.0
 	for layer in layers.values():
 		layer.clear()
-	paint(layers, Rect2i(-SEA_MARGIN, -SEA_MARGIN, WIDTH + SEA_MARGIN * 2, HEIGHT + SEA_MARGIN * 2))
+	paint(layers, Rect2i(-WorldConfig.SEA_MARGIN, -WorldConfig.SEA_MARGIN, width + WorldConfig.SEA_MARGIN * 2, height + WorldConfig.SEA_MARGIN * 2))
 	_place_objects(layers["Objects"], map_seed)
 	return center
 
-# Превью и игровой мир используют одну береговую линию без создания TileMap в меню.
-func generate_terrain(map_seed: int) -> void:
-	rng.seed = map_seed
-	land.clear()
-	dirt.clear()
-	occupied.clear()
-	deposits.clear()
-	_make_land(map_seed)
-	_smooth_land()
-	_smooth_land()
-	_keep_main_island()
-	_fill_lakes()
-	_make_dirt(map_seed)
+func generate_terrain(map_seed: int, map_size: Vector2i = WorldConfig.SIZE_MEDIUM) -> void:
+	width = map_size.x
+	height = map_size.y
+	center = Vector2i(floori(width / 2.0), floori(height / 2.0))
+	
+	for attempt in 30:
+		rng.seed = map_seed + attempt * 10007
+		land.clear()
+		dirt.clear()
+		occupied.clear()
+		deposit_occupied.clear()
+		deposits.clear()
+		
+		_make_land(map_seed + attempt * 10007)
+		_smooth_land()
+		_smooth_land()
+		_keep_main_island()
+		_fill_lakes()
+		_make_dirt(map_seed + 2 + attempt * 10007)
+		_place_deposit_patches(map_seed + 1 + attempt * 10007)
+		
+		var placed_types: Dictionary = {}
+		for cell in deposits:
+			placed_types[deposits[cell]] = true
+		var missing: bool = false
+		for deposit_name in WorldConfig.DEPOSITS:
+			if not placed_types.has(deposit_name):
+				missing = true
+				break
+		if not missing and not deposits.is_empty():
+			break
 
 func _make_land(map_seed: int) -> void:
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = map_seed
-	noise.frequency = 0.025
+	noise.frequency = 0.015 if width >= 512 else 0.02 if width >= 384 else 0.025
 	noise.fractal_octaves = 4
-	for y in range(BORDER, HEIGHT - BORDER + 1):
-		for x in range(BORDER, WIDTH - BORDER + 1):
-			# Чем дальше от центра, тем меньше шанс суши
-			var dx: float = (x - center.x) / (WIDTH * 0.5 - BORDER)
-			var dy: float = (y - center.y) / (HEIGHT * 0.5 - BORDER)
-			var value: float = noise.get_noise_2d(x, y) * 0.9 + 0.45 - (dx * dx + dy * dy) * 0.95
+	for y in range(WorldConfig.BORDER, height - WorldConfig.BORDER + 1):
+		for x in range(WorldConfig.BORDER, width - WorldConfig.BORDER + 1):
+			var dx: float = (x - center.x) / (width * 0.5 - WorldConfig.BORDER)
+			var dy: float = (y - center.y) / (height * 0.5 - WorldConfig.BORDER)
+			var dist_sq: float = dx * dx + dy * dy
+			var value: float = noise.get_noise_2d(x, y) * 0.75 + 0.40 - dist_sq * 0.75
 			if value > 0.0:
 				land[Vector2i(x, y)] = true
-	for y in range(-10, 11):
-		for x in range(-10, 11):
+	for y in range(-12, 13):
+		for x in range(-12, 13):
 			land[center + Vector2i(x, y)] = true
 
-# Клеточный автомат: убирает одиночные мысы и дырки
 func _smooth_land() -> void:
 	var result: Dictionary[Vector2i, bool] = {}
-	for y in range(BORDER, HEIGHT - BORDER + 1):
-		for x in range(BORDER, WIDTH - BORDER + 1):
+	for y in range(WorldConfig.BORDER, height - WorldConfig.BORDER + 1):
+		for x in range(WorldConfig.BORDER, width - WorldConfig.BORDER + 1):
 			var point: Vector2i = Vector2i(x, y)
 			var count: int = 0
 			for offset in [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]:
@@ -113,7 +113,6 @@ func _keep_main_island() -> void:
 				stack.append(next)
 	land = island
 
-# Вода, не связанная с морем, становится сушей
 func _fill_lakes() -> void:
 	var sea: Dictionary[Vector2i, bool] = {Vector2i.ZERO: true}
 	var stack: Array[Vector2i] = [Vector2i.ZERO]
@@ -121,17 +120,16 @@ func _fill_lakes() -> void:
 		var point: Vector2i = stack.pop_back()
 		for offset in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var next: Vector2i = point + offset
-			if next.x < 0 or next.y < 0 or next.x > WIDTH or next.y > HEIGHT:
+			if next.x < 0 or next.y < 0 or next.x > width or next.y > height:
 				continue
 			if not land.has(next) and not sea.has(next):
 				sea[next] = true
 				stack.append(next)
-	for y in HEIGHT + 1:
-		for x in WIDTH + 1:
+	for y in height + 1:
+		for x in width + 1:
 			if not sea.has(Vector2i(x, y)):
 				land[Vector2i(x, y)] = true
 
-# Проплешины земли в траве: по шуму, только вдали от воды и от старта
 func _make_dirt(map_seed: int) -> void:
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = map_seed + 2
@@ -147,8 +145,6 @@ func _is_inland(point: Vector2i) -> bool:
 				return false
 	return true
 
-# Плитки клеток прямоугольника по углам: земля и трава там, где клетка касается суши, вода — где
-# касается воды. Украшения — с шансом decor_chance на клетках, целиком из травы или земли
 func paint(layers: Dictionary, rect: Rect2i) -> void:
 	for y in range(rect.position.y, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
@@ -173,7 +169,6 @@ func _get_mask(cell: Vector2i, is_set: Callable) -> int:
 			mask |= 1 << bit
 	return mask
 
-# Клетка целиком на суше: все четыре угла — суша
 func is_land_cell(cell: Vector2i) -> bool:
 	for corner in CORNERS:
 		if not land.has(cell + corner):
@@ -181,24 +176,13 @@ func is_land_cell(cell: Vector2i) -> bool:
 	return true
 
 func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
-	# Сначала по одной группе каждого ресурса, затем дальние группы.
-	var groups: int = 0
-	for vein: Array in VEINS.values():
-		groups = maxi(groups, vein[0])
-	for n in groups:
-		for deposit: String in VEINS:
-			var vein: Array = VEINS[deposit]
-			if n < vein[0]:
-				_place_vein(deposit, rng.randi_range(vein[1], vein[2]), vein[3] + n * 12)
-
-	# Леса по второму шуму и редкие одиночные деревья и камни
 	var forest: FastNoiseLite = FastNoiseLite.new()
 	forest.seed = map_seed + 1
 	forest.frequency = 0.04
-	for y in HEIGHT:
-		for x in WIDTH:
+	for y in height:
+		for x in width:
 			var cell: Vector2i = Vector2i(x, y)
-			if not is_land_cell(cell) or occupied.has(cell) or _is_near_spawn(cell):
+			if not is_land_cell(cell) or occupied.has(cell) or deposit_occupied.has(cell) or _is_near_spawn(cell):
 				continue
 			var density: float = forest.get_noise_2d(cell.x, cell.y)
 			if (density > 0.1 and rng.randf() < 0.3) or rng.randf() < 0.008:
@@ -206,7 +190,6 @@ func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
 			elif rng.randf() < 0.004:
 				_put_object(objects, "Rock", cell)
 
-	# Несколько деревьев у старта гарантированно
 	var near_trees: int = 0
 	while near_trees < 10:
 		var cell: Vector2i = _find_free_cell(8.0, 16.0)
@@ -215,53 +198,63 @@ func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
 		_put_object(objects, "Tree", cell)
 		near_trees += 1
 
-# Оставляем сушу под бур 2x2 при любом смещении относительно источника
-# и ещё один ряд снизу под ленту. Внутри группы площадки могут пересекаться.
-func _can_mine_here(cell: Vector2i) -> bool:
-	if _is_near_spawn(cell):
-		return false
-	for y in range(-1, 3):
-		for x in range(-1, 2):
-			var tile: Vector2i = cell + Vector2i(x, y)
-			if occupied.has(tile) or not is_land_cell(tile):
-				return false
-	return true
+func _place_deposit_patches(map_seed: int) -> void:
+	for deposit_name in WorldConfig.DEPOSITS:
+		var config: Dictionary = WorldConfig.DEPOSITS[deposit_name]
+		var count: int = config["count"]
+		var min_size: int = config["patch_size"][0]
+		var max_size: int = config["patch_size"][1]
+		for i in count:
+			_place_single_patch(deposit_name, min_size, max_size)
 
-func _place_vein(deposit: String, count: int, distance: int) -> void:
-	for attempt in 60:
-		# На узком острове отдалённая группа может оказаться ближе к центру.
-		var start: Vector2i = _find_free_cell(distance if attempt < 30 else 7, distance + 12)
-		if not _can_mine_here(start):
+func _place_single_patch(deposit_name: String, min_size: int, max_size: int) -> void:
+	for attempt in 200:
+		var start: Vector2i = _find_random_land_cell_for_patch()
+		if start == Vector2i(-1, -1):
 			continue
-		var vein: Array[Vector2i] = [start]
-		for trial in count * 16:
-			if vein.size() == count:
-				break
-			var base: Vector2i = vein[rng.randi_range(0, vein.size() - 1)]
-			var cell: Vector2i = base + Vector2i(rng.randi_range(-3, 3), rng.randi_range(-3, 3))
-			if cell.distance_squared_to(start) > VEIN_RADIUS * VEIN_RADIUS:
-				continue
-			# Разброс в 2–3 клетки, без сплошных участков и регулярной сетки.
-			var nearest: int = 100
-			for other in vein:
-				nearest = mini(nearest, cell.distance_squared_to(other))
-			if nearest >= 4 and nearest <= 13 and _can_mine_here(cell):
-				vein.append(cell)
-		if vein.size() < count:
-			continue
-		for cell in vein:
-			deposits[cell] = deposit
-			for y in range(-1, 3):
-				for x in range(-1, 2):
-					occupied[cell + Vector2i(x, y)] = true
-		return
+		
+		var target_size: int = rng.randi_range(min_size, max_size)
+		var patch_cells: Array[Vector2i] = [start]
+		var patch_dict: Dictionary[Vector2i, bool] = {start: true}
+		var frontier: Array[Vector2i] = [start]
+		
+		while patch_cells.size() < target_size and not frontier.is_empty():
+			var base: Vector2i = frontier.pick_random()
+			var offset: Vector2i = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].pick_random()
+			var cell: Vector2i = base + offset
+			if not patch_dict.has(cell) and is_land_cell(cell) and not deposit_occupied.has(cell) and not _is_near_spawn(cell):
+				patch_dict[cell] = true
+				patch_cells.append(cell)
+				frontier.append(cell)
+			else:
+				if rng.randf() < 0.25:
+					frontier.erase(base)
+					
+		if patch_cells.size() >= int(min_size * 0.6):
+			for cell in patch_cells:
+				deposits[cell] = deposit_name
+				deposit_occupied[cell] = true
+				# Small spacing / buffer around patch so distinct ore patches don't merge into one another
+				for y in range(-2, 3):
+					for x in range(-2, 3):
+						deposit_occupied[cell + Vector2i(x, y)] = true
+			return
+
+func _find_random_land_cell_for_patch() -> Vector2i:
+	for attempt in 200:
+		var x: int = rng.randi_range(WorldConfig.BORDER + 20, width - WorldConfig.BORDER - 20)
+		var y: int = rng.randi_range(WorldConfig.BORDER + 20, height - WorldConfig.BORDER - 20)
+		var cell: Vector2i = Vector2i(x, y)
+		if is_land_cell(cell) and not deposit_occupied.has(cell) and not _is_near_spawn(cell):
+			return cell
+	return Vector2i(-1, -1)
 
 func _find_free_cell(min_distance: float, max_distance: float) -> Vector2i:
 	for attempt in 200:
 		var angle: float = rng.randf() * TAU
 		var distance: float = rng.randf_range(min_distance, max_distance)
 		var cell: Vector2i = center + Vector2i(roundi(cos(angle) * distance), roundi(sin(angle) * distance))
-		if is_land_cell(cell) and not occupied.has(cell) and not _is_near_spawn(cell):
+		if is_land_cell(cell) and not occupied.has(cell) and not deposit_occupied.has(cell) and not _is_near_spawn(cell):
 			return cell
 	return Vector2i(-1, -1)
 
@@ -270,7 +263,7 @@ func _put_object(objects: TileMapLayer, object: String, cell: Vector2i) -> void:
 	objects.set_cell(cell, 0, _pick(Database.objects[object]["Atlas_Coords"]))
 
 func _is_near_spawn(cell: Vector2i) -> bool:
-	return absi(cell.x - center.x) <= SPAWN_CLEAR_RADIUS and absi(cell.y - center.y) <= SPAWN_CLEAR_RADIUS
+	return absi(cell.x - center.x) <= WorldConfig.SPAWN_CLEAR_RADIUS and absi(cell.y - center.y) <= WorldConfig.SPAWN_CLEAR_RADIUS
 
 func _pick(variants: Array) -> Vector2i:
 	return variants[rng.randi_range(0, variants.size() - 1)]

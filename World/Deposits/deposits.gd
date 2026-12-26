@@ -52,16 +52,11 @@ func _refresh(cell: Vector2i) -> void:
 		erase_cell(cell)
 		return
 	var data: Dictionary = Database.deposits[deposit]
-	var left: bool = get_deposit(cell + Vector2i.LEFT) == deposit
-	var right: bool = get_deposit(cell + Vector2i.RIGHT) == deposit
-	var up: bool = get_deposit(cell + Vector2i.UP) == deposit
-	var down: bool = get_deposit(cell + Vector2i.DOWN) == deposit
-	if data.has("SingleAtlas") and not (left or right or up or down):
-		# Вариант не меняется при обновлении соседей или загрузке карты.
+	if data.has("SingleAtlas"):
 		var variants: Array = data["SingleAtlas"]
 		set_cell(cell, 0, variants[posmod(hash(cell), variants.size())])
 		return
-	set_cell(cell, 0, data["Atlas"] + Vector2i(_pick_side(left, right), _pick_side(up, down)))
+	set_cell(cell, 0, data["Atlas"])
 
 func _pick_side(has_before: bool, has_after: bool) -> int:
 	if has_before == has_after:
