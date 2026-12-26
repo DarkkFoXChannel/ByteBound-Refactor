@@ -65,7 +65,7 @@ var objects: Dictionary = {
 # Бесконечные источники для кирки и бура. Boulder нужен для чтения старых карт.
 # Atlas — левая верхняя плитка набора 3x3 в World/Deposits/Art/TF_Deposits.png.
 # SingleAtlas — варианты для одиночной клетки без соседей той же породы.
-const DEPOSIT_HEALTH: int = 5
+const DEPOSIT_HEALTH: int = 1
 var deposits: Dictionary = {
 	"Stone Deposit" = {Yield = 3, Drop = "Stone", Boulder = "Rock", Atlas = Vector2i(0, 0), SingleAtlas = _single_tiles(19)},
 	"Coal Deposit" = {Yield = 2, Drop = "Coal", Boulder = "Coal Ore", Atlas = Vector2i(3, 0), SingleAtlas = _single_tiles(18)},

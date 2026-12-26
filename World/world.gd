@@ -164,10 +164,13 @@ func hit_object(world_pos: Vector2, damage: float = 1.0) -> void:
 	var layer: TileMapLayer = gather_layer if object != "" else deposits
 	var amount: int = 0
 	if object == "":
-		var data: Dictionary = Database.deposits[deposits.get_deposit(cell)]
+		var deposit_name: String = deposits.get_deposit(cell)
+		if deposit_name == "":
+			return
+		var data: Dictionary = Database.deposits[deposit_name]
 		if GameManager.player.inventory.get_free_space(data.Drop) <= 0:
 			return
-		amount = data.Yield
+		amount = 1
 	var health: float = get_object_health(cell) - damage
 	if health > 0.0:
 		object_health[cell] = health
@@ -176,6 +179,7 @@ func hit_object(world_pos: Vector2, damage: float = 1.0) -> void:
 	object_health.erase(cell)
 	if object == "":
 		_flash_object(layer, cell, HIT_FLASH, 0.3)
+		deposits.mine_cell(cell, amount)
 		spawn_loot(deposits.get_drop(cell), amount, layer.map_to_local(cell))
 		return
 	_flash_object(gather_layer, cell, BREAK_FLASH, 0.3)

@@ -182,10 +182,12 @@ func _get_hover_content() -> Dictionary:
 	var deposit: bool = object == ""
 	var name_tag: String = world.deposits.get_deposit(object_cell) if deposit else object
 	var drop: String = world.deposits.get_drop(object_cell) if deposit else Database.objects[object].Drop
+	var reserve: int = world.deposits.get_reserve(object_cell) if deposit else -1
 	var resource_data: Dictionary = {
 		Title = GameManager.settings.menu_text(RESOURCE_NAMES.get(name_tag, name_tag), name_tag),
 		Icon = Database.get_item_icon(drop),
 		Health = ceili(world.get_object_health(object_cell)), MaxHealth = ceili(world.get_max_health(object_cell)),
+		Body = "%d" % reserve if reserve >= 0 else "",
 		Full = GameManager.player.inventory.get_free_space(drop) <= 0,
 	}
 	return _with_world_anchor(resource_data, "resource:%s:%s" % [object_cell, name_tag], world.get_resource_anchor(object_cell))

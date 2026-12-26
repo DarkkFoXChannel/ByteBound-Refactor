@@ -35,6 +35,8 @@ var settings: Node = null
 var disks: Node = null
 # Курсор ушёл за окно (например, на второй монитор) — его последняя позиция ничего не значит
 var is_mouse_in_window: bool = true
+var infinite_resources: bool = false
+var ore_reserve_mode: String = "normal"
 
 func _init() -> void:
 	# Сохранения, настройки и диски живут дочерними узлами, отдельные автозагрузки не нужны

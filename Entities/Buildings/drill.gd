@@ -4,6 +4,8 @@ extends Machine
 @export var mine_time: float = 2.5
 @export var output_limit: int = 50
 
+var current_cell_index: int = 0
+
 func _physics_process(delta: float) -> void:
 	_transfer_ports(delta)
 	is_working = false
@@ -16,13 +18,19 @@ func _physics_process(delta: float) -> void:
 	progress += delta * rate
 	if progress + 0.00001 >= mine_time:
 		progress = maxf(0.0, progress - mine_time)
-		var ore: String = get_ore()
-		output[ore] = output.get(ore, 0) + 1
-		EventBus.factory_flow.emit(ore, 1.0, 0.0, self)
-		GameManager.discover(ore)
+		var mining_cells: Array[Vector2i] = get_mining_cells()
+		if not mining_cells.is_empty():
+			current_cell_index = current_cell_index % mining_cells.size()
+			var target_cell: Vector2i = mining_cells[current_cell_index]
+			var deposits: Deposits = _get_deposits()
+			var ore: String = deposits.get_drop(target_cell)
+			if ore != "":
+				deposits.mine_cell(target_cell, 1)
+				output[ore] = output.get(ore, 0) + 1
+				EventBus.factory_flow.emit(ore, 1.0, 0.0, self)
+				GameManager.discover(ore)
+			current_cell_index = (current_cell_index + 1) % maxi(1, get_mining_cells().size())
 
-# Руда выпадает только из жёлоба — снизу справа, у отражённого бура снизу слева — на ленту под ним,
-# если она не смотрит в бур. С других сторон бур с лентами не связан
 func get_chute_cell() -> Vector2i:
 	return cell + Vector2i(0 if mirrored else size.x - 1, size.y)
 
@@ -30,19 +38,27 @@ func get_output_belt() -> Conveyor:
 	var belt: Conveyor = GameManager.buildings.get_building(get_chute_cell()) as Conveyor
 	return belt if belt and belt.direction != Vector2i.UP else null
 
-# Модуль залежей может отсутствовать — тогда бур просто ничего не добывает
 func _get_deposits() -> Deposits:
 	return GameManager.world.deposits if GameManager.world else null
 
-# Достаточно одной клетки под основанием. Две залежи не удваивают скорость.
-func get_ore() -> String:
+func get_mining_cells() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
 	var deposits: Deposits = _get_deposits()
 	if deposits:
+		var mode: String = GameManager.ore_reserve_mode if GameManager and "ore_reserve_mode" in GameManager else "normal"
 		for area_cell in get_cells():
-			var drop: String = deposits.get_drop(area_cell)
-			if drop != "":
-				return drop
-	return ""
+			var deposit: String = deposits.get_deposit(area_cell)
+			if deposit != "" and (mode == "infinite" or GameManager.infinite_resources or deposits.get_reserve(area_cell) > 0):
+				result.append(area_cell)
+	return result
+
+func get_ore() -> String:
+	var mining_cells: Array[Vector2i] = get_mining_cells()
+	if mining_cells.is_empty():
+		return ""
+	var deposits: Deposits = _get_deposits()
+	current_cell_index = current_cell_index % mining_cells.size()
+	return deposits.get_drop(mining_cells[current_cell_index])
 
 func has_job() -> bool:
 	var ore: String = get_ore()
@@ -51,7 +67,6 @@ func has_job() -> bool:
 func get_progress_ratio() -> float:
 	return progress / mine_time
 
-# Значок в мире: руда залежи и прогресс добычи; выход полон — «full»
 func get_badge() -> Dictionary:
 	var ore: String = get_ore()
 	var count: int = 0
@@ -89,9 +104,14 @@ func get_status_text() -> String:
 		lines.append("Drops ore onto the belt under its chute")
 	return "\n".join(lines)
 
+func get_save_data() -> Dictionary:
+	var data: Dictionary = super.get_save_data()
+	data["Index"] = current_cell_index
+	return data
+
 func load_save_data(data: Dictionary) -> void:
 	super(data)
-	# Сохранения до залежей: бур стоял на глыбах и забирал их под себя — теперь под ним их залежь
+	current_cell_index = data.get("Index", 0)
 	var old_deposit: String = Database.get_boulder_deposit(data.get("Deposit", ""))
 	var deposits: Deposits = _get_deposits()
 	if old_deposit == "" or deposits == null:
