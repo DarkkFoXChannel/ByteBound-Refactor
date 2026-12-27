@@ -15,6 +15,7 @@ var play_seconds: float = 0.0
 var is_autosave_enabled: bool = true
 var autosave_timer: float = 0.0
 var pending_seed: int = -1
+var pending_settings: Dictionary = {}
 var _pending_load: Dictionary = {}
 var _summaries: Dictionary[String, Dictionary] = {}
 
@@ -107,10 +108,11 @@ func _free_path() -> String:
 		slot += 1
 	return get_slot_path(slot)
 
-func prepare_new(title: String, map_seed: int) -> void:
+func prepare_new(title: String, map_seed: int, settings: Dictionary = {}) -> void:
 	save_path = _free_path()
 	world_name = title.strip_edges()
 	pending_seed = map_seed
+	pending_settings = settings
 	_pending_load = {}
 	autosave_timer = 0.0
 	play_seconds = 0.0

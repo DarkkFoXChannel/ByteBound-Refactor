@@ -71,11 +71,12 @@ func _start_game() -> void:
 	if not loaded:
 		if use_generated_map:
 			map_seed = requested_seed if requested_seed >= 0 else randi()
+			var settings: Dictionary = GameManager.save_manager.pending_settings if GameManager and GameManager.save_manager else {}
 			var generator: MapGenerator = MapGenerator.new()
-			var spawn: Vector2i = generator.generate(map_seed, get_layers())
+			var spawn: Vector2i = generator.generate(map_seed, get_layers(), settings)
 			GameManager.player.global_position = terrain.map_to_local(spawn)
 			for cell in generator.deposits:
-				deposits.set_deposit(cell, generator.deposits[cell])
+				deposits.set_deposit(cell, generator.deposits[cell], generator.deposit_reserves.get(cell, -1))
 		else:
 			_convert_old_objects(true)
 		object_limit = gather_layer.get_used_cells().size()

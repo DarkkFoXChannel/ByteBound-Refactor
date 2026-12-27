@@ -120,7 +120,12 @@ func open_play(focus: String = "") -> void:
 	play_actions.offset_right = 195
 	play_actions.pivot_offset = Vector2(195, 0)
 	play_actions.scale = Vector2.ONE * (prefs.menu_scale / 100.0)
+	_load_play_menu.call_deferred(focus)
+
+func _load_play_menu(focus: String) -> void:
 	_worlds = saves.list_worlds()
+	if not is_instance_valid(play_actions):
+		return
 	for world: Dictionary in _worlds:
 		if world.valid:
 			_play_button("Continue", _t("Продолжить", "Continue"), "play", _load_world.bind(world), world.title)
@@ -130,14 +135,21 @@ func open_play(focus: String = "") -> void:
 	_play_button("New", _t("Новая игра", "New game"), "circle-plus", _new_world)
 	_play_button("Back", _t("Назад", "Back"), "arrow-left", _home)
 	var selected: Control = play_actions.get_node_or_null(focus) if focus else null
-	if not selected:
+	if not selected and play_actions.get_child_count() > 0:
 		selected = play_actions.get_child(0)
-	selected.grab_focus()
+	if selected:
+		selected.grab_focus()
 	_enter(play_actions)
 
 func _new_world() -> void:
-	var form := WorldForm.new()
 	var content: VBoxContainer = _panel(_t("Новая игра", "New game"), open_play.bind("New"), 704)
+	var loading_lbl := UI.label(content, _t("Загрузка…", "Loading…"), &"Label", UI.MUTED)
+	loading_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	await get_tree().process_frame
+	if not is_instance_valid(content):
+		return
+	loading_lbl.queue_free()
+	var form := WorldForm.new()
 	content.add_child(form)
 	form.build(previews, _back)
 	form.create_world.connect(_create)
@@ -155,11 +167,23 @@ func _time_text(world: Dictionary) -> String:
 
 func _load_list(page: int = 0) -> void:
 	var content: VBoxContainer = _panel(_t("Загрузить игру", "Load game"), open_play.bind("Load"))
+	var loading_lbl := UI.label(content, _t("Загрузка сохранений…", "Loading saves…"), &"Label", UI.MUTED)
+	loading_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	await get_tree().process_frame
+	if not is_instance_valid(content):
+		return
+	
+	_worlds = saves.list_worlds()
+	loading_lbl.queue_free()
+	
 	var count: int = ceili(float(_worlds.size()) / PER_PAGE)
 	_page = clampi(page, 0, count - 1)
 	var cards: VBoxContainer = UI.column(content)
 	for i in range(_page * PER_PAGE, mini((_page + 1) * PER_PAGE, _worlds.size())):
 		_world_card(cards, _worlds[i], i)
+		await get_tree().process_frame
+		if not is_instance_valid(content):
+			return
 	var footer: HBoxContainer = UI.row(content)
 	var back: Button = UI.button(footer, "Back", _t("Назад", "Back"), _back, "arrow-left")
 	if count > 1:
@@ -235,8 +259,8 @@ func _load_world(world: Dictionary) -> void:
 		return
 	_start(world.title, _t("Загрузка мира…", "Loading world…"))
 
-func _create(title: String, map_seed: int) -> void:
-	saves.prepare_new(title, map_seed)
+func _create(title: String, map_seed: int, settings: Dictionary = {}) -> void:
+	saves.prepare_new(title, map_seed, settings)
 	_start(title, _t("Создание мира…", "Creating world…"))
 
 func _start(title: String, status: String) -> void:
@@ -251,6 +275,7 @@ func _start(title: String, status: String) -> void:
 		bar.add_child(segment)
 		if prefs.menu_animation:
 			segment.create_tween().tween_property(segment, "color", UI.MINT, 0.07).set_delay(i * 0.012)
+	await get_tree().process_frame
 	GameManager.switch_scene(GameManager.WORLD_SCENE, _center)
 
 func _load_error() -> void:

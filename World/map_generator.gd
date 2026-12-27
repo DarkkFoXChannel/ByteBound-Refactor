@@ -22,16 +22,35 @@ var dirt: Dictionary[Vector2i, bool] = {}
 var occupied: Dictionary[Vector2i, bool] = {}
 var deposit_occupied: Dictionary[Vector2i, bool] = {}
 var deposits: Dictionary[Vector2i, String] = {}
+var deposit_reserves: Dictionary[Vector2i, int] = {}
 var center: Vector2i = Vector2i(floori(width / 2.0), floori(height / 2.0))
 var decor_chance: float = 0.0
+
+var map_size_key: String = "medium"
+var deposit_density_key: String = "normal"
+var deposit_size_key: String = "normal"
+var reserve_mode_key: String = "normal"
+var forest_density_key: String = "normal"
 
 func _init(map_size: Vector2i = WorldConfig.SIZE_MEDIUM) -> void:
 	width = map_size.x
 	height = map_size.y
 	center = Vector2i(floori(width / 2.0), floori(height / 2.0))
 
-func generate(map_seed: int, layers: Dictionary, map_size: Vector2i = WorldConfig.SIZE_MEDIUM) -> Vector2i:
-	generate_terrain(map_seed, map_size)
+func apply_settings(settings: Dictionary) -> void:
+	map_size_key = settings.get("size", "medium")
+	deposit_density_key = settings.get("density", "normal")
+	deposit_size_key = settings.get("deposit_size", "normal")
+	reserve_mode_key = settings.get("reserve", "normal")
+	forest_density_key = settings.get("forest", "normal")
+	var dim: Vector2i = WorldConfig.SIZES.get(map_size_key, WorldConfig.SIZE_MEDIUM)
+	width = dim.x
+	height = dim.y
+	center = Vector2i(floori(width / 2.0), floori(height / 2.0))
+
+func generate(map_seed: int, layers: Dictionary, settings: Dictionary = {}) -> Vector2i:
+	apply_settings(settings)
+	generate_terrain(map_seed, settings)
 	decor_chance = 1.0
 	for layer in layers.values():
 		layer.clear()
@@ -39,10 +58,8 @@ func generate(map_seed: int, layers: Dictionary, map_size: Vector2i = WorldConfi
 	_place_objects(layers["Objects"], map_seed)
 	return center
 
-func generate_terrain(map_seed: int, map_size: Vector2i = WorldConfig.SIZE_MEDIUM) -> void:
-	width = map_size.x
-	height = map_size.y
-	center = Vector2i(floori(width / 2.0), floori(height / 2.0))
+func generate_terrain(map_seed: int, settings: Dictionary = {}) -> void:
+	apply_settings(settings)
 	
 	for attempt in 30:
 		rng.seed = map_seed + attempt * 10007
@@ -51,6 +68,7 @@ func generate_terrain(map_seed: int, map_size: Vector2i = WorldConfig.SIZE_MEDIU
 		occupied.clear()
 		deposit_occupied.clear()
 		deposits.clear()
+		deposit_reserves.clear()
 		
 		_make_land(map_seed + attempt * 10007)
 		_smooth_land()
@@ -179,13 +197,14 @@ func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
 	var forest: FastNoiseLite = FastNoiseLite.new()
 	forest.seed = map_seed + 1
 	forest.frequency = 0.04
+	var forest_mult: float = WorldConfig.FOREST_MULTIPLIERS.get(forest_density_key, 1.0)
 	for y in height:
 		for x in width:
 			var cell: Vector2i = Vector2i(x, y)
 			if not is_land_cell(cell) or occupied.has(cell) or deposit_occupied.has(cell) or _is_near_spawn(cell):
 				continue
 			var density: float = forest.get_noise_2d(cell.x, cell.y)
-			if (density > 0.1 and rng.randf() < 0.3) or rng.randf() < 0.008:
+			if (density > 0.1 and rng.randf() < 0.3 * forest_mult) or rng.randf() < 0.008 * forest_mult:
 				_put_object(objects, "Tree", cell)
 			elif rng.randf() < 0.004:
 				_put_object(objects, "Rock", cell)
@@ -199,11 +218,13 @@ func _place_objects(objects: TileMapLayer, map_seed: int) -> void:
 		near_trees += 1
 
 func _place_deposit_patches(map_seed: int) -> void:
+	var density_mult: float = WorldConfig.DENSITY_MULTIPLIERS.get(deposit_density_key, 1.0)
+	var size_mult: float = WorldConfig.SIZE_MULTIPLIERS.get(deposit_size_key, 1.0)
 	for deposit_name in WorldConfig.DEPOSITS:
 		var config: Dictionary = WorldConfig.DEPOSITS[deposit_name]
-		var count: int = config["count"]
-		var min_size: int = config["patch_size"][0]
-		var max_size: int = config["patch_size"][1]
+		var count: int = roundi(config["count"] * density_mult)
+		var min_size: int = roundi(config["patch_size"][0] * size_mult)
+		var max_size: int = roundi(config["patch_size"][1] * size_mult)
 		for i in count:
 			_place_single_patch(deposit_name, min_size, max_size)
 
@@ -233,12 +254,23 @@ func _place_single_patch(deposit_name: String, min_size: int, max_size: int) -> 
 		if patch_cells.size() >= int(min_size * 0.6):
 			for cell in patch_cells:
 				deposits[cell] = deposit_name
+				deposit_reserves[cell] = _calculate_reserve()
 				deposit_occupied[cell] = true
-				# Small spacing / buffer around patch so distinct ore patches don't merge into one another
 				for y in range(-2, 3):
 					for x in range(-2, 3):
 						deposit_occupied[cell + Vector2i(x, y)] = true
 			return
+
+func _calculate_reserve() -> int:
+	match reserve_mode_key:
+		"low":
+			return WorldConfig.RESERVE_LOW
+		"high":
+			return WorldConfig.RESERVE_HIGH
+		"infinite":
+			return WorldConfig.RESERVE_INFINITE
+		_:
+			return roundi(WorldConfig.RESERVE_NORMAL * rng.randf_range(0.75, 1.25))
 
 func _find_random_land_cell_for_patch() -> Vector2i:
 	for attempt in 200:
